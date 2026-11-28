@@ -7,7 +7,7 @@ function mk(o) {
   L.push('ERMHDR\t20.12\t' + o.dd + '\tProject\tadmin\tadmin\tdbxDatabaseNoName\tProject Management\tSAR');
   tbl('PROJECT', ['proj_id', 'proj_short_name', 'last_recalc_date', 'plan_start_date', 'scd_end_date', 'clndr_id'], [{ proj_id: 1, proj_short_name: o.name || 'TEST', last_recalc_date: H(o.dd), plan_start_date: H('2026-01-05'), scd_end_date: E8('2026-12-31'), clndr_id: 1 }]);
   tbl('CALENDAR', ['clndr_id', 'default_flag', 'clndr_name', 'proj_id', 'clndr_type', 'day_hr_cnt', 'week_hr_cnt', 'clndr_data'], [{ clndr_id: 1, default_flag: 'Y', clndr_name: '7D - 8h', proj_id: 1, clndr_type: 'CA_Project', day_hr_cnt: 8, week_hr_cnt: 56, clndr_data: '' }]);
-  const wbs = [{ wbs_id: 10, proj_id: 1, proj_node_flag: 'Y', parent_wbs_id: '', wbs_short_name: 'TEST', wbs_name: 'Test project', seq_num: 0 }];
+  const wbs = [{ wbs_id: 10, proj_id: 1, proj_node_flag: 'Y', parent_wbs_id: '', wbs_short_name: 'TEST', wbs_name: (o.name || 'Test') + ' project', seq_num: 0 }];
   const W = {}; let wid = 11; (o.tasks || []).forEach(t => { const k = t.wbs || 'Works'; if (!W[k]) { W[k] = wid++; wbs.push({ wbs_id: W[k], proj_id: 1, proj_node_flag: 'N', parent_wbs_id: 10, wbs_short_name: 'W' + W[k], wbs_name: k, seq_num: W[k] }); } });
   tbl('PROJWBS', ['wbs_id', 'proj_id', 'proj_node_flag', 'parent_wbs_id', 'wbs_short_name', 'wbs_name', 'seq_num'], wbs);
   const ids = {}; let id = 100;

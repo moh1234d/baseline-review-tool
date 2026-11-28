@@ -186,10 +186,12 @@ E.compare = function (A, B, opt) {
   }
 
   /* 11 WBS */
-  { const s = sec('wbs', 'WBS structure', 'WBS elements are matched by their full path.');
-    const pth = M => { const m = new Map(); for (const w of Object.values(M.wbs)) { if (!w.parent) continue; m.set(w.path.join(' / '), 0); } for (const t of M.tasks) { const w = M.wbs[t.wbs]; if (w) { const k = w.path.join(' / '); m.set(k, (m.get(k) || 0) + 1); } } return m; };
+  { const s = sec('wbs', 'WBS structure', 'WBS elements are matched by their full path below the project node (the project node is renamed with every update, so it is left out).');
+    /* v9.45: the key leaves out the project's top node — its name changes with each update and made every element look new */
+    const key = w => w.path.slice(1).join(' / ');
+    const pth = M => { const m = new Map(); for (const w of Object.values(M.wbs)) { if (!w.parent) continue; m.set(key(w), 0); } for (const t of M.tasks) { const w = M.wbs[t.wbs]; if (w && w.parent) { const k = key(w); m.set(k, (m.get(k) || 0) + 1); } } return m; };
     const pA = pth(A), pB = pth(B); const add = [], del = [], mv = [];
-    for (const [k, n] of pB) if (!pA.has(k)) add.push([k.replace(/^[^/]*\/ ?/, ''), n]); for (const [k, n] of pA) if (!pB.has(k)) del.push([k.replace(/^[^/]*\/ ?/, ''), n]);
+    for (const [k, n] of pB) if (!pA.has(k)) add.push([k, n]); for (const [k, n] of pA) if (!pB.has(k)) del.push([k, n]);
     for (const [a, b] of both) if (a.wbsPath !== b.wbsPath) mv.push([a.code, a.name, a.wbsPath, b.wbsPath]);
     s.facts.push({ l: 'WBS elements added', v: T(num(add.length, 0), add.length ? 'info' : '') }, { l: 'WBS elements removed', v: T(num(del.length, 0), del.length ? 'bad' : '') }, { l: 'Activities moved to another WBS', v: T(num(mv.length, 0), mv.length ? 'bad' : 'ok') });
     blk(s, 'WBS elements added', ['WBS path', 'Activities'], add, { num: [1] }); blk(s, 'WBS elements removed', ['WBS path', 'Activities'], del, { num: [1] });

@@ -1,3 +1,10 @@
+## v9.45 (2026-11-28) — Schedule comparison redesigned (Design C)
+- New layout: a slim file bar on top (both files, same-project check, Swap, Settings, Open, Save, one Export menu); an index on the left with a red / amber / green light and a count for every subject; one subject at a time on the right, with a chart above its list. The input column and the 17 stacked sections are gone.
+- Summary and findings: a plain-language headline, twelve health boxes (each opens its subject), charts for the finish date, progress, delay by trade and by floor, and a findings table (Action / Check / OK) built from the comparison.
+- Charts per subject: BEI and CPLI gauges, recovery options, and a count chart for the lists in each subject.
+- Full comparison report in Word (new): cover, summary with charts, findings, then every subject with its figures, chart and lists (rows per list set in Setup; the Excel has them all). The Excel report gains a Findings sheet and coloured lights on the Summary sheet. Both file names carry the version.
+- Fix: WBS elements were all reported as added and removed because the project's top node (renamed with each update) was part of the match. It is now left out.
+
 ## v9.44 (2026-11-26)
 - Recovery planner, Arrange paths: the panel now also lists the same-float groups that are not on screen (for example “NOW · 1 d of float · 7 paths”), with a button that raises the Paths number just enough to show that group so it can be arranged. A group that is only partly on screen says how many of its paths are missing. Hidden later paths are mentioned with the switch that shows them.
 

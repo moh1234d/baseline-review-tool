@@ -40,31 +40,17 @@ const cmpSlot = (side, title, hint) => { const f = S.cmp[side]; const dz = drop(
   ${f ? `<div class="kv" style="margin:0 0 12px"><span>File <b style="font-size:14px">${esc(f.name)}</b></span><span>Data date <b style="font-size:14px">${esc(E.fmtDate(f.M.dataDate))}</b></span><span>Activities <b style="font-size:14px">${fmtN(f.M.tasks.length)}</b></span><span>Finish <b style="font-size:14px">${esc(E.fmtDate(f.M.maxEF))}</b></span></div>` : ''}${dz}</div>`; };
 
 function viewCompare() {
-  const r = S.cmp.res;
+  const r = S.cmp.res; $('#main').classList.add('wide');
   const dly = Object.assign({}, E.DELAY_DEFAULTS, E.UPD_DEFAULTS, S.cfg.delay || {}), dnum = (k, lab, w) => `<label class="f"><span>${lab}</span><input type="number" min="0" step="any" data-cdset="${k}" value="${dly[k]}" style="width:${w || 90}px"></label>`;
-    $('#main').classList.add('wide'); let h = `<div class="split${r ? ' has-res' : ''}"><aside class="pane-in">
-  <div class="actions stack" style="margin-top:0"><label class="btn" for="q-open">Open saved comparison</label><input type="file" id="q-open" accept=".brtq,.brt,.json" hidden>${S.cmp.A && S.cmp.B ? '<button class="btn primary" data-qsave="cmp">💾 Save comparison</button>' : ''}${S.cmp.A && S.cmp.B ? '<button class="btn" data-cswap="1">Swap previous ⇄ current</button>' : ''}${r && r.dly ? '<button class="btn primary" data-cx="brief:A">Executive brief – Classic (2 pages)</button><button class="btn primary" data-cx="brief:C">Executive brief – Narrative (1 page)</button><button class="btn primary" data-cx="report">Download report (Word)</button><button class="btn primary" data-cx="appendix">Download appendix (Excel)</button>' : ''}${r ? '<button class="btn primary" data-cx="xlsx">Download comparison (Excel)</button>' : ''}</div>
-  ${cmpAiSwitch()}
-  <details class="card" style="margin-bottom:14px" ${S.cmp.setOpen ? 'open' : ''}><summary><b>Delay analysis settings</b> <span class="hint">${dly.mode === 'base' ? 'Baseline vs update' : 'Update vs update'}</span></summary><div class="actions" style="align-items:flex-end;flex-wrap:wrap;gap:14px;margin-top:10px"><label class="f"><span>The previous schedule is</span><select data-cdset="mode"><option value="base" ${dly.mode === 'base' ? 'selected' : ''}>The baseline (compare with its planned dates)</option><option value="upd" ${dly.mode === 'upd' ? 'selected' : ''}>An earlier update (compare with its forecast dates)</option></select></label>${dnum('tolDays', 'A finish is late when more than (days)')}${dnum('accelCrewPct', 'Extra crews (%)')}${dnum('overlapPct', 'Overlap with the successor (% of the activity)')}${dnum('splitWd', 'Split activities longer than (working days)')}${dnum('minRemWd', 'Skip activities with less remaining than (working days)')}${dnum('topN', 'Rows per table in the report')}${dnum('pathGapWd', 'A link drives when its gap is at most (working days)')}${dnum('beiOk', 'BEI is acceptable from (0 to 1)')}${dnum('cpliOk', 'CPLI is acceptable from (0 to 1)')}${dnum('pctTolPct', 'Percent complete vs remaining: tolerance (% of original)')}${dnum('pctTolWd', 'Percent complete vs remaining: minimum tolerance (working days)')}<label class="f"><span>The request is addressed to</span><select data-cdset="audience">${E.AUDIENCES.map(([k, n]) => `<option value="${k}" ${dly.audience === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label class="f"><span>Reservation line added to the recovery request (editable)</span><textarea data-cdset="reservation" rows="3" style="min-width:420px">${esc(dly.reservation)}</textarea></label><label class="f"><span>Technical holds, never accelerated (words separated by |)</span><input data-cdset="holdWords" value="${esc(dly.holdWords)}" style="min-width:320px"></label></div></details>
-  <div class="grid" style="grid-template-columns:1fr;gap:12px;margin-bottom:6px">${cmpSlot('A', 'Previous schedule', 'The baseline or the earlier update.')}${cmpSlot('B', 'Current schedule', 'The latest update to compare against it.')}</div></aside><div class="pane-out">`;
-  if (!r) { $('#main').innerHTML = h + `<section class="card"><h2>Schedule comparison</h2><p class="hint">Load two XER files – the previous schedule (baseline or earlier update) and the current update. The tool lists every change between them, section by section.</p>${S.cmp.A || S.cmp.B ? '<p class="hint"><b>Load the second file to see the changes.</b></p>' : ''}</section></div></div>`; return; }
-  const sec = k => r.sections.find(s => s.key === k), fact = (k, l) => { const s = sec(k); const f = s && s.facts.find(x => x.l === l); return f ? f.v : null; };
-  const A = S.cmp.A.M, B = S.cmp.B.M, ov = r.overview, sg = n => (n > 0 ? '+' : '') + n;
-  const hl = (title, big, sub, tone) => `<div class="vt ${tone || 'info'}"><span>${title}</span><b>${big}</b><small>${sub}</small></div>`;
-  const fin = ov.finishDelta; const added = (sec('acts').blocks[0] || { rows: [] }).rows.length, deleted = (sec('acts').blocks[1] || { rows: [] }).rows.length;
-  const critF = fact('crit', 'Critical activities'), budF = fact('res', 'Budget');
-  h += `${r.delayError ? `<div class="warnbox">The delay and recovery sections could not be built (${esc(r.delayError)}). The rest of the comparison is unaffected.</div>` : ''}${sec('over').different ? `<div class="warnbox">Only ${sec('over').shared.n} activity IDs (${sec('over').shared.pct}% of the smaller file) appear in both files. They may be different projects; check that you loaded the right pair. P6 project IDs: “${esc(A.proj.proj_short_name || '')}” and “${esc(B.proj.proj_short_name || '')}”.</div>` : ''}
-  <section class="card"><h2>What changed <small>${esc(S.cmp.A.name)} → ${esc(S.cmp.B.name)}</small></h2>
-  <div class="verd">${hl('Project finish', fin === 0 ? 'No change' : sg(fin) + ' days', E.fmtDate(A.maxEF) + ' → ' + E.fmtDate(B.maxEF), fin > 0 ? 'bad' : fin < 0 ? 'ok' : 'info')}
-  ${hl('Data date', ov.dataDelta == null ? '–' : sg(ov.dataDelta) + ' days', E.fmtDate(A.dataDate) + ' → ' + E.fmtDate(B.dataDate), 'info')}
-  ${hl('Activities', '+' + fmtN(added) + ' / −' + fmtN(deleted), 'added / deleted', deleted ? 'bad' : 'info')}
-  ${hl('Critical activities', critF ? cv(critF) : '–', 'total float ≤ 0', 'info')}
-  ${hl('Budget (SAR)', budF ? cv(budF) : '–', 'previous → current', budF && budF.t ? budF.t : 'info')}
-  ${hl('Total changes listed', fmtN(r.total), 'across ' + (r.sections.length - 1) + ' sections', r.total ? 'info' : 'ok')}</div>
-  <div class="jump">${r.sections.map((s, i) => `<button data-cgo="${s.key}" class="${s.key !== 'over' && s.count ? 'has' : ''}">${i + 1}. ${esc(s.title)}${s.key !== 'over' ? ' <i>' + fmtN(s.count) + '</i>' : ''}</button>`).join('')}</div></section>`;
-  h += cmpAiCard();
+  /* v9.45: workspace layout (Design C) — file bar on top, an index with traffic lights on the left, one subject at a time on the right */
+  let h = `<div class="cmpw-page">${cmpTopBar(r)}`;
+  if (S.cmp.setOpen) h += `<div class="cmp-setw">${cmpAiSwitch()}
+  <details class="card cmp-set" open><summary><b>Delay analysis settings</b> <span class="hint">${dly.mode === 'base' ? 'Baseline vs update' : 'Update vs update'}</span></summary><div class="actions" style="align-items:flex-end;flex-wrap:wrap;gap:14px;margin-top:10px"><label class="f"><span>The previous schedule is</span><select data-cdset="mode"><option value="base" ${dly.mode === 'base' ? 'selected' : ''}>The baseline (compare with its planned dates)</option><option value="upd" ${dly.mode === 'upd' ? 'selected' : ''}>An earlier update (compare with its forecast dates)</option></select></label>${dnum('tolDays', 'A finish is late when more than (days)')}${dnum('accelCrewPct', 'Extra crews (%)')}${dnum('overlapPct', 'Overlap with the successor (% of the activity)')}${dnum('splitWd', 'Split activities longer than (working days)')}${dnum('minRemWd', 'Skip activities with less remaining than (working days)')}${dnum('topN', 'Rows per table in the report')}${dnum('pathGapWd', 'A link drives when its gap is at most (working days)')}${dnum('beiOk', 'BEI is acceptable from (0 to 1)')}${dnum('cpliOk', 'CPLI is acceptable from (0 to 1)')}${dnum('pctTolPct', 'Percent complete vs remaining: tolerance (% of original)')}${dnum('pctTolWd', 'Percent complete vs remaining: minimum tolerance (working days)')}<label class="f"><span>The request is addressed to</span><select data-cdset="audience">${E.AUDIENCES.map(([k, n]) => `<option value="${k}" ${dly.audience === k ? 'selected' : ''}>${n}</option>`).join('')}</select></label><label class="f"><span>Reservation line added to the recovery request (editable)</span><textarea data-cdset="reservation" rows="3" style="min-width:420px">${esc(dly.reservation)}</textarea></label><label class="f"><span>Technical holds, never accelerated (words separated by |)</span><input data-cdset="holdWords" value="${esc(dly.holdWords)}" style="min-width:320px"></label></div></details></div>`;
+  if (!(S.cmp.A && S.cmp.B) || !r) { $('#main').innerHTML = h + `<div class="cmp-empty"><section class="card"><h2>Schedule comparison</h2><p class="hint">Load two XER files: the previous schedule (the baseline or an earlier update) and the current update. The tool shows what changed, flags what needs action, and lists every difference by subject.</p>${S.cmp.busy ? '<p><b>Comparing the two schedules…</b></p>' : ''}</section><div class="cmp-slots">${cmpSlot('A', 'Previous schedule', 'The baseline or the earlier update.')}${cmpSlot('B', 'Current schedule', 'The latest update to compare against it.')}</div></div></div>`; return; }
+  const sec = k => r.sections.find(s => s.key === k), A = S.cmp.A.M, B = S.cmp.B.M;
+  h += `${r.delayError ? `<div class="warnbox">The delay and recovery sections could not be built (${esc(r.delayError)}). The rest of the comparison is unaffected.</div>` : ''}${sec('over').different ? `<div class="warnbox">Only ${sec('over').shared.n} activity IDs (${sec('over').shared.pct}% of the smaller file) appear in both files. They may be different projects; check that you loaded the right pair. P6 project IDs: “${esc(A.proj.proj_short_name || '')}” and “${esc(B.proj.proj_short_name || '')}”.</div>` : ''}`;
   if (!S.cmp.tr || S.cmp.tr.forRes !== r) { try { runTrain('cmp'); } catch (e) { console.error(e); } S.cmp.tr.forRes = r; }
-  r.sections.forEach((s, i) => {
+  const cmpSecHtml = (s, i) => { let h = '';
     h += `<section class="card" id="cmp-${s.key}"><h2>${i + 1}. ${esc(s.title)} ${s.key === 'over' ? '' : (s.count ? qchip(fmtN(s.count) + ' change' + (s.count === 1 ? '' : 's'), '') : qchip('No changes', 'ok'))}</h2><p class="hint" style="margin-top:0">${esc(s.desc)}</p>`;
     if (s.facts.length) h += `<div class="facts">${s.facts.map(f => `<div><span>${esc(f.l)}</span><b>${ccell(f.v)}</b></div>`).join('')}</div>`;
     /* v8.0: the delay train comes first; the long activity lists move behind a button */
@@ -79,8 +65,13 @@ function viewCompare() {
     });
     if (s.key === 'delay') h += `</details>`;
     h += `</section>`;
-  });
-  $('#main').innerHTML = h + '</div></div>';
+  return h; };
+  let v = S.cmp.view || 'sum'; if (v !== 'sum' && !sec(v)) v = S.cmp.view = 'sum';
+  let main = '';
+  if (v === 'sum') main = cmpSummary(r);
+  else { const i = r.sections.findIndex(s => s.key === v), s = r.sections[i]; main = cmpFindBox(r, v) + cmpSecChart(r, s) + cmpSecHtml(s, i); }
+  h += `<div class="cmpw"><nav class="cmp-ixs" aria-label="Comparison subjects">${cmpIndex(r)}</nav><div class="cmp-main">${main}</div></div></div>`;
+  $('#main').innerHTML = h;
 }
 
 async function cmpExport() {
@@ -89,15 +80,20 @@ async function cmpExport() {
   const info = 'Previous: ' + S.cmp.A.name + ' (data date ' + E.fmtDate(S.cmp.A.M.dataDate) + ')   |   Current: ' + S.cmp.B.name + ' (data date ' + E.fmtDate(S.cmp.B.M.dataDate) + ')';
   const sm = wb.addWorksheet('Summary'); sm.mergeCells('A1:D1'); sm.getCell('A1').value = 'Schedule comparison – summary'; sm.getCell('A1').font = { size: 16, bold: true, color: { argb: NAVY } }; sm.getCell('A2').value = info; sm.getCell('A2').font = { italic: true, color: { argb: 'FF5B6B7B' } };
   sm.columns = [{ width: 8 }, { width: 44 }, { width: 14 }, { width: 80 }]; sm.getRow(4).values = ['No.', 'Section', 'Changes', 'Key facts']; hdr(sm, 4);
-  r.sections.forEach((s, i) => sm.addRow([i + 1, s.title, s.key === 'over' ? '' : s.count, s.facts.map(f => f.l + ': ' + cv(f.v)).join('  ·  ')]));
-  const used = new Set(['Summary']); const nm = (i, s, bi, t) => { let n = (i + 1) + '.' + (bi + 1) + ' ' + (t || s.title); n = n.replace(/[\\/?*\[\]:]/g, ' ').slice(0, 31); let k = 1, b = n; while (used.has(n)) n = b.slice(0, 28) + '~' + (k++); used.add(n); return n; };
+  r.sections.forEach((s, i) => { const row = sm.addRow([i + 1, s.title, s.key === 'over' ? '' : s.count, s.facts.map(f => f.l + ': ' + cv(f.v)).join('  ·  ')]); const l = cmpLight(r, s); if (l !== 'n') row.getCell(2).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + CMP_LVL[l][2] } }; row.getCell(4).alignment = { wrapText: true, vertical: 'top' }; });
+  const used = new Set(['Summary', 'Findings']); const nm = (i, s, bi, t) => { let n = (i + 1) + '.' + (bi + 1) + ' ' + (t || s.title); n = n.replace(/[\\/?*\[\]:]/g, ' ').slice(0, 31); let k = 1, b = n; while (used.has(n)) n = b.slice(0, 28) + '~' + (k++); used.add(n); return n; };
+  /* v9.45: findings sheet — what needs action, what to check */
+  { const fs = wb.addWorksheet('Findings', { views: [{ state: 'frozen', ySplit: 4 }] }); fs.mergeCells('A1:E1'); fs.getCell('A1').value = 'Schedule comparison – findings'; fs.getCell('A1').font = { size: 16, bold: true, color: { argb: NAVY } }; fs.getCell('A2').value = info; fs.getCell('A2').font = { italic: true, color: { argb: 'FF5E6A7D' } };
+    fs.columns = [{ width: 10 }, { width: 34 }, { width: 100 }, { width: 16 }, { width: 30 }]; fs.getRow(4).values = ['Status', 'Subject', 'Finding', 'Figure', 'Section']; hdr(fs, 4);
+    cmpFindings(r).forEach(f => { const row = fs.addRow([CMP_LVL[f.lvl][0], f.subject, f.text, f.fig, (r.sections.find(s => s.key === f.key) || {}).title || '']); row.getCell(1).fill = { type: 'pattern', pattern: 'solid', fgColor: { argb: 'FF' + CMP_LVL[f.lvl][2] } }; row.getCell(1).font = { bold: true, color: { argb: 'FF' + CMP_LVL[f.lvl][1].slice(1) } }; row.getCell(3).alignment = { wrapText: true, vertical: 'top' }; });
+    }
   r.sections.forEach((s, i) => s.blocks.forEach((b, bi) => {
     if (!b.rows.length && s.key !== 'over') return; const ws = wb.addWorksheet(nm(i, s, bi, b.title || s.title), { views: [{ state: 'frozen', ySplit: 4 }] });
     ws.mergeCells(1, 1, 1, Math.max(2, b.cols.length)); ws.getCell('A1').value = (i + 1) + '. ' + s.title + (b.title ? ' – ' + b.title : ''); ws.getCell('A1').font = { size: 14, bold: true, color: { argb: NAVY } }; ws.getCell('A2').value = info; ws.getCell('A2').font = { italic: true, color: { argb: 'FF5B6B7B' } };
     ws.getRow(4).values = b.cols; hdr(ws, 4); ws.columns = b.cols.map((c, ci) => ({ width: ci === 1 && b.cols.length > 3 ? 56 : (/WBS|path/i.test(c) ? 44 : 20) }));
     b.rows.forEach(row => ws.addRow(row.map(cv))); if (b.rows.length) ws.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4 + b.rows.length, column: b.cols.length } };
   }));
-  const buf = await wb.xlsx.writeBuffer(); download(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), (S.cfg.projectName || (S.cmp.B.M.proj.proj_short_name || 'Project')) + '_Schedule_Comparison.xlsx');
+  const buf = await wb.xlsx.writeBuffer(); download(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), String(S.cfg.projectName || (S.cmp.B.M.proj.proj_short_name || 'Project')).replace(/[^\w.-]+/g, '_') + '_Comparison_Report_v' + E.VERSION + '.xlsx');
 }
 
 /* ---------- save / open a quick-review or comparison project ---------- */
