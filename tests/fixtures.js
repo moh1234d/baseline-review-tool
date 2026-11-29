@@ -17,6 +17,10 @@ function mk(o) {
       act_start_date: done || act ? H(t.es) : '', act_end_date: done ? E8(t.ef) : '', early_start_date: H(t.es), early_end_date: E8(t.ef), late_start_date: H(t.es), late_end_date: E8(t.ef),
       target_start_date: H(t.es), target_end_date: E8(t.ef), complete_pct_type: 'CP_Drtn', phys_complete_pct: done ? 100 : 0 }; });
   tbl('TASK', ['task_id', 'proj_id', 'wbs_id', 'clndr_id', 'task_code', 'task_name', 'status_code', 'task_type', 'target_drtn_hr_cnt', 'remain_drtn_hr_cnt', 'total_float_hr_cnt', 'act_start_date', 'act_end_date', 'early_start_date', 'early_end_date', 'late_start_date', 'late_end_date', 'target_start_date', 'target_end_date', 'complete_pct_type', 'phys_complete_pct'], rows);
+  if (o.res) { /* three resources: a progress weight carried as cost (typed Equipment, as in real files), a BOQ carried as units, and labour hours */
+    tbl('RSRC', ['rsrc_id', 'rsrc_name', 'rsrc_short_name', 'rsrc_type'], [{ rsrc_id: 1, rsrc_name: 'HOTEL WEIGHTAGE', rsrc_short_name: 'WGT', rsrc_type: 'RT_Equip' }, { rsrc_id: 2, rsrc_name: 'HOTEL COST - BOQ', rsrc_short_name: 'BOQ', rsrc_type: 'RT_Mat' }, { rsrc_id: 3, rsrc_name: 'HOTEL MANPOWER', rsrc_short_name: 'MP', rsrc_type: 'RT_Labor' }]);
+    let aid = 1; const ar = []; o.tasks.filter(t => !/Mile/.test(t.type || '')).forEach(t => [[1, 100, 100], [2, 1000, 0], [3, 80, 0]].forEach(([r, q, c]) => ar.push({ taskrsrc_id: aid++, task_id: ids[t.code], proj_id: 1, rsrc_id: r, target_qty: q, target_cost: c, cost_per_qty: c ? 1 : 0, target_start_date: H(t.es), target_end_date: E8(t.ef) })));
+    tbl('TASKRSRC', ['taskrsrc_id', 'task_id', 'proj_id', 'rsrc_id', 'target_qty', 'target_cost', 'cost_per_qty', 'target_start_date', 'target_end_date'], ar); }
   let pid = 1;
   tbl('TASKPRED', ['task_pred_id', 'task_id', 'pred_task_id', 'proj_id', 'pred_proj_id', 'pred_type', 'lag_hr_cnt'], (o.links || []).map(([a, b, ty, lag]) => ({ task_pred_id: pid++, task_id: ids[b], pred_task_id: ids[a], proj_id: 1, pred_proj_id: 1, pred_type: 'PR_' + (ty || 'FS'), lag_hr_cnt: (lag || 0) * 8 })));
   tbl('SCHEDOPTIONS', ['schedoptions_id', 'proj_id', 'sched_retained_logic', 'sched_progress_override'], [{ schedoptions_id: 1, proj_id: 1, sched_retained_logic: 'Y', sched_progress_override: 'N' }]);
@@ -33,6 +37,6 @@ function project(o) {
   const last = T.reduce((m, t) => t.ef > m ? t.ef : m, s0);
   T.push({ code: px + 'FIN', name: 'Project Completion', wbs: wx + 'Milestones', type: 'TT_FinMile', es: day(last, 1), ef: day(last, 1), dur: 0 });
   T.forEach(t => { if (t.code === px + 'FIN') return; if (t.ef < dd) t.status = 'TK_Complete'; else if (t.es < dd) { t.status = 'TK_Active'; t.rem = Math.max(1, Math.round((Date.parse(t.ef) - Date.parse(dd)) / 864e5)); } });
-  return mk({ dd, name: o.name, tasks: T, links: Lk });
+  return mk({ dd, name: o.name, tasks: T, links: Lk, res: o.res });
 }
 module.exports = { mk, project };

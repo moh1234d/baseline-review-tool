@@ -1,0 +1,36 @@
+/* v9.46 (UI): Quick review scorecard (Design A), float tab, cash-flow resource picker, progress weight not counted twice. */
+let chromium; try { ({ chromium } = require('playwright')); } catch (e) { console.log('quick ui: skipped (playwright not installed)'); process.exit(0); }
+const path = require('path'), assert = require('assert'); const { project } = require('./fixtures');
+const DIST = path.join(__dirname, '..', 'dist', 'index.html'), f = (name, txt) => ({ name, mimeType: 'application/octet-stream', buffer: Buffer.from(txt, 'latin1') });
+(async () => { const b = await chromium.launch(); const p = await (await b.newContext({ viewport: { width: 1500, height: 950 }, acceptDownloads: true })).newPage(); const errs = []; p.on('pageerror', e => errs.push(e.message));
+  let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; };
+  await p.goto('file://' + DIST); await p.waitForTimeout(400); await p.evaluate(() => { S.cfg.qkCashRes = ''; go('quick'); });
+  await p.setInputFiles('#q-xer', f('hotel.xer', project({ name: 'HOTEL', dd: '2026-02-20', res: true }))); await p.waitForFunction(() => S.qk && S.qk.q && S.qk.rules, null, { timeout: 60000 }); await p.waitForTimeout(300);
+  const acts = await p.evaluate(() => S.qk.q.over.nonMile);
+  ok(await p.evaluate(() => S.qk.q.res.find(r => r.name === 'HOTEL WEIGHTAGE').isProgress), 'a resource named “weightage” is taken as the progress weight');
+  ok(await p.evaluate(n => Math.round(S.qk.q.cash.total) === 1000 * n && S.qk.q.cash.used.length === 1, acts), 'the cash flow uses the BOQ only – the weight is not added to it');
+  ok(await p.evaluate(() => S.qk.q.man.eqTasks === 0 && S.qk.q.man.labTasks > 0), 'the progress weight is not counted as equipment');
+  ok(await p.$('.qk-score') && await p.$('.qk-fix') && (await p.$$('.qk-tile')).length === 6, 'overview: score, Fix first and six areas');
+  ok(await p.evaluate(() => { const G = qChecks(S.qk.q), s = qScore(G); return s.score >= 0 && s.score <= 100 && !s.w && G.flatMap(g => g.items).every(i => 'ragi'.includes(i.st)); }), 'every check is graded once the rules have run');
+  ok(await p.evaluate(() => [...document.querySelectorAll('.qk-chart svg')].every(s => s.getBoundingClientRect().width <= s.closest('.card').getBoundingClientRect().width)), 'overview charts fit their cards');
+  await p.click('.qk-tile [data-qtab="float"]'); await p.waitForTimeout(150); ok(await p.evaluate(() => S.qk.tab === 'float' && /L8 · /.test(document.querySelector('#q-body').innerText)), 'a tile opens its tab (float and durations)');
+  ok(await p.evaluate(() => !/L8 · /.test(qRel(S.qk.q))), 'the relationships tab keeps the logic rules only');
+  await p.click('[data-qtab="cash"]'); await p.waitForTimeout(150);
+  ok(await p.$('[data-qpick]'), 'cash flow: resource picker shown');
+  await p.selectOption('[data-qpick]', '1'); await p.waitForTimeout(200);
+  ok(await p.evaluate(n => Math.round(S.qk.q.cash.total) === 100 * n && S.qk.q.cash.used.join() === '1', acts), 'picking a resource makes it the only one in the cash flow');
+  await p.evaluate(() => { S.qk.measure['2'] = 'units'; qCompute(); qRenderTab(); }); await p.waitForTimeout(100);
+  ok(await p.evaluate(() => /The budget adds 2 resources/.test(document.querySelector('#q-body').innerText) && qChecks(S.qk.q).find(g => g.name === 'Cash flow').items.find(i => i.id === 'CF4').st === 'a'), 'two resources combined: warning and a Review item');
+  await p.selectOption('[data-qpick]', '2'); await p.waitForTimeout(150); await p.click('[data-qpickdef]'); await p.waitForTimeout(100);
+  ok(await p.evaluate(() => S.cfg.qkCashRes === 'HOTEL COST - BOQ'), 'the picked resource can be the default for new files (Setup)');
+  await p.evaluate(() => { S.cfg.qkCashRes = 'weightage'; S.qk.measure = {}; qCompute(); });
+  ok(await p.evaluate(n => Math.round(S.qk.q.cash.total) === 100 * n, acts), 'the Setup default (by name) chooses the cash-flow resource');
+  await p.evaluate(() => { S.cfg.qkCashRes = ''; S.qk.measure = {}; qCompute(); qRenderTab(); });
+  ok(await p.evaluate(() => qLoadTests(S.qk.q.load).filter(t => /Centre of gravity/.test(t.name)).length === 1), 'centre of gravity shown as one row');
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('[data-qx="xlsx"]')]); const fp = await dl.path();
+  const X = require('exceljs'); const wb = new X.Workbook(); await wb.xlsx.readFile(fp); const sc = wb.getWorksheet('Scorecard');
+  ok(sc && /Score \d+ \/ 100/.test(String(sc.getCell('A3').value)), 'Excel has a Scorecard sheet with the score');
+  ok(/_Quick_Review_v\d+\.\d+\.xlsx$/.test(dl.suggestedFilename()), 'Excel file name carries the version');
+  ok(!errs.length, 'no page errors: ' + errs.join(' | '));
+  await b.close(); console.log('quick ui: ' + n + ' checks passed');
+})().catch(e => { console.error(e); process.exit(1); });

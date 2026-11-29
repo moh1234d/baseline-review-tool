@@ -1,6 +1,6 @@
 /* ===== APP PART 8: quick review (XER only) ===== */
 S.qk = { tab: 'over', measure: {}, q: null, rules: null, calView: 'cat', detail: null, codeFilter: '' };
-const QTABS = [['over', 'Overview'], ['cash', 'Cash flow'], ['rel', 'Relationships'], ['man', 'Manpower'], ['codes', 'Activity codes'], ['cal', 'Calendars'], ['seq', 'Build sequence']];
+const QTABS = [['over', 'Overview'], ['cash', 'Cash flow'], ['rel', 'Relationships'], ['float', 'Float & durations'], ['man', 'Manpower'], ['codes', 'Activity codes'], ['cal', 'Calendars'], ['seq', 'Build sequence']];
 const fmtM = ym => { const [y, m] = ym.split('-'); return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m - 1] + ' ' + y.slice(2); };
 const qchip = (txt, kind) => `<span class="chip ${kind || ''}">${esc(txt)}</span>`;
 const qtbl = (head, rows, opt) => { opt = opt || {}; return `<div class="scroll" style="max-height:${opt.h || 420}px"><table class="tbl"><thead><tr>${head.map((h, i) => `<th class="${(opt.num || []).includes(i) ? 'n' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`; };
@@ -12,7 +12,7 @@ async function qLoadXer(file, silent) {
     const __x = await xerStage(file); const T = __x.T;
     if (!T.TASK || !T.PROJECT) throw new Error('This does not look like a P6 XER file');
     const M = __x.M; S.M = M; S.files.xer = file.name; S.xerName = file.name; S.out = null; S.orig.xer = file;
-    S.cfg.wbsMap = E.suggestWbsMap(M); S.cfg.approvalIds = null; S.cfg.rsrc = E.suggestResources(M); S.cfg.projFinishId = null;
+    S.cfg.wbsMap = E.suggestWbsMap(M); S.cfg.approvalIds = null; S.cfg.rsrc = E.suggestResources(M, S.cfg); S.cfg.projFinishId = null;
     if (!S.cfg.projectName) S.cfg.projectName = (M.proj.proj_short_name || '').replace(/-\d+$/, '') || file.name.replace(/\.xer$/i, '');
     if (S.pendingProfile) resolveProfile();
     E.applyCategories(M, S.cfg.wbsMap); if (!S.cfg.approvalIds || !S.cfg.approvalIds.length) S.cfg.approvalIds = E.suggestApprovals(M, S.cfg.approvalExclude);
@@ -24,7 +24,7 @@ async function qLoadXer(file, silent) {
 function qCompute() {
   if (!S.M) return null;
   if (S.M.tasks.length && S.M.tasks[0].cat == null) E.applyCategories(S.M, S.cfg.wbsMap || E.suggestWbsMap(S.M));
-  if (!S.cfg.rsrc) S.cfg.rsrc = E.suggestResources(S.M);
+  if (!S.cfg.rsrc) S.cfg.rsrc = E.suggestResources(S.M, S.cfg);
   S.qk.q = E.quick(S.M, S.cfg, { measure: S.qk.measure });
   return S.qk.q;
 }
@@ -37,20 +37,20 @@ function viewQuick() {
     <section class="card"><h2>Schedule (XER)</h2>${drop('q-xer', '.xer,.txt', false, 'Choose the P6 XER file')}<div class="actions"><label class="btn" for="q-open">Open a saved project</label><input type="file" id="q-open" accept=".brtq,.brt,.json" hidden></div><p class="hint">Everything is read locally in your browser. Nothing is sent anywhere.</p></section>`; return;
   }
   const q = S.qk.q || qCompute();
-  $('#main').classList.add('wide'); $('#main').innerHTML = `<div class="split"><aside class="pane-in"><div class="lbl">SCHEDULE</div><div class="fileb"><b>${esc(S.xerName || 'XER')}</b><small>${fmtN(q.over.tasks)} activities · data date ${esc(E.fmtDate(q.over.dataDate))}</small></div>${drop('q-xer', '.xer,.txt', false, 'Load a different XER')}
-  <div class="lbl">ACTIONS</div><div class="actions stack" style="margin:0"><button class="btn primary" data-qx="xlsx">Download quick review (Excel)</button><button class="btn" data-qsave="1">Save project</button><label class="btn" for="q-open">Open saved project</label><input type="file" id="q-open" accept=".brtq,.brt,.json" hidden></div></aside>
-  <div class="pane-out"><div class="tabs">${QTABS.map(([k, t]) => `<button data-qtab="${k}" class="${S.qk.tab === k ? 'on' : ''}">${t}</button>`).join('')}</div><div id="q-body"></div></div></div>`;
+  $('#main').classList.add('wide'); $('#main').innerHTML = `<div class="qk-page"><div class="qk-bar" data-qdrop="1"><div class="qk-file"><span class="qk-lbl">Quick review · XER only</span><b>${esc(S.xerName || 'XER')}</b><small>${fmtN(q.over.tasks)} activities · data date ${esc(E.fmtDate(q.over.dataDate))} · drop another XER here to replace it</small></div>
+  <div class="qk-acts"><label class="btn" for="q-xer">Load a different XER</label><input type="file" id="q-xer" accept=".xer,.txt" hidden><button class="btn" data-qsave="1">Save project</button><label class="btn" for="q-open">Open saved project</label><input type="file" id="q-open" accept=".brtq,.brt,.json" hidden><button class="btn primary" data-qx="xlsx">Download quick review (Excel)</button></div></div>
+  <div class="tabs">${QTABS.map(([k, t]) => `<button data-qtab="${k}" class="${S.qk.tab === k ? 'on' : ''}">${t}</button>`).join('')}</div><div id="q-body"></div></div>`;
   qRenderTab(); if (!S.qk.rules) setTimeout(() => { qRules(); if (S.step === 'quick' && S.qk.tab === 'over') qRenderTab(); }, 60);
 }
 function qRenderTab() {
   const q = S.qk.q; if (!q) return; document.querySelectorAll('[data-qtab]').forEach(b => b.classList.toggle('on', b.dataset.qtab === S.qk.tab));
-  const f = { over: qOver, cash: qCash, rel: qRel, man: qMan, codes: qCodes, cal: qCal, seq: qSeq }[S.qk.tab]; $('#q-body').innerHTML = f(q);
-  if (S.qk.tab === 'rel' && !S.qk.rules) setTimeout(() => { qRules(); if (S.qk.tab === 'rel') $('#q-body').innerHTML = qRel(S.qk.q); }, 30);
+  const f = { over: qOver, cash: qCash, rel: qRel, float: qFloat, man: qMan, codes: qCodes, cal: qCal, seq: qSeq }[S.qk.tab]; $('#q-body').innerHTML = f(q);
+  if (['rel', 'float', 'over'].includes(S.qk.tab) && !S.qk.rules) setTimeout(() => { qRules(); if (['rel', 'float', 'over'].includes(S.qk.tab)) qRenderTab(); }, 30);
 }
 
 /* ---------- charts (plain SVG, fixed colours so they also export as PNG) ---------- */
 function qBarSVG(months, series, line, o) {
-  o = o || {}; const W = 1060, H = o.h || 380, L = 64, R = line ? 56 : 20, Tp = 34, B = 78, iw = W - L - R, ih = H - Tp - B, n = months.length || 1, fmt = o.fmt || fmtN, lab = o.lab || fmt;
+  o = o || {}; const W = o.w || 1060, H = o.h || 380, L = 64, R = line ? 56 : 20, Tp = 34, B = 78, iw = W - L - R, ih = H - Tp - B, n = months.length || 1, fmt = o.fmt || fmtN, lab = o.lab || fmt;
   const mx = Math.max(1e-9, ...months.map(m => Math.max(...series.map(s => m[s.key] || 0))));
   const pw = Math.pow(10, Math.floor(Math.log10(mx / 4))), f = mx / 4 / pw, step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * pw, nt = Math.max(1, Math.ceil(mx / step - 1e-9)), top = step * nt;
   const bw = iw / n, gw = bw * 0.78, sw = gw / series.length, vert = series.length > 1 || sw < 34;
@@ -68,25 +68,10 @@ function qBarSVG(months, series, line, o) {
   (o.marks || []).forEach(mk => { const x = L + mk.pos * bw; s += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${Tp}" y2="${Tp + ih}" stroke="#b4452a" stroke-width="1.4" stroke-dasharray="5 4"/><text x="${(x + 4).toFixed(1)}" y="${Tp + 12}" fill="#b4452a" font-size="10.5" font-weight="700">${esc(mk.label)}</text>`; });
   return s + '</svg>';
 }
-const qCashSVG = q => qBarSVG(q.cash.months, [{ key: 'cost', color: '#0b7a75', label: 'Monthly budgeted cost (SAR)' }], { key: 'cumPct', color: '#1b2a41', label: 'Cumulative % of budget' }, { lab: v => v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(0) + 'k' : String(Math.round(v)), fmt: v => v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(0) + 'k' : String(Math.round(v)), marks: (q.load && q.load.marks) || [] });
-const qManSVG = q => qBarSVG(q.man.months, [{ key: 'lab', color: '#0b7a75', label: 'Labour – average people per working day' }, { key: 'eq', color: '#c58a1b', label: 'Equipment – average units per working day' }], null, { fmt: v => v >= 100 ? String(Math.round(v)) : (Math.round(v * 10) / 10).toString(), lab: v => v >= 10 ? String(Math.round(v)) : (Math.round(v * 10) / 10).toString() });
+const qCashSVG = (q, w, h) => qBarSVG(q.cash.months, [{ key: 'cost', color: '#0b7a75', label: 'Monthly budgeted cost (SAR)' }], { key: 'cumPct', color: '#1b2a41', label: 'Cumulative % of budget' }, { lab: v => v >= 1e6 ? (v / 1e6).toFixed(1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(0) + 'k' : String(Math.round(v)), fmt: v => v >= 1e6 ? (v / 1e6).toFixed(v >= 1e7 ? 0 : 1) + 'M' : v >= 1e3 ? (v / 1e3).toFixed(0) + 'k' : String(Math.round(v)), marks: (q.load && q.load.marks) || [], w, h });
+const qManSVG = q => qBarSVG(q.man.months, [{ key: 'lab', color: '#0b7a75', label: 'Labour – average people per working day' }, ...(q.man.eqTasks ? [{ key: 'eq', color: '#c58a1b', label: 'Equipment – average units per working day' }] : [])], null, { fmt: v => v >= 100 ? String(Math.round(v)) : (Math.round(v * 10) / 10).toString(), lab: v => v >= 10 ? String(Math.round(v)) : (Math.round(v * 10) / 10).toString() });
 
-/* ---------- overview ---------- */
-function qOver(q) {
-  const rel = S.qk.rules, relFail = rel ? rel.filter(r => r.status === 'fail').length : null;
-  const cons = q.man.cons, labPct = q.man.nonMile ? q.man.labTasks / q.man.nonMile * 100 : 0;
-  const tile = (title, kind, big, sub, tab) => `<button class="tile" data-qtab="${tab}" style="all:unset;cursor:pointer;box-sizing:border-box;background:var(--surface);border:1px solid var(--line);border-left:4px solid var(--${kind === 'bad' ? 'bad' : kind === 'ok' ? 'ok' : 'warn'});border-radius:12px;padding:14px 18px;display:flex;flex-direction:column;gap:3px"><span class="mut" style="font-size:12px;text-transform:uppercase;letter-spacing:.06em">${title}</span><b style="font-size:20px">${big}</b><span class="mut" style="font-size:13px">${sub}</span></button>`;
-  const cashT = q.cash.none ? tile('Cash flow', 'bad', 'No budget', 'All assignment costs are zero – see the measure options', 'cash') : tile('Cash flow', 'ok', 'SAR ' + fmtN(Math.round(q.cash.total)), q.cash.months.length + ' months · ' + q.cash.firstHalfPct.toFixed(0) + '% in the first half', 'cash');
-  const LD = q.load, loadT = (LD && !LD.none) ? tile('Loading profile', LD.verdict === 'balanced' ? 'ok' : 'bad', ({ back: 'Back-loaded', front: 'Front-loaded', mixed: 'Mixed', balanced: 'Balanced' })[LD.verdict], LD.remain + '% of the budget remains after ' + LD.timePct + '% of the time', 'cash') : '';
-  const relT = rel ? tile('Relationships', relFail ? 'bad' : 'ok', relFail ? relFail + ' rule(s) failed' : 'All rules pass', fmtN(q.rel.total) + ' links · FS ' + (q.rel.total ? Math.round(q.rel.types.FS / q.rel.total * 100) : 0) + '%', 'rel') : tile('Relationships', 'warn', fmtN(q.rel.total) + ' links', 'Open the tab to run the rules', 'rel');
-  const manT = tile('Manpower', q.man.labTasks ? (labPct > 80 ? 'ok' : 'warn') : 'bad', q.man.labTasks ? labPct.toFixed(0) + '% with labour' : 'No labour assigned', q.man.labTasks ? 'Peak ≈ ' + Math.round(q.man.labPeak) + ' people' : (q.man.labDict ? q.man.labDict + ' labour resource(s) exist, none used' : 'No labour resources in the file'), 'man');
-  const withC = q.codes.any, codeT = tile('Activity codes', q.codes.noTypes ? 'bad' : (withC === q.over.tasks ? 'ok' : 'warn'), q.codes.noTypes ? 'None defined' : withC + ' of ' + q.over.tasks + ' coded', q.codes.types.length + ' code type(s)', 'codes');
-  const calT = tile('Calendars', (q.cal.wrong || q.cal.holGaps) ? 'bad' : 'ok', q.cal.used.length + ' in use', q.cal.wrong + ' activities on an unexpected calendar · ' + q.cal.holGaps + ' holiday gap(s)', 'cal');
-  return `<div class="grid" style="grid-template-columns:repeat(auto-fit,minmax(250px,1fr))">${cashT}${loadT}${relT}${manT}${codeT}${calT}</div>
-  <section class="card" style="margin-top:16px"><h2>Schedule at a glance</h2><div class="kv"><span>Activities <b>${fmtN(q.over.nonMile)}</b></span><span>Milestones <b>${fmtN(q.over.miles)}</b></span><span>Links <b>${fmtN(q.over.links)}</b></span><span>WBS items <b>${fmtN(q.over.wbs)}</b></span><span>Calendars <b>${q.over.calendars}</b></span><span>Resources <b>${q.over.resources}</b></span></div>
-  <div class="kv"><span>Start <b>${esc(E.fmtDate(q.over.start))}</b></span><span>Finish <b>${esc(E.fmtDate(q.over.finish))}</b></span><span>Data date <b>${esc(E.fmtDate(q.over.dataDate))}</b></span></div>
-  <p class="hint">Rules and limits (float, lags, calendar rules per category, holidays) come from <b>Project setup</b>; defaults apply if you have not changed them. Categories are read from the WBS names – <a href="#" data-go="confirm">change them in Confirmations</a>.</p></section>`;
-}
+/* ---------- overview: see app35.js (scorecard) ---------- */
 
 /* ---------- cash flow ---------- */
 function qLoadCard(q) {
@@ -94,7 +79,7 @@ function qLoadCard(q) {
   const col = { back: 'var(--bad)', front: 'var(--warn)', mixed: 'var(--warn)', balanced: 'var(--ok)' }[L.verdict], nm = { back: 'Back-loaded', front: 'Front-loaded', mixed: 'Mixed', balanced: 'Balanced' }[L.verdict];
   const dv = k => { const v = S.cfg[k]; return v == null ? E.EXTRA_DEFAULTS[k] : v; };
   const inp = (k, label, hint) => `<label class="f"><span>${label}</span><input type="number" step="any" data-qlim="${k}" value="${dv(k)}" style="width:90px"></label>`;
-  const rows = L.tests.map(t => `<tr><td>${esc(t.name)}</td>${qtd(t.value + (t.unit === '×' ? '×' : '%'), 1)}${qtd((t.dir === 'max' ? 'not above ' : 'not below ') + t.limit + (t.unit === '×' ? '×' : '%'), 1)}<td class="${t.fail ? 'bad' : 'ok'}"><b>${t.fail ? 'Outside the limit' : 'Within the limit'}</b>${t.fail ? ' · ' + ({ back: 'points to back-loading', front: 'points to front-loading', spike: 'concentrated month' })[t.side] : ''}</td></tr>`);
+  const rows = qLoadTests(L).map(t => `<tr><td>${esc(t.name)}</td>${qtd(t.value + (t.unit === '×' ? '×' : '%'), 1)}${qtd(t.limTxt || ((t.dir === 'max' ? 'not above ' : 'not below ') + t.limit + (t.unit === '×' ? '×' : '%')), 1)}<td class="${t.fail ? 'bad' : 'ok'}"><b>${t.fail ? 'Outside the limit' : 'Within the limit'}</b>${t.fail ? ' · ' + ({ back: 'points to back-loading', front: 'points to front-loading', spike: 'concentrated month' })[t.side] : ''}</td></tr>`);
   return `<section class="card" style="border-left:5px solid ${col}"><h2>Loading profile <small>from the budgeted cost</small></h2>
   <p style="font-size:18px;margin:4px 0"><b style="color:${col}">${nm}</b></p><p>${esc(L.text)}</p>
   <div class="kv"><span>At ${L.frontPct}% of the time <b>${L.early}%</b> of the budget</span><span>At ${L.timePct}% of the time <b>${L.done}%</b> (remaining <b>${L.remain}%</b>)</span><span>Centre of gravity <b>${L.cg}%</b> of the duration</span><span>Busiest month <b>${fmtM(L.peakYm)} · ${L.peakPct}%</b> of the budget (${L.peakMult}× average)</span></div>
@@ -105,33 +90,37 @@ function qLoadCard(q) {
 function qCash(q) {
   const c = q.cash, sel = (r) => `<select data-qmeas="${r.id}">${[['cost', 'Cost'], ['units', 'Units as SAR'], ['exclude', 'Exclude']].map(([v, t]) => `<option value="${v}" ${r.measure === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   const resRows = q.res.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.typeName)}</td>${qtd(fmtN(r.tasks), 1)}${qtd(fmtN(r.qty), 1)}${qtd(fmtN(Math.round(r.cost)), 1)}${qtd(sel(r))}</tr>`);
-  let h = qLoadCard(q) + `<section class="card"><h2>Budgeted cost by month <small>from the baseline (target) dates, spread over each activity's working days</small></h2>`;
+  let h = qCashPick(q) + qLoadCard(q) + `<section class="card"><h2>Budgeted cost by month <small>from the baseline (target) dates, spread over each activity's working days</small></h2>`;
   if (c.none) h += `<p class="bad"><b>No budgeted cost was found.</b> Every resource assignment has a cost of zero. If the budget is carried as <i>units</i> on a cost resource (price 0), choose “Units as SAR” for that resource below.</p>`;
   else h += `<div class="kv"><span>Total budget <b>SAR ${fmtN(Math.round(c.total))}</b></span><span>Months <b>${c.months.length}</b></span><span>First half of time <b>${c.firstHalfPct.toFixed(0)}%</b></span><span>Peak month <b>${c.peak ? fmtM(c.peak.ym) + ' · SAR ' + fmtN(Math.round(c.peak.cost)) : ''}</b></span>${c.contract ? `<span>Contract value <b>SAR ${fmtN(c.contract)}</b></span><span>Difference <b class="${Math.abs(c.total - c.contract) / c.contract * 100 > (S.cfg.costTol || 0.1) ? 'bad' : 'ok'}">${fmtN(Math.round(c.total - c.contract))}</b></span>` : ''}</div>
   <div class="dg" style="margin-top:12px">${qCashSVG(q)}</div><div class="actions"><button class="btn sm" data-qx="cashpng">Download chart (PNG)</button></div>`;
   h += `<p class="hint">Used for the budget: ${c.usedMeasures.length ? esc(c.usedMeasures.join(', ')) : 'nothing'}. ${c.zeroCostTasks} of ${q.over.nonMile} activities carry no budget.${c.noSpan ? ' ' + c.noSpan + ' assignments had no dates and were skipped.' : ''}</p></section>
-  <section class="card"><h2>Which resources make up the budget?</h2><p class="hint">The tool picks the cost-carrying resource automatically (the progress-weight resource is excluded so the budget is not counted twice). Change a choice and the chart updates.</p>${qtbl(['Resource', 'Type', 'Activities', 'Units', 'Cost (SAR)', 'Use for cash flow'], resRows, { num: [2, 3, 4], h: 300 })}</section>`;
+  <section class="card"><h2>Which resources make up the budget?</h2><p class="hint">Advanced: combine several resources. The resource picked under <b>Cash flow based on</b> sets these choices; change one here to build a combination. The progress-weight resource is left out so the budget is not counted twice.</p>${qtbl(['Resource', 'Type', 'Activities', 'Units', 'Cost (SAR)', 'Use for cash flow'], resRows, { num: [2, 3, 4], h: 300 })}</section>`;
   if (!c.none) h += `<section class="card"><h2>Monthly table</h2>${qtbl(['Month', 'Budgeted cost (SAR)', 'Cumulative (SAR)', 'Cumulative %'], c.months.map(m => `<tr><td>${fmtM(m.ym)}</td>${qtd(fmtN(Math.round(m.cost)), 1)}${qtd(fmtN(Math.round(m.cum)), 1)}${qtd(m.cumPct.toFixed(1) + '%', 1)}</tr>`), { num: [1, 2, 3], h: 360 })}</section>`;
   return h;
 }
 
 /* ---------- relationships ---------- */
 function qRel(q) {
-  const r = q.rel, rules = S.qk.rules; const pc = n => r.total ? (n / r.total * 100).toFixed(1) + '%' : '–';
+  const r = q.rel, rules = S.qk.rules && S.qk.rules.filter(x => E.QUICK_REL.includes(x.id)); const pc = n => r.total ? (n / r.total * 100).toFixed(1) + '%' : '–';
   let h = `<section class="card"><h2>Relationship statistics</h2><div class="kv"><span>Links <b>${fmtN(r.total)}</b></span><span>Links per activity <b>${r.perAct.toFixed(2)}</b></span><span>Finish-to-Start <b>${fmtN(r.types.FS)} · ${pc(r.types.FS)}</b></span><span>Start-to-Start <b>${fmtN(r.types.SS)} · ${pc(r.types.SS)}</b></span><span>Finish-to-Finish <b>${fmtN(r.types.FF)} · ${pc(r.types.FF)}</b></span><span>Start-to-Finish <b class="${r.types.SF ? 'bad' : ''}">${fmtN(r.types.SF)}</b></span></div>
   <div class="kv"><span>Links with a positive lag <b>${fmtN(r.lagPos)}</b></span><span>… of which FS <b>${fmtN(r.fsLag)}</b></span><span>Links with a negative lag (lead) <b class="${r.lagNeg ? 'bad' : ''}">${fmtN(r.lagNeg)}</b></span><span>No predecessor <b>${fmtN(r.noPred)}</b></span><span>No successor <b>${fmtN(r.noSucc)}</b></span>${r.bad ? `<span>Links to missing activities <b class="bad">${r.bad}</b></span>` : ''}</div></section>`;
   if (!rules) return h + `<section class="card"><p class="hint">Running the relationship rules…</p></section>`;
   if (S.qk.rulesErr) h += `<p class="bad">${esc(S.qk.rulesErr)}</p>`;
   h += `<div class="chips"><span class="mut" style="align-self:center;font-size:13px">Rules applied: ${rules.map(x => x.id).join(', ')} · limits from Project setup (max. FS lag ${S.cfg.maxFsLag} day(s))</span></div>`;
-  for (const c of rules) {
+  for (const c of rules) h += qRuleCard(c);
+  return h;
+}
+
+function qRuleCard(c) {
+  let h = '';
     const st = c.status === 'fail' ? 'bad' : c.status === 'pass' ? 'ok' : '';
     const items = c.items.slice(0, 60);
-    h += `<section class="card"><h2>${esc(c.id)} · ${esc(c.title)} ${qchip(c.status === 'fail' ? c.count + ' found' : c.status === 'pass' ? 'Pass' : 'Not run', st)}</h2><p class="hint" style="margin-top:0">${esc(c.summary || '')}</p><p class="hint"><b>Rule:</b> ${esc(c.rule || '')}</p>`;
-    if (c.evidence && c.evidence.length && c.status === 'fail') h += `<ul class="ev">${c.evidence.slice(0, 6).map(e => `<li>${esc(e)}</li>`).join('')}</ul>`;
+    h += `<section class="card"><h2>${esc(c.id)} · ${esc(c.title)} ${qchip(c.status === 'fail' ? fmtN(c.count) + ' found' : c.status === 'pass' ? 'Pass' : c.status === 'info' ? 'Information' : 'Not run', st)}</h2><p class="hint" style="margin-top:0">${esc(c.summary || '')}</p><p class="hint"><b>Rule:</b> ${esc(c.rule || '')}</p>`;
+    if (c.evidence && c.evidence.length && (c.status === 'fail' || c.status === 'info')) h += `<ul class="ev">${c.evidence.slice(0, 6).map(e => `<li>${esc(e)}</li>`).join('')}</ul>`;
     if (items.length) h += `<details><summary>Show ${items.length} of ${fmtN(c.count)} affected</summary>${qtbl(['ID', 'Activity / link', 'Issue', 'Value', 'Suggested correct logic'], items.map(i => `<tr><td class="nw">${esc(i.id)}</td><td>${esc(i.name)}</td><td>${esc(i.field)}</td><td>${esc(i.value)}</td><td style="min-width:320px">${esc(i.fix || i.note)}</td></tr>`), { h: 360 })}<p class="hint">${c.count > 60 ? 'The full list is in the Excel download.' : ''}</p></details>`;
     h += `</section>`;
-  }
-  return h;
+    return h;
 }
 
 /* ---------- manpower ---------- */
@@ -139,12 +128,12 @@ function qMan(q) {
   const m = q.man, rx = (() => { try { return new RegExp(S.cfg.noEquipRegex || '$^', 'i'); } catch (e) { return /$^/; } })();
   const eqNeeded = S.cfg.projectType === 'infrastructure'; const noEq = m.consNoEq.filter(t => !rx.test(t.name));
   const pct = (a, b) => b ? Math.round(a / b * 100) + '%' : '–';
-  let h = `<section class="card"><h2>Is manpower assigned? ${m.labTasks ? qchip('Yes', 'ok') : qchip('No', 'bad')}</h2><div class="kv"><span>Activities with labour <b>${fmtN(m.labTasks)} of ${fmtN(m.nonMile)} · ${pct(m.labTasks, m.nonMile)}</b></span><span>Activities with equipment <b>${fmtN(m.eqTasks)} · ${pct(m.eqTasks, m.nonMile)}</b></span><span>Labour hours <b>${fmtN(Math.round(m.labHours))}</b></span><span>Equipment hours <b>${fmtN(Math.round(m.eqHours))}</b></span><span>Peak labour <b>${Math.round(m.labPeak)} people</b></span><span>Peak equipment <b>${Math.round(m.eqPeak)} units</b></span></div>`;
+  let h = `<section class="card"><h2>Is manpower assigned? ${m.labTasks ? qchip('Yes', 'ok') : qchip('No', 'bad')}</h2><div class="kv"><span>Activities with labour <b>${fmtN(m.labTasks)} of ${fmtN(m.nonMile)} · ${pct(m.labTasks, m.nonMile)}</b></span><span>Activities with equipment <b>${fmtN(m.eqTasks)} · ${pct(m.eqTasks, m.nonMile)}</b></span><span>Labour hours <b>${fmtN(Math.round(m.labHours))}</b></span><span>Equipment hours <b>${fmtN(Math.round(m.eqHours))}</b></span><span>Peak labour <b>${fmtN(Math.round(m.labPeak))} people</b></span><span>Peak equipment <b>${fmtN(Math.round(m.eqPeak))} units</b></span></div>`;
   if (!m.labTasks) h += `<p class="bad">No labour is assigned to any activity.${m.labDict ? ' The resource list has ' + m.labDict + ' labour resource(s), but none carries hours on an activity.' : ' There is no labour resource in the resource list.'}</p>`;
   if (!m.eqTasks && eqNeeded) h += `<p class="bad">No equipment is assigned to any activity (project type is infrastructure).</p>`;
   h += `<p class="hint">People per day = assigned hours ÷ working days of the activity ÷ hours per day.</p></section>`;
   if (m.labTasks || m.eqTasks) h += `<section class="card"><h2>Manpower histogram <small>average per working day, by month</small></h2><div class="dg">${qManSVG(q)}</div><div class="actions"><button class="btn sm" data-qx="manpng">Download chart (PNG)</button></div></section>`;
-  const rr = q.res.filter(r => ['RT_Labor', 'RT_Equip'].includes(r.type)).map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.typeName)}</td>${qtd(fmtN(r.tasks), 1)}${qtd(fmtN(Math.round(r.qty)), 1)}${qtd(fmtN(Math.round(r.cost)), 1)}</tr>`);
+  const rr = q.res.filter(r => ['RT_Labor', 'RT_Equip'].includes(r.type)).map(r => `<tr><td>${esc(r.name)}${r.isProgress ? ' <span class="mut">· progress weight, not counted</span>' : ''}</td><td>${esc(r.typeName)}</td>${qtd(fmtN(r.tasks), 1)}${qtd(fmtN(Math.round(r.qty)), 1)}${qtd(fmtN(Math.round(r.cost)), 1)}</tr>`);
   h += `<section class="card"><h2>Resources assigned</h2>${rr.length ? qtbl(['Resource', 'Type', 'Activities', 'Units (hours)', 'Cost (SAR)'], rr, { num: [2, 3, 4], h: 280 }) : '<p class="hint">No labour or equipment resource is assigned to any activity.</p>'}
   <p class="hint">Other resources used: ${q.res.filter(r => !['RT_Labor', 'RT_Equip'].includes(r.type)).map(r => esc(r.name) + ' (' + esc(r.typeName || 'untyped') + ')').join(', ') || 'none'}.</p></section>`;
   const list = (t, arr) => `<details><summary>${t}: ${fmtN(arr.length)}</summary>${qtbl(['ID', 'Activity', 'WBS'], arr.slice(0, 200).map(x => `<tr><td class="nw">${esc(x.code)}</td><td>${esc(x.name)}</td><td>${esc(x.wbsPath)}</td></tr>`), { h: 300 })}${arr.length > 200 ? '<p class="hint">First 200 shown; the Excel download has all.</p>' : ''}</details>`;
@@ -161,7 +150,7 @@ function qCodeRows(q, filter) {
 function qCodes(q) {
   const c = q.codes; let h = '';
   if (c.noTypes) return `<section class="card"><h2>Activity codes ${qchip('None', 'bad')}</h2><p class="bad">No activity code types are defined in this XER, so no activity carries a code.</p></section>`;
-  h += `<section class="card"><h2>Are activity codes assigned? ${c.any ? qchip(c.any + ' of ' + q.over.tasks + ' activities coded', c.any === q.over.tasks ? 'ok' : '') : qchip('None assigned', 'bad')}</h2>${qtbl(['Code type', 'Scope', 'Values defined', 'Activities coded', 'Coded %', 'Not coded'], c.types.map(t => `<tr><td>${esc(t.name)}</td><td>${esc(t.scope)}</td>${qtd(t.defined, 1)}${qtd(fmtN(t.coded), 1)}${qtd(t.pct.toFixed(0) + '%', 1)}${qtd(t.uncoded ? `<b class="bad">${fmtN(t.uncoded)}</b>` : '0', 1)}</tr>`), { num: [2, 3, 4, 5], h: 300 })}</section>`;
+  h += `<section class="card"><h2>Are activity codes assigned? ${c.any ? qchip(fmtN(c.any) + ' of ' + fmtN(q.over.tasks) + ' activities coded', c.any === q.over.tasks ? 'ok' : '') : qchip('None assigned', 'bad')}</h2>${qtbl(['Code type', 'Scope', 'Values defined', 'Activities coded', 'Coded %', 'Not coded'], c.types.map(t => `<tr><td>${esc(t.name)}</td><td>${esc(t.scope)}</td>${qtd(t.defined, 1)}${qtd(fmtN(t.coded), 1)}${qtd(t.pct.toFixed(0) + '%', 1)}${qtd(t.uncoded ? `<b class="bad">${fmtN(t.uncoded)}</b>` : '0', 1)}</tr>`), { num: [2, 3, 4, 5], h: 300 })}</section>`;
   h += `<section class="card"><h2>What the codes are <small>values in use and how many activities carry each</small></h2>${c.types.map(t => `<details><summary>${esc(t.name)} · ${t.values.length} value(s) in use</summary>${t.values.length ? qtbl(['Value', 'Description', 'Activities'], t.values.map(v => `<tr><td class="nw">${esc(v.short)}</td><td>${esc(v.name)}</td>${qtd(fmtN(v.n), 1)}</tr>`), { num: [2], h: 260 }) : '<p class="hint">Defined but not used on any activity.</p>'}</details>`).join('')}</section>`;
   const un = c.uncoded; h += `<section class="card"><h2>Activities without any code: ${fmtN(un.length)}</h2>${un.length ? `<details><summary>Show list</summary>${qtbl(['ID', 'Activity', 'WBS'], un.slice(0, 200).map(x => `<tr><td class="nw">${esc(x.code)}</td><td>${esc(x.name)}</td><td>${esc(x.wbsPath)}</td></tr>`), { h: 300 })}${un.length > 200 ? '<p class="hint">First 200 shown; the Excel download has all.</p>' : ''}</details>` : '<p class="ok">Every activity carries at least one code.</p>'}</section>`;
   const r = qCodeRows(q, S.qk.codeFilter);
@@ -226,8 +215,14 @@ async function qExport() {
   ['Manpower', q.man.labTasks ? q.man.labTasks + ' activities with labour' : 'No labour assigned', 'Equipment on ' + q.man.eqTasks + ' activities · peak ' + Math.round(q.man.labPeak) + ' people / ' + Math.round(q.man.eqPeak) + ' equipment'],
   ['Activity codes', q.codes.noTypes ? 'None defined' : q.codes.any + ' of ' + q.over.tasks + ' coded', q.codes.types.map(t => t.name + ' (' + t.coded + ')').join(' · ')],
   ['Calendars', q.cal.used.length + ' in use', q.cal.wrong + ' activities on an unexpected calendar · ' + q.cal.holGaps + ' holiday gap(s)' + (q.cal.approxEid ? ' · Eid dates approximate' : '')]].forEach(r => sm.addRow(r));
+  // scorecard (v9.46)
+  { const G = qChecks(q), SC = qScore(G), sc = wb.addWorksheet('Scorecard'); title(sc, 'Quick review – scorecard', info, 5); sc.columns = [{ width: 22 }, { width: 8 }, { width: 40 }, { width: 18 }, { width: 12 }, { width: 90 }];
+    sc.getCell('A3').value = 'Score ' + SC.score + ' / 100 · ' + SC.verdict + ' · ' + SC.r + ' fail, ' + SC.a + ' review, ' + SC.g + ' pass'; sc.getCell('A3').font = { bold: true, size: 12, color: { argb: { r: 'FFC0392B', a: 'FFB45309', g: 'FF2E7D4F', w: 'FF5B6B7B' }[SC.vst] } };
+    put(sc, 5, ['Area', 'ID', 'Check', 'Result', 'Status', 'Detail']); hdr(sc, 5);
+    G.forEach(g => g.items.forEach(c => { const row = sc.addRow([g.name, c.id, c.title, c.val, QK_ST[c.st], c.note]); row.getCell(5).font = { bold: true, color: { argb: { r: 'FFC0392B', a: 'FFB45309', g: 'FF2E7D4F', i: 'FF4A6FA5', w: 'FF5B6B7B' }[c.st] } }; row.alignment = { vertical: 'top', wrapText: true }; }));
+    sc.addRow([]); const fr = sc.rowCount + 1; put(sc, fr, ['Fix first', '#', 'Check', 'Result', '', 'Detail']); hdr(sc, fr); SC.fix.forEach((c, i) => sc.addRow(['', i + 1, c.title + ' (' + c.id + ')', c.val, '', c.note])); }
   // loading profile
-  if (q.load && !q.load.none) { const L = q.load; const ls = tableSheet('Loading profile', 'Front / balanced / back-loaded, from the budgeted cost', info, ['Test', 'Result', 'Limit', 'Status'], L.tests.map(t => [t.name, t.value + (t.unit === '×' ? '×' : '%'), (t.dir === 'max' ? 'not above ' : 'not below ') + t.limit + (t.unit === '×' ? '×' : '%'), t.fail ? 'Outside the limit (' + ({ back: 'back-loading', front: 'front-loading', spike: 'concentrated month' })[t.side] + ')' : 'Within the limit']), [58, 14, 20, 40]); const vr = ls.addRow(['Verdict', ({ back: 'Back-loaded', front: 'Front-loaded', mixed: 'Mixed', balanced: 'Balanced' })[L.verdict], '', L.text]); vr.font = { bold: true }; }
+  if (q.load && !q.load.none) { const L = q.load; const ls = tableSheet('Loading profile', 'Front / balanced / back-loaded, from the budgeted cost', info, ['Test', 'Result', 'Limit', 'Status'], qLoadTests(L).map(t => [t.name, t.value + (t.unit === '×' ? '×' : '%'), t.limTxt || (t.dir === 'max' ? 'not above ' : 'not below ') + t.limit + (t.unit === '×' ? '×' : '%'), t.fail ? 'Outside the limit (' + ({ back: 'back-loading', front: 'front-loading', spike: 'concentrated month' })[t.side] + ')' : 'Within the limit']), [58, 14, 20, 40]); const vr = ls.addRow(['Verdict', ({ back: 'Back-loaded', front: 'Front-loaded', mixed: 'Mixed', balanced: 'Balanced' })[L.verdict], '', L.text]); vr.font = { bold: true }; }
   // cash flow
   const cs = tableSheet('Cash flow', 'Budgeted cost by month', info, ['Month', 'Budgeted cost (SAR)', 'Cumulative (SAR)', 'Cumulative %'], q.cash.months.map(m => [fmtM(m.ym), Math.round(m.cost), Math.round(m.cum), Math.round(m.cumPct * 10) / 10]), [14, 22, 22, 16]);
   cs.getColumn(2).numFmt = '#,##0'; cs.getColumn(3).numFmt = '#,##0';
@@ -306,6 +301,7 @@ document.addEventListener('click', async e => {
     try {
       if (k === 'xlsx') { await qExport(); toast('Quick review Excel created', 'ok'); }
       else if (k === 'cashpng') download(await svgToPng(qCashSVG(S.qk.q), 2), (S.cfg.projectName || 'Project') + '_cash_flow.png');
+      else if (k === 'floatpng') download(await svgToPng(qFloatSVG(S.qk.q), 2), (S.cfg.projectName || 'Project') + '_float.png');
       else if (k === 'manpng') download(await svgToPng(qManSVG(S.qk.q), 2), (S.cfg.projectName || 'Project') + '_manpower.png');
     } catch (err) { console.error(err); toast(err.message, 'bad'); }
   }
@@ -319,4 +315,5 @@ document.addEventListener('change', e => {
 document.addEventListener('input', e => {
   if (e.target.id === 'q-codefilter') { S.qk.codeFilter = e.target.value; const r = qCodeRows(S.qk.q, S.qk.codeFilter); $('#q-codetable').innerHTML = qtbl(['ID', 'Activity'].concat(r.types.map(t => esc(t.name))), r.rows, { h: 420 }); }
 });
-['drop'].forEach(ev => document.addEventListener(ev, e => { const d = e.target.closest('.drop'); if (d && d.querySelector('#q-xer') && e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); qLoadXer(e.dataTransfer.files[0]); } }));
+['dragover'].forEach(ev => document.addEventListener(ev, e => { if (e.target.closest && e.target.closest('[data-qdrop]')) e.preventDefault(); }));
+['drop'].forEach(ev => document.addEventListener(ev, e => { const qd = e.target.closest && e.target.closest('[data-qdrop]'); if (qd && e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); qLoadXer(e.dataTransfer.files[0]); return; } const d = e.target.closest('.drop'); if (d && d.querySelector('#q-xer') && e.dataTransfer && e.dataTransfer.files.length) { e.preventDefault(); qLoadXer(e.dataTransfer.files[0]); } }));

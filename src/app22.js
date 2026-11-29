@@ -21,7 +21,7 @@ async function pfRun(files) {
     const f = files[i]; toast('Reviewing ' + (i + 1) + ' of ' + files.length + ': ' + f.name); await sleep(30);
     try {
       const { M } = await xerStage(f), cfg = Object.assign(E.defaultCfg(), { ai: S.cfg.ai });
-      cfg.wbsMap = E.suggestWbsMap(M); cfg.rsrc = E.suggestResources(M); cfg.fileType = S.cfg.fileType;
+      cfg.wbsMap = E.suggestWbsMap(M); cfg.rsrc = E.suggestResources(M, S.cfg); cfg.fileType = S.cfg.fileType;
       E.applyCategories(M, cfg.wbsMap); cfg.approvalIds = E.suggestApprovals(M, cfg.approvalExclude);
       S.pf.rows.push(pfSummary(M, cfg, f.name));
     } catch (e) { console.error(e); S.pf.rows.push({ file: f.name, error: e.message, score: -1 }); }

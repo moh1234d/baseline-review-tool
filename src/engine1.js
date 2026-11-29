@@ -183,11 +183,13 @@ E.suggestApprovals = function (M, excl) {
   return M.tasks.filter(t => !t.isMile && ['engineering', 'procurement', 'mobilization', 'closeout'].includes(t.cat) && rx.test(t.name) && !(ex && ex.test(t.name))).map(t => t.id);
 };
 E.rsrcUse = function (M, id) { let n = 0; for (const a of M.asg || []) if (a.rsrc === id && a.qty > 0) n++; return n; };
-E.suggestResources = function (M) {
+E.PROGRESS_RX = 'progress|prog\\b|prg|weight';
+E.suggestResources = function (M, cfg) {
   const R = Object.values(M.rsrc); const o = {};
   /* Several resources can match a name (e.g. an old unused "Progress" plus a new "Progress Cost"): prefer the one that is really assigned to activities. */
   const best = (rx, skip) => { const c = R.filter(r => rx.test(r.name + ' ' + (r.short || '')) && r.id !== skip); if (!c.length) return null; c.forEach(r => r.__u = E.rsrcUse(M, r.id)); c.sort((a, b) => b.__u - a.__u); const id = c[0].id; c.forEach(r => delete r.__u); return id; };
-  o.progress = best(/progress|prog\b|prg/i);
+  let prx; try { prx = new RegExp((cfg && cfg.progressRegex) || E.PROGRESS_RX, 'i'); } catch (e) { prx = new RegExp(E.PROGRESS_RX, 'i'); }
+  o.progress = best(prx);
   o.cost = best(/boq/i, o.progress) || best(/cost/i, o.progress);
   if (o.cost === o.progress) o.cost = null;
   return o;

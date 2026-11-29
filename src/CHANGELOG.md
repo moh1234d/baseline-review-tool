@@ -1,3 +1,13 @@
+## v9.46 (2026-11-29) — Quick review redesigned (Design A, scorecard)
+- Overview is now a scorecard: a baseline-health score (pass = 1, review = ½, over all graded checks) with a verdict (Acceptable / Acceptable with comments / Revise before acceptance), the schedule at a glance, a “Fix first” list of the most serious failures, the cash-flow chart, six areas with a light per check (Network logic, Float and durations, Cash flow, Resources, Activity codes, Calendars) and labour and float charts. Every tile and item opens its tab.
+- New tab “Float & durations”: float distribution of the open activities against the limit, and checks L8 (float above the limit or negative), L9 (long durations) and L16 (critical path), with the affected lists.
+- Cash flow: new “Cash flow based on” picker – choose the one resource that represents the cash flow, and whether to read its cost or its units; a button makes it the default for new files. A warning appears when several resources are added together. The per-resource table stays for combinations.
+- Fix: a progress-weight resource named “…Weightage” was not recognised, so its cost was added to the BOQ (budget shown twice as large) and it was counted as equipment. The progress-weight name pattern now includes “weight” and is a Setup field; the weight is left out of the cash flow and the manpower.
+- The two centre-of-gravity limits are one row (“between 45% and 55%”); thousands separators added; quicker manpower check on large files.
+- Excel: new Scorecard sheet (score, verdict, every check, Fix first).
+- Setup (new fields): cash-flow resource, progress-weight names, score thresholds, checks shown as Review instead of Fail, budget and labour coverage needed, items in Fix first.
+- The left input column is replaced by a slim file bar with the actions; drop a new XER on it to replace the file.
+
 ## v9.45 (2026-11-28) — Schedule comparison redesigned (Design C)
 - New layout: a slim file bar on top (both files, same-project check, Swap, Settings, Open, Save, one Export menu); an index on the left with a red / amber / green light and a count for every subject; one subject at a time on the right, with a chart above its list. The input column and the 17 stacked sections are gone.
 - Summary and findings: a plain-language headline, twelve health boxes (each opens its subject), charts for the finish date, progress, delay by trade and by floor, and a findings table (Action / Check / OK) built from the comparison.

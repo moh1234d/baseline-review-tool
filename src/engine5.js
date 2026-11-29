@@ -1,5 +1,6 @@
 /* ===== ENGINE PART 5: quick review (XER only) ===== */
 E.QUICK_REL = ['Q1', 'Q2', 'L2', 'L3', 'L4', 'L5', 'L6', 'L17'];
+E.QUICK_FLOAT = ['L8', 'L9', 'L16'];
 E.RT = { RT_Labor: 'Labour', RT_Equip: 'Equipment', RT_Mat: 'Material', RT_Nonlabor: 'Non-labour' };
 E.WD = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 E.weekText = cal => { const on = E.WD.filter((d, i) => cal.dow[i + 1]), off = E.WD.filter((d, i) => !cal.dow[i + 1]); return on.length ? (off.length ? off.join(' & ') + ' off' : '7 days') : 'no working days'; };
@@ -53,8 +54,12 @@ E.quick = function (M, cfg, opt) {
   q.res = Object.values(byR).map(r => { const d = M.rsrc[r.id] || {}; return { id: r.id, name: d.name || String(r.id), type: d.type || '', typeName: E.RT[d.type] || d.type || '', assignments: r.n, tasks: r.tasks.size, qty: r.qty, cost: r.cost, price: r.qty ? r.cost / r.qty : 0 }; }).sort((a, b) => b.cost - a.cost || b.qty - a.qty);
   const progId = cfg.rsrc && cfg.rsrc.progress, costId = cfg.rsrc && cfg.rsrc.cost;
   const anyCost = q.res.some(r => r.cost > 0);
+  /* a resource named in Setup (Quick review: cash-flow resource) wins: it alone makes the cash flow */
+  const pickTxt = String(cfg.qkCashRes || '').trim().toLowerCase(), pick = pickTxt ? q.res.find(r => r.name.toLowerCase() === pickTxt) || q.res.find(r => r.name.toLowerCase().includes(pickTxt)) : null;
   for (const r of q.res) {
-    if (r.id === progId) r.defMeasure = 'exclude';
+    r.isProgress = r.id === progId;
+    if (pick) r.defMeasure = r === pick ? (r.cost > 0 ? 'cost' : 'units') : 'exclude';
+    else if (r.id === progId) r.defMeasure = 'exclude';
     else if (r.cost > 0) r.defMeasure = 'cost';
     else if (r.id === costId && r.qty > 0) r.defMeasure = 'units';
     else r.defMeasure = 'exclude';
@@ -70,7 +75,7 @@ E.quick = function (M, cfg, opt) {
   let spread = 0, noSpan = 0;
   for (const x of spans) {
     const a = x.a, t = a.task, cal = M.cal[t.clndr], r = M.rsrc[a.rsrc] || {}; const m = meas[a.rsrc];
-    const amt = m === 'cost' ? a.cost : m === 'units' ? a.qty : 0; const isLab = r.type === 'RT_Labor' && a.qty > 0, isEq = r.type === 'RT_Equip' && a.qty > 0;
+    const amt = m === 'cost' ? a.cost : m === 'units' ? a.qty : 0; const isLab = r.type === 'RT_Labor' && a.qty > 0 && a.rsrc !== progId, isEq = r.type === 'RT_Equip' && a.qty > 0 && a.rsrc !== progId;
     if (!amt && !isLab && !isEq) continue;
     const s = Math.min(x.s, x.e), e = Math.max(x.s, x.e); const days = [];
     if (cal) for (let d = s; d <= e; d++) if (E.isWorking(cal, d)) days.push(d);
@@ -92,7 +97,7 @@ E.quick = function (M, cfg, opt) {
   const half = d0 + (N - 1) / 2; let firstHalf = 0; for (let i = 0; i < N; i++) if (d0 + i <= half) firstHalf += cost[i];
   let pk = months[0]; months.forEach(m => { if (m.cost > pk.cost) pk = m; });
   q.cash = { months, total, d0, d1, none: !(total > 0), firstHalfPct: total ? firstHalf / total * 100 : 0, peak: total ? { ym: pk.ym, cost: pk.cost } : null, contract: cfg.contractValue || null, noSpan,
-    zeroCostTasks: nonMile.filter(t => !t.asg.some(a => (meas[a.rsrc] === 'cost' && a.cost > 0) || (meas[a.rsrc] === 'units' && a.qty > 0))).length, usedMeasures: q.res.filter(r => r.measure !== 'exclude').map(r => r.name + ' (' + r.measure + ')') };
+    zeroCostTasks: nonMile.filter(t => !t.asg.some(a => (meas[a.rsrc] === 'cost' && a.cost > 0) || (meas[a.rsrc] === 'units' && a.qty > 0))).length, usedMeasures: q.res.filter(r => r.measure !== 'exclude').map(r => r.name + ' (' + r.measure + ')'), used: q.res.filter(r => r.measure !== 'exclude').map(r => r.id), picked: pick ? pick.id : null };
 
   /* ---------- loading profile: front-loaded / balanced / back-loaded, from the budgeted cost ---------- */
   q.load = E.loadProfile(cost, d0, N, months, total, cfg);
@@ -104,11 +109,11 @@ E.quick = function (M, cfg, opt) {
   q.rel = { total: M.links.length, types, lagPos, lagNeg, fsLag, lagMax, noPred, noSucc, perAct: nonMile.length ? M.links.length / nonMile.length : 0, results: [], bad: M.badLinks.length };
 
   /* ---------- manpower ---------- */
-  const withType = rx => nonMile.filter(t => t.asg.some(a => (M.rsrc[a.rsrc] || {}).type === rx && a.qty > 0));
+  const withType = rx => nonMile.filter(t => t.asg.some(a => (M.rsrc[a.rsrc] || {}).type === rx && a.qty > 0 && a.rsrc !== progId));
   const labT = withType('RT_Labor'), eqT = withType('RT_Equip');
   const cons = nonMile.filter(t => t.cat === 'construction');
-  const consNoLab = cons.filter(t => !labT.includes(t)), consNoEq = cons.filter(t => !eqT.includes(t));
-  const labRes = q.res.filter(r => r.type === 'RT_Labor'), eqRes = q.res.filter(r => r.type === 'RT_Equip');
+  const labS = new Set(labT), eqS = new Set(eqT), consNoLab = cons.filter(t => !labS.has(t)), consNoEq = cons.filter(t => !eqS.has(t));
+  const labRes = q.res.filter(r => r.type === 'RT_Labor' && !r.isProgress), eqRes = q.res.filter(r => r.type === 'RT_Equip' && !r.isProgress);
   const labDict = Object.values(M.rsrc).filter(r => r.type === 'RT_Labor').length, eqDict = Object.values(M.rsrc).filter(r => r.type === 'RT_Equip').length;
   let lp = 0, ep = 0; for (let i = 0; i < N; i++) { if (lab[i] > lp) lp = lab[i]; if (eq[i] > ep) ep = eq[i]; }
   q.man = { labTasks: labT.length, eqTasks: eqT.length, nonMile: nonMile.length, cons: cons.length, consNoLab, consNoEq, labRes, eqRes, labDict, eqDict, labHours: labRes.reduce((s, r) => s + r.qty, 0), eqHours: eqRes.reduce((s, r) => s + r.qty, 0), labPeak: lp, eqPeak: ep,
@@ -158,7 +163,7 @@ E.quickRules = function (M, cfg) {
   const c2 = Object.assign({}, cfg, { ai: { on: false, key: '', models: {} } });
   const out = E.run(M, c2);
   const extra = E.quickOpenEnds(M);
-  return E.QUICK_REL.map(id => extra.find(r => r.id === id) || out.results.find(r => r.id === id)).filter(Boolean);
+  return E.QUICK_REL.concat(E.QUICK_FLOAT).map(id => extra.find(r => r.id === id) || out.results.find(r => r.id === id)).filter(Boolean);
 };
 
 /* open ends = no relationship at all; dangling = linked on one side only, or held by only an SS / FF link, with no date to fix it */
