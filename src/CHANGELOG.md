@@ -1,6 +1,7 @@
-## v9.47 (2026-11-29) — Build sequence made visual
-- Quick review → Build sequence is now a page of charts, read top to bottom: five summary tiles; the stages as bars on a time line; a building heat map (floor by month, darker = more work in progress); the steps through the floors (one line per step, the four largest shown, click a name to add or remove a line); the order of work on one floor (choose the floor); when each trade works (bars shaded by how busy each month is); the biggest hand-overs between trades; where the links go; a small picture per crew showing whether it moves floor by floor; and the sequence checks as a list with lights and coloured bars (open a rule to see its warnings).
-- Each chart has a short “How to read it” line. The data date is marked on every time line.
+## v9.47 (2026-11-29) — Build sequence made visual, with a narrative
+- Quick review → Build sequence now opens with “The build sequence in short”: what the page is for and the main points of this baseline in plain sentences.
+- Six numbered sections, each a question with three parts: “What the baseline shows” (a sentence written from this file’s figures), one chart, and “How to read this chart” (with an example where it helps): 1 When does each stage happen? · 2 Which floors are busy, and when? (building heat map) · 3 In what order is one floor built? · 4 When does each trade work? · 5 Does each crew move floor by floor? (small pictures with three samples to compare with) · 6 Does the order of the works make sense? (rules with lights; warning types in plain words: No link, Starts too early, Unusual link).
+- “More charts for planners” (closed until needed): every step through the floors, hand-overs between trades, where the links go.
 - Nothing was removed: the detection tables, every setting, the trade matrix and the rule editor are in the last section, “Detection, settings and rule editor”, closed until needed.
 
 ## v9.46 (2026-11-29) — Quick review redesigned (Design A, scorecard)

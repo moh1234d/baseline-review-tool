@@ -11,3 +11,4 @@
 | v9.45 OFFLINE R01 | 2026-11-28 | Schedule comparison redesigned (Design C): file bar, index with traffic lights, summary and findings with charts, one subject at a time; full comparison report in Word and Excel; WBS false-change fix |
 | v9.46 OFFLINE R01 | 2026-11-29 | Quick review redesigned (Design A scorecard), Float & durations tab, cash-flow resource picker, progress-weight double-count fix, Scorecard sheet in Excel |
 | v9.47 OFFLINE R01 | 2026-11-29 | Build sequence made visual: summary tiles, stage bars, building heat map, steps through the floors, order of work on one floor, trade bars, hand-overs, crew direction pictures, sequence checks with lights; old tables and settings collapsed at the bottom |
+| v9.47 OFFLINE R02 | 2026-11-29 | Build sequence simplified: a short story at the top, six numbered questions each with a plain-words answer from the file, one chart and a how-to-read note; the harder charts moved to “More charts for planners” |

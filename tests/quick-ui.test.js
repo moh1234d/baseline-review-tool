@@ -33,10 +33,11 @@ const DIST = path.join(__dirname, '..', 'dist', 'index.html'), f = (name, txt) =
   ok(/_Quick_Review_v\d+\.\d+\.xlsx$/.test(dl.suggestedFilename()), 'Excel file name carries the version');
   /* v9.47: Build sequence, visual page */
   await p.click('[data-qtab="seq"]'); await p.waitForTimeout(400);
-  ok((await p.$$('.qs-top')).length === 5 && (await p.$$('#q-body .qk-chart svg')).length >= 2, 'build sequence: five summary tiles and charts');
-  ok(await p.evaluate(() => /The project in one picture/.test(document.querySelector('#q-body').innerText) && /Sequence checks/.test(document.querySelector('#q-body').innerText)), 'build sequence: stage picture and sequence checks shown');
+  ok(await p.$('.qs-story ol li') && (await p.$$('#q-body .qk-chart svg')).length >= 2, 'build sequence: the story in short and charts');
+  ok(await p.evaluate(() => { const c = [...document.querySelectorAll('.qs-card')]; return c.length >= 3 && c.every(x => x.querySelector('.qs-ans p').innerText.length > 30 && x.querySelector('.qs-how')); }), 'every numbered section has a plain-words answer and a how-to-read note');
+  ok(await p.evaluate(() => /When does each stage happen/.test(document.querySelector('#q-body').innerText) && /Does the order of the works make sense/.test(document.querySelector('#q-body').innerText)), 'build sequence: stage picture and sequence checks shown');
   ok(await p.evaluate(() => !document.querySelector('#q-body [data-qst]')), 'detection tables and settings are collapsed at first');
-  await p.click('.qs-adv > summary'); await p.waitForTimeout(400);
+  await p.click('.qs-set > summary'); await p.waitForTimeout(400);
   ok(await p.evaluate(() => !!document.querySelector('.qs-adv[open] [data-qst]') && !!document.querySelector('.qs-adv [data-sqon]')), 'opening the last section shows detection, settings and the rule editor');
   await p.evaluate(() => { const c = document.querySelector('.qs-adv [data-sqon]'); c.click(); }); await p.waitForTimeout(300);
   ok(await p.evaluate(() => !!document.querySelector('.qs-adv[open] [data-sqon]')), 'the section stays open after a setting is changed');
