@@ -12,3 +12,4 @@
 | v9.46 OFFLINE R01 | 2026-11-29 | Quick review redesigned (Design A scorecard), Float & durations tab, cash-flow resource picker, progress-weight double-count fix, Scorecard sheet in Excel |
 | v9.47 OFFLINE R01 | 2026-11-29 | Build sequence made visual: summary tiles, stage bars, building heat map, steps through the floors, order of work on one floor, trade bars, hand-overs, crew direction pictures, sequence checks with lights; old tables and settings collapsed at the bottom |
 | v9.47 OFFLINE R02 | 2026-11-29 | Build sequence simplified: a short story at the top, six numbered questions each with a plain-words answer from the file, one chart and a how-to-read note; the harder charts moved to “More charts for planners” |
+| v9.47 OFFLINE R03 | 2026-11-29 | Build sequence rebuilt as Option 1 (checklist): rule cards, every place in plain words, tick to add to the contractor comment sheet (Word) and the Excel; charts and settings in closed sections |

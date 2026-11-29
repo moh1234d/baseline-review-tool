@@ -31,16 +31,32 @@ const DIST = path.join(__dirname, '..', 'dist', 'index.html'), f = (name, txt) =
   const X = require('exceljs'); const wb = new X.Workbook(); await wb.xlsx.readFile(fp); const sc = wb.getWorksheet('Scorecard');
   ok(sc && /Score \d+ \/ 100/.test(String(sc.getCell('A3').value)), 'Excel has a Scorecard sheet with the score');
   ok(/_Quick_Review_v\d+\.\d+\.xlsx$/.test(dl.suggestedFilename()), 'Excel file name carries the version');
-  /* v9.47: Build sequence, visual page */
+  /* v9.47: Build sequence as a checklist (Option 1) */
   await p.click('[data-qtab="seq"]'); await p.waitForTimeout(400);
-  ok(await p.$('.qs-story ol li') && (await p.$$('#q-body .qk-chart svg')).length >= 2, 'build sequence: the story in short and charts');
-  ok(await p.evaluate(() => { const c = [...document.querySelectorAll('.qs-card')]; return c.length >= 3 && c.every(x => x.querySelector('.qs-ans p').innerText.length > 30 && x.querySelector('.qs-how')); }), 'every numbered section has a plain-words answer and a how-to-read note');
-  ok(await p.evaluate(() => /When does each stage happen/.test(document.querySelector('#q-body').innerText) && /Does the order of the works make sense/.test(document.querySelector('#q-body').innerText)), 'build sequence: stage picture and sequence checks shown');
+  ok(await p.$('.qsc-tiles') || await p.evaluate(() => /No sequence rule could be tested/.test(document.querySelector('#q-body').innerText)), 'build sequence: checklist summary (or a plain message when no rule can be tested)');
+  ok(await p.evaluate(() => { const a = qscAll(); return a.every(i => i.text && i.comment && i.place && !/\b[Ss]uccessor\b|\bpredecessor\b/.test(i.text)); }), 'every place is written in plain words (no “successor / predecessor”)');
+  ok(await p.evaluate(() => { const st = qStruct(); st.rows.forEach(o => {}); const i = { g: '(no building) | 5th', type: 'overlap', text: 'Successor starts 27 Sep 2025, 390 d before the predecessor finishes (22 Oct 2026).', pa: 20300, pe: 20748, sa: 20358, se: 20700 }; const t = qscSentence(i, 'Screed', 'Floor tiling'); return /^Floor tiling starts on .+, 390 days before Screed finishes/.test(t) && qscPlace(i.g) === '5th floor'; }), 'a warning becomes a sentence with the step names and the floor');
   ok(await p.evaluate(() => !document.querySelector('#q-body [data-qst]')), 'detection tables and settings are collapsed at first');
   await p.click('.qs-set > summary'); await p.waitForTimeout(400);
-  ok(await p.evaluate(() => !!document.querySelector('.qs-adv[open] [data-qst]') && !!document.querySelector('.qs-adv [data-sqon]')), 'opening the last section shows detection, settings and the rule editor');
-  await p.evaluate(() => { const c = document.querySelector('.qs-adv [data-sqon]'); c.click(); }); await p.waitForTimeout(300);
-  ok(await p.evaluate(() => !!document.querySelector('.qs-adv[open] [data-sqon]')), 'the section stays open after a setting is changed');
+  ok(await p.evaluate(() => !!document.querySelector('.qs-set[open] [data-qst]') && !!document.querySelector('.qs-set [data-sqon]')), 'opening the last section shows detection, settings and the rule editor');
+  await p.click('.qs-charts > summary'); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => /When does each stage happen/.test(document.querySelector('.qs-charts').innerText)), 'the charts are in their own closed section');
+  /* a real warning on the fixture: tiling before screed on one floor */
+  await p.setInputFiles('#q-xer', f('seq.xer', require('./fixtures').mk({ dd: '2026-01-10', name: 'SEQ', tasks: [
+    { code: 'S1', name: 'Screed 5th floor', wbs: 'Level 05', es: '2026-03-01', ef: '2026-03-30', dur: 30 }, { code: 'T1', name: 'Floor tiling 5th floor', wbs: 'Level 05', es: '2026-03-10', ef: '2026-04-20', dur: 40 },
+    { code: 'S2', name: 'Screed 6th floor', wbs: 'Level 06', es: '2026-04-01', ef: '2026-04-30', dur: 30 }, { code: 'T2', name: 'Floor tiling 6th floor', wbs: 'Level 06', es: '2026-05-05', ef: '2026-06-10', dur: 37 },
+    { code: 'FIN', name: 'Completion', wbs: 'Milestones', type: 'TT_FinMile', es: '2026-06-11', ef: '2026-06-11', dur: 0 }], links: [['S1', 'T1', 'SS', 0], ['S2', 'T2', 'FS', 0], ['T1', 'FIN', 'FS', 0], ['T2', 'FIN', 'FS', 0]] })));
+  await p.waitForFunction(() => S.xerName === 'seq.xer' && document.querySelector('.qk-bar') && /seq\.xer/.test(document.querySelector('.qk-bar').innerText), null, { timeout: 60000 }); await p.click('[data-qtab="seq"]'); await p.waitForTimeout(300);
+  const C5 = await p.evaluate(() => qscAll().filter(i => i.rid === 'C5'));
+  ok(C5.length >= 1 && C5.some(i => /5th floor/.test(i.place) && /Floor tiling and flooring starts on .* before Screed finishes/.test(i.text)), 'screed → tiling: the 5th floor is reported in plain words');
+  ok(!C5.some(i => /6th floor/.test(i.place) && i.type === 'overlap'), 'the 6th floor (tiling after screed, FS link) is not reported');
+  if (!(await p.$('.qsc-rule.open'))) await p.click('[data-sqopen="C5"]');
+  await p.check('.qsc-rule.open [data-sqsel]'); await p.waitForTimeout(200);
+  ok(await p.evaluate(() => S.cfg.structure.seqSel.length === 1 && /1\s*selected/.test(document.querySelector('.qsc-side').innerText)), 'ticking a place adds it to the comment list');
+  const [wd] = await Promise.all([p.waitForEvent('download'), p.click('[data-sqword]')]);
+  ok(/_Build_Sequence_Comments_v\d+\.\d+\.docx$/.test(wd.suggestedFilename()), 'Word comment sheet exported, with the version in the name');
+  const [xd] = await Promise.all([p.waitForEvent('download'), p.click('[data-qx="xlsx"]')]); const wb2 = new (require('exceljs').Workbook)(); await wb2.xlsx.readFile(await xd.path()); const sq = wb2.getWorksheet('Sequence checks');
+  ok(sq && sq.rowCount >= 5 && [...Array(sq.rowCount).keys()].some(r => sq.getRow(r + 1).getCell(7).value === 'Yes'), 'Excel has a Sequence checks sheet with the ticked place marked');
   ok(!errs.length, 'no page errors: ' + errs.join(' | '));
   await b.close(); console.log('quick ui: ' + n + ' checks passed');
 })().catch(e => { console.error(e); process.exit(1); });

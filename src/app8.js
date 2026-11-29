@@ -17,7 +17,7 @@ async function qLoadXer(file, silent) {
     if (S.pendingProfile) resolveProfile();
     E.applyCategories(M, S.cfg.wbsMap); if (!S.cfg.approvalIds || !S.cfg.approvalIds.length) S.cfg.approvalIds = E.suggestApprovals(M, S.cfg.approvalExclude);
     S.qk.measure = {}; if (S.qk.pendingMeasure) { const byName = {}; Object.values(M.rsrc).forEach(r => byName[r.name] = r.id); for (const [n, v] of Object.entries(S.qk.pendingMeasure)) if (byName[n]) S.qk.measure[byName[n]] = v; S.qk.pendingMeasure = null; }
-    S.qk.q = null; S.qk.rules = null; S.qk.detail = null; S.qk.tab = 'over'; S.qk.codeFilter = '';
+    S.qk.q = null; S.qk.rules = null; S.qk.detail = null; S.qk.sqOpen = null; S.qk.sqAll = null; S.qk.sqPlace = ''; S.qk.seqHide = null; S.qk.seqFloor = null; S.qk.tab = 'over'; S.qk.codeFilter = '';
     if (!silent) { renderNav(); viewQuick(); toast('XER loaded: ' + M.tasks.length + ' activities', 'ok'); }
   } catch (e) { console.error(e); toast(e.message, 'bad'); }
 }
@@ -287,6 +287,7 @@ async function qExport() {
   tableSheet('Calendar by category', 'Activities per calendar, by category', info, ['Category', 'Activities'].concat(q.cal.used.map(c => c.name + ' (' + c.week + ')')).concat(['Expected week', 'Activities that differ']), mat(q.cal.byCat, 'cat'), [28, 12].concat(q.cal.used.map(() => 22)).concat([14, 18]));
   tableSheet('Calendar by WBS', 'Activities per calendar, by WBS branch', info, ['WBS branch', 'Activities'].concat(q.cal.used.map(c => c.name + ' (' + c.week + ')')), mat(q.cal.byWbs, 'wbs'), [50, 12].concat(q.cal.used.map(() => 22)));
   const al = S.M.tasks.map(t => [t.code, t.name, t.wbsPath, (S.M.cal[t.clndr] || {}).name || t.clndr, q.cal.keyOf(t)]); tableSheet('Calendar by activity', 'Calendar assigned to every activity', info, ['ID', 'Activity', 'WBS', 'Calendar', 'Category'], al, [28, 60, 50, 36, 18]);
+  try { qscSheet(wb, tableSheet, info); } catch (e) { console.error(e); }
   const buf = await wb.xlsx.writeBuffer(); download(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), (S.cfg.projectName || 'Project').replace(/[^\w.-]+/g, '_') + '_Quick_Review_v' + E.VERSION + '.xlsx');
 }
 

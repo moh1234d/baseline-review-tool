@@ -75,7 +75,7 @@ E.SEQ_RULES = [
   { id: 'D5a', on: true, title: 'Testing and commissioning → integrated systems test', pred: ['tc'], succ: ['integ'], scope: 'building', mode: 'fs' },
   { id: 'D5b', on: true, title: 'Integrated systems test → handover', pred: ['integ'], succ: ['handover'], scope: 'building', mode: 'fs' }
 ];
-E.SEQ_DEFAULTS = { thresholdWd: 10, tolDays: 0, paintGeneric: 'final', dirTau: 0.7, rules: null, steps: null };
+E.SEQ_DEFAULTS = { thresholdWd: 10, tolDays: 0, paintGeneric: 'final', dirTau: 0.7, rules: null, steps: null, maxItems: 1000 };
 E.seqSteps = (cfg) => ((cfg.structure && cfg.structure.seq && cfg.structure.seq.steps) || E.SEQ_STEPS).map(r => [r[0], r[1], new RegExp(r[2], 'i')]);
 E.seqRules = (cfg) => (cfg.structure && cfg.structure.seq && cfg.structure.seq.rules) || E.SEQ_RULES;
 E.seqCheck = function (st, cfg) {
@@ -94,7 +94,7 @@ E.seqCheck = function (st, cfg) {
   const evalPair = (r, g, P, S, res, label) => {
     const sp = span(P), ss = span(S); if (!sp || !ss) return; res.groups++;
     const Sset = new Set(S.map(o => o.t.id)), direct = []; for (const o of P) for (const l of o.t.succ) if (Sset.has(l.to.id)) direct.push(l);
-    const add = (type, text) => { res.w[type] = (res.w[type] || 0) + 1; if (res.items.length < 12) res.items.push({ g: label, type, text }); };
+    const add = (type, text) => { res.w[type] = (res.w[type] || 0) + 1; if (res.items.length < (+sc.maxItems || 1000)) res.items.push({ g: label, type, text, pa: sp.a, pe: sp.e, sa: ss.a, se: ss.e }); };
     const fmt = x => date(x.a) + ' → ' + date(x.e), pd = fmt(sp), sd = fmt(ss);
     if (!direct.length && !reach(P, Sset)) { add('missing', 'No logic path from the predecessor (' + pd + ') to the successor (' + sd + ').'); }
     if (r.mode === 'ff') { if (ss.e < sp.e - sc.tolDays) add('overlap', 'Finishes (' + date(ss.e) + ') before the work it covers (' + date(sp.e) + ').'); return; }
@@ -107,7 +107,7 @@ E.seqCheck = function (st, cfg) {
     const inP = o => r.pred.some(s => mem(o, s)), inS = o => r.succ.some(s => mem(o, s));
     if (r.scope === 'floorcycle') {
       const bl = new Map(); for (const o of rows) { if (!o.f || o.step !== 'struct' || o.f.ord > 97) continue; const k = o.b || o.u || '(project)'; let m = bl.get(k); if (!m) bl.set(k, m = new Map()); let a = m.get(o.f.ord); if (!a) m.set(o.f.ord, a = []); a.push(o); }
-      for (const [k, m] of bl) { const ords = [...m.keys()].sort((a, b) => a - b); for (let i = 1; i < ords.length; i++) { const lo = span(m.get(ords[i - 1])), hi = span(m.get(ords[i])); if (!lo || !hi) continue; res.groups++; if (hi.a < lo.a - sc.tolDays) { res.w.overlap = (res.w.overlap || 0) + 1; if (res.items.length < 12) res.items.push({ g: k + ' | ' + m.get(ords[i])[0].f.label, type: 'overlap', text: 'Structure of this floor starts (' + date(hi.a) + ') before the floor below (' + date(lo.a) + ').' }); } } }
+      for (const [k, m] of bl) { const ords = [...m.keys()].sort((a, b) => a - b); for (let i = 1; i < ords.length; i++) { const lo = span(m.get(ords[i - 1])), hi = span(m.get(ords[i])); if (!lo || !hi) continue; res.groups++; if (hi.a < lo.a - sc.tolDays) { res.w.overlap = (res.w.overlap || 0) + 1; if (res.items.length < (+sc.maxItems || 1000)) res.items.push({ g: k + ' | ' + m.get(ords[i])[0].f.label, type: 'overlap', text: 'Structure of this floor starts (' + date(hi.a) + ') before the floor below (' + date(lo.a) + ').' }); } } }
       continue;
     }
     const kf = keyFn[r.scope]; if (!kf) continue;

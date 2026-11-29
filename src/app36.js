@@ -115,7 +115,7 @@ function qsChecks(R) {
   const sum = k => R.rules.reduce((a, x) => a + (x.w[k] || 0), 0), mx = Math.max(1, ...tested.map(tot));
   const row = x => { const n = tot(x), bar = ['missing', 'overlap', 'relation'].map(k => x.w[k] ? `<u style="width:${(x.w[k] / mx * 100).toFixed(1)}%;background:${C[k]}" title="${T[k]}: ${x.w[k]}"></u>` : '').join('');
     const head = `<span class="qk-dot ${n ? 'a' : 'g'}"></span><span class="qs-rt"><b>${esc(x.rule.id)}</b> ${esc(x.rule.title)}</span><i>${bar}</i><strong class="${n ? 'a' : 'g'}">${n ? fmtN(n) + ' to check' : 'OK'}</strong><small>${fmtN(x.groups)} place${x.groups === 1 ? '' : 's'} tested</small>`;
-    return n && x.items.length ? `<details class="qs-rule"><summary>${head}</summary><div class="qs-items">${x.items.map(i => `<div><b style="color:${C[i.type]}">${esc(T[i.type])}</b> · ${esc(i.g)}: ${esc(i.text)}</div>`).join('')}${n > x.items.length ? `<div class="mut">Showing ${x.items.length} of ${fmtN(n)}.</div>` : ''}</div></details>` : `<div class="qs-rule"><div class="qs-sum">${head}</div></div>`; };
+    return n && x.items.length ? `<details class="qs-rule"><summary>${head}</summary><div class="qs-items">${x.items.slice(0, 30).map(i => `<div><b style="color:${C[i.type]}">${esc(T[i.type])}</b> · ${esc(i.g)}: ${esc(i.text)}</div>`).join('')}${n > x.items.length ? `<div class="mut">Showing ${x.items.length} of ${fmtN(n)}.</div>` : ''}</div></details>` : `<div class="qs-rule"><div class="qs-sum">${head}</div></div>`; };
   const tile = (v, l, c) => `<div class="qs-kpi"><b style="color:${c || 'inherit'}">${v}</b><span>${l}</span></div>`;
   const worst = warn.slice().sort((a, b) => tot(b) - tot(a))[0], kinds = [['overlap', 'the next step is planned to start before the step before it has finished'], ['missing', 'there is no logic link between two steps that follow each other'], ['relation', 'the link type between two steps is unusual']].sort((a, b) => sum(b[0]) - sum(a[0]));
   const ans = !tested.length ? 'No sequence rule could be tested: the tool did not find the steps in the activity names.' : !warn.length ? `All <b>${tested.length} rules</b> that could be tested are clean.` : `<b>${warn.length} of ${tested.length}</b> tested rules have something to check with the contractor (${fmtN(sum('missing') + sum('overlap') + sum('relation'))} places in total). The most common case: ${kinds[0][1]} (${fmtN(sum(kinds[0][0]))} places). The rule with the most warnings is <b>${esc(worst.rule.title)}</b> (${fmtN(tot(worst))}).`;
@@ -141,7 +141,7 @@ function qsDirection(R, D, st) {
 }
 
 /* page */
-function qSeq() {
+function qSeqCharts(embedded) {
   const st = qStruct(), R = qSeqRes(), D = qsStepData(st, R), sp = st.span, lob = qsLob(st, D);
   const stg = st.stages.filter(s => s.a < Infinity && s.v !== 'general').sort((a, b) => a.a - b.a), con = st.stages.find(s => s.v === 'construction');
   const trs = st.vals.trade.filter(t => t.a < Infinity), sc = st.scope, lt = Object.values(sc).reduce((a, b) => a + b, 0) || 1;
@@ -158,8 +158,8 @@ function qSeq() {
   return `${intro}
   ${card('When does each stage happen?', { ans: stA, chart: qsStages(st), how: 'Each bar is one stage of the project, from its first start to its last finish. Time runs from left to right. The red dashed line is the data date of the file.' })}
   ${card('Which floors are busy, and when?', H)}${card('In what order is one floor built?', F)}${card('When does each trade work?', TR)}${card('Does each crew move floor by floor?', DR)}${card('Does the order of the works make sense?', CK)}
-  <details class="qs-adv qs-more" ${S.qk.seqMore ? 'open' : ''}><summary><b>More charts for planners</b> <span class="mut">every step through the floors, hand-overs between trades, where the links go</span></summary>${S.qk.seqMore ? lobCard + qsFlow(st) : ''}</details>
-  <details class="qs-adv qs-set" ${S.qk.seqAdv ? 'open' : ''}><summary><b>Detection, settings and rule editor</b> <span class="mut">what the tool read from the file, the detailed tables, and every setting behind this page</span></summary>${S.qk.seqAdv ? qSeqOld() : ''}</details>`;
+  ${embedded ? '' : `  <details class="qs-adv qs-more" ${S.qk.seqMore ? 'open' : ''}><summary><b>More charts for planners</b> <span class="mut">every step through the floors, hand-overs between trades, where the links go</span></summary>${S.qk.seqMore ? lobCard + qsFlow(st) : ''}</details>
+  <details class="qs-adv qs-set" ${S.qk.seqAdv ? 'open' : ''}><summary><b>Detection, settings and rule editor</b> <span class="mut">what the tool read from the file, the detailed tables, and every setting behind this page</span></summary>${S.qk.seqAdv ? qSeqOld() : ''}</details>`}`;
 }
 document.addEventListener('click', e => {
   const t = e.target; if (!t.closest || S.step !== 'quick' || S.qk.tab !== 'seq') return; let b;
@@ -167,4 +167,4 @@ document.addEventListener('click', e => {
   else if (t.closest('[data-qsalltr]')) { S.qk.seqAllTr = !S.qk.seqAllTr; qRenderTab(); }
 });
 document.addEventListener('change', e => { if (e.target.dataset && e.target.dataset.qsfloor) { S.qk.seqFloor = e.target.value; qRenderTab(); } });
-document.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('qs-adv')) { const key = d.classList.contains('qs-more') ? 'seqMore' : 'seqAdv', was = !!S.qk[key]; S.qk[key] = d.open; if (d.open !== was) qRenderTab(); } }, true);
+document.addEventListener('toggle', e => { const d = e.target; if (d.classList && d.classList.contains('qs-adv')) { const key = d.classList.contains('qs-more') ? 'seqMore' : d.classList.contains('qs-charts') ? 'seqCharts' : 'seqAdv', was = !!S.qk[key]; S.qk[key] = d.open; if (d.open !== was) qRenderTab(); } }, true);
