@@ -300,6 +300,27 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--accent);font-weight:6
 .qk-pickrow{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) auto;gap:12px;align-items:end}
 @media (max-width:1200px){.qk-hero{grid-template-columns:minmax(0,1fr) minmax(0,1fr)}.qk-fix{grid-column:1/3;grid-row:auto}.qk-cash{grid-column:1/3}.qk-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media (max-width:760px){.qk-hero,.qk-tiles,.qk-charts,.qk-pickrow{grid-template-columns:1fr}.qk-fix,.qk-cash{grid-column:auto}.qk-facts{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+/* v9.47 Build sequence, visual page */
+.qs-tops{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;margin-bottom:16px}
+.qs-top{background:var(--surface);border:1px solid var(--line);border-top:4px solid var(--accent);border-radius:12px;padding:12px 14px;display:flex;flex-direction:column;gap:3px;min-width:0}.qs-top.a{border-top-color:#d98a1c}.qs-top.g{border-top-color:#2e8b57}
+.qs-top b{font-size:15.5px;line-height:1.25}.qs-top small{color:var(--mut);font-size:12px}
+.qs-chips{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}.qs-chip{all:unset;cursor:pointer;display:inline-flex;gap:6px;align-items:center;font-size:12px;padding:3px 10px;border:1px solid var(--line);border-radius:99px;background:var(--surface)}
+.qs-chip i{width:10px;height:10px;border-radius:50%}.qs-chip.off{opacity:.45;text-decoration:line-through}.qs-chip:hover{border-color:var(--accent)}
+.qs-sel{margin-left:auto;font-size:13px;font-weight:400;display:flex;gap:8px;align-items:center}.qs-sel select{width:auto}
+.qs-two{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:16px}.qs-two>.card{margin:0 0 16px}
+.qs-flow{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(60px,1fr) 60px;gap:10px;align-items:center;padding:5px 0;font-size:12.5px;border-bottom:1px solid var(--line)}.qs-flow:last-child{border-bottom:0}
+.qs-flow b{font-weight:600}.qs-flow em{font-style:normal;color:var(--accent);font-weight:700}.qs-flow i,.qs-rule i{display:flex;height:10px;border-radius:5px;background:var(--chip);overflow:hidden}.qs-flow u{display:block;height:100%;background:#0b7a75;border-radius:5px}.qs-flow strong{text-align:right;font-variant-numeric:tabular-nums}
+.qs-stack{display:flex;height:26px;border-radius:7px;overflow:hidden;gap:2px;margin:6px 0 10px}.qs-stack i{display:block;min-width:3px}
+.qs-leg{display:flex;flex-wrap:wrap;gap:6px 18px;font-size:12.5px}.qs-leg span{display:flex;gap:6px;align-items:center}.qs-leg i{width:10px;height:10px;border-radius:3px;flex:none}.qs-leg small{color:var(--mut)}
+.qs-kpis{display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:10px;margin-bottom:10px}.qs-kpi{background:var(--chip);border-radius:10px;padding:9px 12px}.qs-kpi b{display:block;font-size:20px}.qs-kpi span{font-size:12px;color:var(--mut)}
+.qs-rule{border-top:1px solid var(--line)}.qs-rule summary,.qs-sum{display:grid;grid-template-columns:12px minmax(0,2.4fr) minmax(60px,1fr) 100px 120px;gap:10px;align-items:center;padding:7px 2px;font-size:13px}.qs-rule summary{cursor:pointer;list-style:none;color:var(--ink);font-weight:400}.qs-rule summary::-webkit-details-marker{display:none}.qs-rule summary:hover{background:var(--chip)}
+.qs-rule u{display:block;height:100%}.qs-rule strong{text-align:right;white-space:nowrap}.qs-rule strong.a{color:var(--warn)}.qs-rule strong.g{color:var(--ok)}.qs-rule small{color:var(--mut);font-size:11.5px;text-align:right}
+.qs-items{padding:4px 22px 10px;font-size:12.5px;color:var(--mut);display:grid;gap:4px}
+.qs-dirs{display:grid;grid-template-columns:repeat(auto-fill,minmax(230px,1fr));gap:12px}.qs-dir{border:1px solid var(--line);border-radius:10px;padding:10px 12px;display:flex;flex-direction:column;gap:4px;min-width:0}.qs-dir.w{border-color:color-mix(in srgb,#d98a1c 45%,var(--line))}
+.qs-dir small{color:var(--mut);font-size:12px}.qs-dir svg{width:100%;height:auto;background:#fff;border-radius:6px}.qs-dir em{font-style:normal;font-size:11px;color:var(--mut);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.qs-adv{margin-top:6px}.qs-adv>summary{cursor:pointer;padding:12px 16px;background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:16px}
+@media (max-width:1100px){.qs-tops{grid-template-columns:repeat(2,minmax(0,1fr))}.qs-two{grid-template-columns:1fr}.qs-kpis{grid-template-columns:repeat(3,minmax(0,1fr))}.qs-rule summary,.qs-sum{grid-template-columns:12px minmax(0,1fr) 90px}.qs-rule i,.qs-rule small{display:none}}
 </style></head>
 <body><div id="app">
 <aside id="nav"><div class="brand">Baseline Review Tool</div><h3>Schedule review</h3><div id="projname"></div><div id="steps"></div>

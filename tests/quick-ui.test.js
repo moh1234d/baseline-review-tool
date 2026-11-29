@@ -31,6 +31,15 @@ const DIST = path.join(__dirname, '..', 'dist', 'index.html'), f = (name, txt) =
   const X = require('exceljs'); const wb = new X.Workbook(); await wb.xlsx.readFile(fp); const sc = wb.getWorksheet('Scorecard');
   ok(sc && /Score \d+ \/ 100/.test(String(sc.getCell('A3').value)), 'Excel has a Scorecard sheet with the score');
   ok(/_Quick_Review_v\d+\.\d+\.xlsx$/.test(dl.suggestedFilename()), 'Excel file name carries the version');
+  /* v9.47: Build sequence, visual page */
+  await p.click('[data-qtab="seq"]'); await p.waitForTimeout(400);
+  ok((await p.$$('.qs-top')).length === 5 && (await p.$$('#q-body .qk-chart svg')).length >= 2, 'build sequence: five summary tiles and charts');
+  ok(await p.evaluate(() => /The project in one picture/.test(document.querySelector('#q-body').innerText) && /Sequence checks/.test(document.querySelector('#q-body').innerText)), 'build sequence: stage picture and sequence checks shown');
+  ok(await p.evaluate(() => !document.querySelector('#q-body [data-qst]')), 'detection tables and settings are collapsed at first');
+  await p.click('.qs-adv > summary'); await p.waitForTimeout(400);
+  ok(await p.evaluate(() => !!document.querySelector('.qs-adv[open] [data-qst]') && !!document.querySelector('.qs-adv [data-sqon]')), 'opening the last section shows detection, settings and the rule editor');
+  await p.evaluate(() => { const c = document.querySelector('.qs-adv [data-sqon]'); c.click(); }); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => !!document.querySelector('.qs-adv[open] [data-sqon]')), 'the section stays open after a setting is changed');
   ok(!errs.length, 'no page errors: ' + errs.join(' | '));
   await b.close(); console.log('quick ui: ' + n + ' checks passed');
 })().catch(e => { console.error(e); process.exit(1); });

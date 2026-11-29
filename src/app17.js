@@ -26,7 +26,7 @@ function qTradeView(st, sp) {
   return sw + `<div class="scroll" style="max-height:520px"><table class="tbl trtbl"><thead><tr><th>Trade</th><th class="n">Acts</th><th>Start</th><th>Finish</th><th style="min-width:240px">${axis}</th><th class="n">In</th><th class="n">Out</th></tr></thead><tbody>${body}</tbody></table></div><p class="hint">Each cell is a month, two months, a quarter, a half-year or a year, so a long project fits; hover a cell for its period. Darker = more of that trade's activities in progress, relative to its own busiest month. Ordered by start.</p>`;
 }
 document.addEventListener('click', e => { const b = e.target.closest && e.target.closest('[data-qtv]'); if (!b) return; S.cfg.structure = S.cfg.structure || {}; S.cfg.structure.tradeView = b.dataset.qtv; autosave(); qRenderTab(); });
-function qSeq() {
+function qSeqOld() {
   const st = qStruct(), sp = st.span, cands = E.structCodeCandidates(S.M), cm = st.codeMap;
   const dimName = { building: 'Building / plot', unit: 'Package / area / stage', zone: 'Zone', floor: 'Floor / level', trade: 'Trade', contractor: 'Contractor / vendor' };
   const cover = d => { const c = st.srcCount[d], tot = st.n, none = c.none || 0; const parts = Object.entries(c).filter(([k]) => k !== 'none').map(([k, v]) => k + ' ' + v); return { pct: tot ? Math.round((tot - none) / tot * 100) : 0, txt: parts.join(' · ') || '–' }; };

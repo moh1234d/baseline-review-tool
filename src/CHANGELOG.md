@@ -1,3 +1,8 @@
+## v9.47 (2026-11-29) — Build sequence made visual
+- Quick review → Build sequence is now a page of charts, read top to bottom: five summary tiles; the stages as bars on a time line; a building heat map (floor by month, darker = more work in progress); the steps through the floors (one line per step, the four largest shown, click a name to add or remove a line); the order of work on one floor (choose the floor); when each trade works (bars shaded by how busy each month is); the biggest hand-overs between trades; where the links go; a small picture per crew showing whether it moves floor by floor; and the sequence checks as a list with lights and coloured bars (open a rule to see its warnings).
+- Each chart has a short “How to read it” line. The data date is marked on every time line.
+- Nothing was removed: the detection tables, every setting, the trade matrix and the rule editor are in the last section, “Detection, settings and rule editor”, closed until needed.
+
 ## v9.46 (2026-11-29) — Quick review redesigned (Design A, scorecard)
 - Overview is now a scorecard: a baseline-health score (pass = 1, review = ½, over all graded checks) with a verdict (Acceptable / Acceptable with comments / Revise before acceptance), the schedule at a glance, a “Fix first” list of the most serious failures, the cash-flow chart, six areas with a light per check (Network logic, Float and durations, Cash flow, Resources, Activity codes, Calendars) and labour and float charts. Every tile and item opens its tab.
 - New tab “Float & durations”: float distribution of the open activities against the limit, and checks L8 (float above the limit or negative), L9 (long durations) and L16 (critical path), with the affected lists.
