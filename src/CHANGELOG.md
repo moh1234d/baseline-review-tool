@@ -1,3 +1,10 @@
+## v9.49 (2026-12-01) — Schedule recovery and revision on phones and tablets (module v2.9)
+- Overview: the before / after timeline is drawn at the width it is shown, so its dates stay readable on a phone or a tablet; on a phone the bar labels sit above the bars.
+- Tablet: result card beside the timeline, figures in three columns. Phone: one column, figures two per row, health checks one per line, steps with their status and button under the text, bigger touch targets, 16 px inputs (no zoom on iPhone).
+- Step bar: on a phone the six steps scroll sideways in one line under “← Overview”.
+- Step 5 on a phone: each proposed change is a card (tick box, ref, lever, activity, original → new, finish before → after, required action, resources, justification) instead of a 15-column table.
+- Settings in step 4: fields that spanned two columns no longer overlap on a phone; header buttons wrap.
+
 ## v9.48 (2026-12-01) — New section: Schedule recovery and revision
 - The Schedule Recovery and Revision Tool (v2.6, until now a separate HTML file) is a section of this tool: menu “Compare and analyse → Schedule recovery and revision”, and a home card “Build a recovery or revised schedule”. Everything it did works the same (health check and holiday fixer, logic clean-up and review workbook, scope changes, target milestones and the original baseline, levers approved one by one, in-progress methods A/B/C/D, planned = actual, XER + Excel change log, project file, package download). Tested: the same recovery result as the standalone v2.6 on the Hilton and Cluster D2 updates.
 - The module is now developed here (src/srrt; module version v2.7, shown in the section with the tool version). Its screen and styles are sealed off from the rest of the tool, its engine runs in the background, and the section keeps its state while you move to other sections.

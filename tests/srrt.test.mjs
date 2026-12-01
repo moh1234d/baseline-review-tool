@@ -49,6 +49,15 @@ await a.click('[data-admnew]'); ok(!(await a.isChecked('[data-admsec="srrt"]')),
   ok(await v.evaluate(() => { let made = false; const o = document.createElement; document.createElement = function (t) { if (t === 'a') made = true; return o.call(document, t); }; SRRT.root.getElementById('expSet').click(); document.createElement = o; return !made; }), 'export is blocked inside the section when the user has no export right');
   await v.evaluate(() => brtLogFlush()); await v.waitForTimeout(400);
   await a.click('[data-admrefresh]'); await a.waitForFunction(() => ADM.log.some(r => r.u === 'nora.k' && r.a === 'srrt use loaded XER') && ADM.log.some(r => r.u === 'nora.k' && /open section/.test(r.a) && r.d === 'srrt'), null, { timeout: 10000 }); ok(true, 'the activity log records the section and the file used');
+  /* v9.49: phone */
+  { const c = await b.newContext({ ...require('playwright').devices['iPhone 13'] }), m = await c.newPage(); m.on('pageerror', e => errs.push(e.message)); m.on('dialog', d => d.accept());
+    await signIn(m, 'admin', 'test-admin-pass'); await m.waitForFunction(() => typeof go === 'function' && AUTH.mode === 'online'); await m.evaluate(() => go('srrt')); await m.waitForFunction(() => SRRT.api);
+    await (await m.evaluateHandle(() => SRRT.root.getElementById('file'))).asElement().setInputFiles(XER); await m.waitForFunction(() => !SRRT.root.getElementById('cardInfo').classList.contains('hidden'), null, { timeout: 60000 });
+    await m.evaluate(() => { const d = SRRT.root.querySelector('#tgtRows .tgtDate'); d.value = '2026-04-10'; SRRT.root.querySelector('#dash [data-drun]').click(); }); await m.waitForFunction(() => !SRRT.root.getElementById('cardRes').classList.contains('hidden'), null, { timeout: 120000 });
+    ok(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'phone: the overview does not scroll sideways');
+    ok(await m.evaluate(() => { const svg = SRRT.root.querySelector('#dash .dtl svg'); return svg && +svg.getAttribute('viewBox').split(' ')[2] < 520; }), 'phone: the timeline is drawn at phone width');
+    await m.evaluate(() => SRRT.api.view(5)); ok(await m.evaluate(() => { const t = SRRT.root.getElementById('chTbl'), r = t.rows[1]; return getComputedStyle(t.rows[0]).display === 'none' && r && getComputedStyle(r).display === 'grid' && r.cells[2].getAttribute('data-l') === 'Cat' && document.documentElement.scrollWidth <= innerWidth + 1; }), 'phone: each change is a card with labels, no sideways scroll');
+    await c.close(); }
   eq(errs, [], 'page errors: ' + errs.join(' | '));
   console.log('srrt ui: ' + n + ' checks passed');
 } finally { await b.close(); srv.close(); }

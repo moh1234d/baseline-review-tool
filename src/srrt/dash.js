@@ -29,18 +29,20 @@ function setView(k, focusId) {
 
 /* before / after timeline: data date, target, finish before, finish after (and with the approved changes) */
 function dashTimeline(o) {
-  var W = 980, H = 128, L = 26, R = 26, pts = [o.dd, o.tg, o.b, o.a, o.ap].filter(function (x) { return x != null; });
+  /* drawn at the width it is shown, so the text stays readable on a phone or a tablet */
+  var cw = ($('dash') && $('dash').clientWidth) || (window.innerWidth - 24), W = Math.round(Math.max(300, Math.min(980, (window.innerWidth <= 760 ? cw : cw - 316) - 40))), H = W < 520 ? 150 : 128, L = 14, R = 14, pts = [o.dd, o.tg, o.b, o.a, o.ap].filter(function (x) { return x != null; });
   var d0 = Math.min.apply(null, pts) - 12, d1 = Math.max.apply(null, pts) + 16, x = function (d) { return L + (d - d0) / (d1 - d0) * (W - L - R); };
   var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Finish before and after against the target" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="11">';
-  var m0 = new Date(d0 * 864e5), y = m0.getUTCFullYear(), mo = m0.getUTCMonth() + 1, MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], n = 0, step = Math.max(1, Math.ceil((d1 - d0) / 30.4 / 10));
+  var m0 = new Date(d0 * 864e5), y = m0.getUTCFullYear(), mo = m0.getUTCMonth() + 1, MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], n = 0, step = Math.max(1, Math.ceil((d1 - d0) / 30.4 / Math.max(3, Math.floor(W / 85))));
   for (var t = Date.UTC(y, mo, 1) / 864e5; t < d1; t = Date.UTC(y, mo + (++n) * step, 1) / 864e5) { var dt = new Date(t * 864e5); s += '<line x1="' + x(t).toFixed(1) + '" x2="' + x(t).toFixed(1) + '" y1="22" y2="' + (H - 22) + '" stroke="#eef1f4"/><text x="' + (x(t) + 4).toFixed(1) + '" y="' + (H - 8) + '" fill="#8a95a6">' + MN[dt.getUTCMonth()] + ' ' + String(dt.getUTCFullYear()).slice(2) + '</text>'; }
-  var bar = function (yy, to, fill, txtCol, label) { var w = Math.max(4, x(to) - x(o.dd)); return '<rect x="' + x(o.dd).toFixed(1) + '" y="' + yy + '" width="' + w.toFixed(1) + '" height="15" rx="7.5" fill="' + fill + '"/><text x="' + (x(o.dd) + 8).toFixed(1) + '" y="' + (yy + 11.5) + '" fill="' + txtCol + '" font-weight="600">' + esc(label) + '</text>'; };
-  var yb = 34; s += bar(yb, o.b, '#efc3bb', '#7a2a1f', (o.a != null ? 'Before: ' : 'Current: ') + 'finish ' + dTxt(o.b));
-  if (o.a != null) s += bar(yb + 22, o.a, '#0b7a75', '#fff', 'After: finish ' + dTxt(o.a));
-  if (o.ap != null && o.ap !== o.a) s += bar(yb + 44, o.ap, '#4a6fa5', '#fff', 'With your approved changes: finish ' + dTxt(o.ap));
+  var narrow = W < 520, gap = narrow ? 30 : 22;
+  var bar = function (yy, to, fill, txtCol, label) { var w = Math.max(4, x(to) - x(o.dd)); return '<rect x="' + x(o.dd).toFixed(1) + '" y="' + yy + '" width="' + w.toFixed(1) + '" height="' + (narrow ? 10 : 15) + '" rx="5" fill="' + fill + '"/><text x="' + (narrow ? x(o.dd) + 2 : x(o.dd) + 8).toFixed(1) + '" y="' + (narrow ? yy - 3 : yy + 11.5) + '" fill="' + (narrow ? '#1b2a41' : txtCol) + '" font-weight="600">' + esc(label) + '</text>'; };
+  var yb = narrow ? 44 : 34; s += bar(yb, o.b, '#efc3bb', '#7a2a1f', (o.a != null ? 'Before: ' : 'Current: ') + 'finish ' + dTxt(o.b));
+  if (o.a != null) s += bar(yb + gap, o.a, '#0b7a75', '#fff', 'After: finish ' + dTxt(o.a));
+  if (o.ap != null && o.ap !== o.a) s += bar(yb + 2 * gap, o.ap, '#4a6fa5', '#fff', 'With your approved changes: finish ' + dTxt(o.ap));
   if (o.tg != null) s += '<line x1="' + x(o.tg).toFixed(1) + '" x2="' + x(o.tg).toFixed(1) + '" y1="22" y2="' + (H - 22) + '" stroke="#1b2a41" stroke-width="2"/><text x="' + (x(o.tg) - 5).toFixed(1) + '" y="16" text-anchor="end" fill="#1b2a41" font-weight="700">Target ' + dTxt(o.tg) + '</text>';
   s += '<line x1="' + x(o.dd).toFixed(1) + '" x2="' + x(o.dd).toFixed(1) + '" y1="22" y2="' + (H - 22) + '" stroke="#c0392b" stroke-dasharray="4 3"/><text x="' + (x(o.dd) + 4).toFixed(1) + '" y="16" fill="#c0392b" font-weight="600">Data date ' + dTxt(o.dd) + '</text>';
-  if (o.a != null && o.b !== o.a) s += '<text x="' + ((x(o.a) + x(o.b)) / 2).toFixed(1) + '" y="' + (yb - 5) + '" text-anchor="middle" fill="#0b7a75" font-weight="800">' + (o.a < o.b ? '−' : '+') + Math.abs(o.b - o.a) + ' days</text>';
+  if (o.a != null && o.b !== o.a) s += '<text x="' + (narrow ? x(o.b) : (x(o.a) + x(o.b)) / 2).toFixed(1) + '" y="' + (narrow ? yb + 2 * gap + 4 : yb - 5) + '" text-anchor="middle" fill="#0b7a75" font-weight="800">' + (o.a < o.b ? '−' : '+') + Math.abs(o.b - o.a) + ' days</text>';
   return s + '</svg>';
 }
 
@@ -131,10 +133,12 @@ $('dash').addEventListener('click', function (e) {
   onPrepared = after(onPrepared, dashRender);
   onExported = after(onExported, dashRender);
   selChanged = after(selChanged, dashRender);
+  renderChanges = after(renderChanges, function () { var t = $('chTbl'), hd = t.rows[0] ? [].map.call(t.rows[0].cells, function (c) { return c.textContent.replace(/\s*\(click to edit\)/, ''); }) : []; for (var i = 1; i < t.rows.length; i++) [].forEach.call(t.rows[i].cells, function (c, j) { c.setAttribute('data-l', hd[j] || ''); }); });
   syncType = after(syncType, dashRender);
   updateTargetHelp = after(updateTargetHelp, dashRender);
   hideDownloads = after(hideDownloads, dashRender);
 })();
+var rsz = null; window.addEventListener('resize', function () { clearTimeout(rsz); rsz = setTimeout(function () { if (!view && root.host && root.host.isConnected) dashRender(); }, 200); });
 setView(0);
 
 /* what the rest of the tool may call */
