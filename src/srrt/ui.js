@@ -445,6 +445,7 @@ function renderGantt() {
   $('gantt').innerHTML = svg.join('');
 }
 $('gFilter').onchange = renderGantt;
+$('wordBtn').onclick = $('dlW').onclick = function () { if (!lastRes) { alert('Run the recovery first.'); return; } BRT.wordReport(); };
 $('printBtn').onclick = function () { $('ganttBox').open = true; $('gFilter').value = 'all'; renderGantt(); setTimeout(function () { BRT.print(); }, 200); };
 
 /* ---------- stop: terminate the worker and reload the same file ---------- */

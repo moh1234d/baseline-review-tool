@@ -41,6 +41,17 @@ try {
   await a.click('[data-go="home"]'); await a.click('[data-go="srrt"]'); ok(await a.evaluate(() => !SRRT.root.getElementById('cardRes').classList.contains('hidden')), 'leaving and coming back keeps the run');
   await a.evaluate(() => SRRT.root.getElementById('expBtn').click()); await a.waitForFunction(() => !SRRT.root.getElementById('dlX').classList.contains('hidden'), null, { timeout: 60000 });
   const [dx] = await Promise.all([a.waitForEvent('download'), a.evaluate(() => SRRT.root.getElementById('dlX').click())]); ok(/\.xer$/i.test(dx.suggestedFilename()), 'the new XER downloads (' + dx.suggestedFilename() + ')');
+  { const [dw] = await Promise.all([a.waitForEvent('download', { timeout: 60000 }), a.evaluate(() => SRRT.root.getElementById('wordBtn').click())]); const buf = require('fs').readFileSync(await dw.path());
+    ok(/\.docx$/i.test(dw.suggestedFilename()) && buf.length > 5000 && buf[0] === 0x50 && buf[1] === 0x4b, 'the Word recovery report downloads (' + dw.suggestedFilename() + ')'); }
+  /* v9.51: levers switched on in the Recovery planner become pinned changes; the user's own lines stay; the planner block is replaced, not added twice */
+  eq(await a.evaluate(() => { const D = trSt('rp'), keep = { lev: D.lev, levOn: D.levOn, rp: S.rp };
+    const lk = (f, t, ty, lag) => ({ from: { code: f }, to: { code: t }, type: ty, lagWd: lag });
+    D.lev = { levers: [{ ch: { links: new Map([[lk('P1', 'S1', 'FS', 0), [{ type: 'SS', lagWd: 2.5 }]], [lk('P2', 'S2', 'FS', 0), [{ type: 'SS', lagWd: 1 }, { type: 'FF', lagWd: 3 }]]]), rem: new Map() } }, { ch: { links: new Map(), rem: new Map([['t1', 4], ['t9', 2]]) } }, { ch: { links: new Map(), rem: new Map([['t1', 9]]) } }] };
+    D.levOn = new Set([0, 1]); S.rp = { tr: D, B: { M: { tasks: [{ id: 't1', code: 'A1' }] } } };
+    const p = srrtPlannerPins(), t1 = srrtMergePins('# mine\nX1, 3', p.lines), t2 = srrtMergePins(t1, ['A1, 5']), t3 = srrtMergePins(t2, []);
+    D.lev = keep.lev; D.levOn = keep.levOn; S.rp = keep.rp;
+    return [p.n, p.lines, t2.split('\n').filter(x => /^A1|^P1/.test(x)), t3]; }),
+    [3, ['P1 > S1, SS, 2.5', 'P2 > S2, SS, 1', 'A1, 4', '# P2 > S2: also FF+3 (a new link: add it in P6)'], ['A1, 5'], '# mine\nX1, 3'], 'Recovery planner levers become pinned changes; own lines kept; block replaced');
   /* admin gives a user Quick review only, and another user the new section without export */
   await a.click('[data-go="admin"]'); await a.waitForSelector('[data-admnew]');
 await a.click('[data-admnew]'); ok(!(await a.isChecked('[data-admsec="srrt"]')), 'a new user does not get the section unless ticked');

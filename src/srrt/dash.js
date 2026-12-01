@@ -30,7 +30,7 @@ function setView(k, focusId) {
 /* before / after timeline: data date, target, finish before, finish after (and with the approved changes) */
 function dashTimeline(o) {
   /* drawn at the width it is shown, so the text stays readable on a phone or a tablet */
-  var cw = ($('dash') && $('dash').clientWidth) || (window.innerWidth - 24), W = Math.round(Math.max(300, Math.min(980, (window.innerWidth <= 760 ? cw : cw - 316) - 40))), H = W < 520 ? 150 : 128, L = 14, R = 14, pts = [o.dd, o.tg, o.b, o.a, o.ap].filter(function (x) { return x != null; });
+  var cw = ($('dash') && $('dash').clientWidth) || (window.innerWidth - 24), W = o.W ? o.W : Math.round(Math.max(300, Math.min(980, (window.innerWidth <= 760 ? cw : cw - 316) - 40))), H = W < 520 ? 150 : 128, L = 14, R = 14, pts = [o.dd, o.tg, o.b, o.a, o.ap].filter(function (x) { return x != null; });
   var d0 = Math.min.apply(null, pts) - 12, d1 = Math.max.apply(null, pts) + 16, x = function (d) { return L + (d - d0) / (d1 - d0) * (W - L - R); };
   var s = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="img" aria-label="Finish before and after against the target" font-family="Inter,Segoe UI,Arial,sans-serif" font-size="11">';
   var m0 = new Date(d0 * 864e5), y = m0.getUTCFullYear(), mo = m0.getUTCMonth() + 1, MN = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'], n = 0, step = Math.max(1, Math.ceil((d1 - d0) / 30.4 / Math.max(3, Math.floor(W / 85))));
@@ -150,5 +150,23 @@ return {
   updateAIButtons: updateAIButtons,
   hasSchedule: function () { return !!info; },
   reloadSettings: function () { fillSettings(loadSettings()); syncCaps(); },
-  view: function (k) { setView(+k || 0); }
+  view: function (k) { setView(+k || 0); },
+  /* v3.1: a plain copy of the run for the tool's Word recovery report (null before a run) */
+  report: function () {
+    if (!info || !lastRes) return null;
+    var r = lastRes, st = readSettings(), tg = firstTarget(), b = dDay(r.finishBefore), a = dDay(r.finishAfter), ap = lastReval && lastReval.res ? dDay(lastReval.res.finish) : null;
+    var tgt = r.target ? dDay(r.target) : (tg && tg.date ? dDay(tg.date) : null);
+    var ch = changes.map(function (c, i) { var w = texts[i] ? texts[i].why : c.why; return { ref: c.ref, cat: c.category, lever: c.lever, onLP: !!c.onLP, actId: c.actId, actName: c.actName, predId: c.predId || '', predName: c.predName || '', oldVal: c.oldVal, newVal: c.newVal, delta: c.delta, bF: fmtD(c.bF), aF: fmtD(c.aF), action: c.action || '', resp: c.resp || '', resources: c.resources || '', workers: +c.workers || 0, cost: c.cost || 0, why: w || '', approved: !!c.approved }; });
+    return {
+      tool: TOOL_NAME, version: TOOL_VERSION, project: info.project, file: currentFile ? currentFile.name : '', dataDate: fmtD(info.dataDate), counts: info.counts,
+      runType: $('runType').value === 'revised' ? 'Revised schedule' : 'Recovery schedule', revisedFinish: revFinUsed() ? fmtD(revFinUsed()) : '',
+      status: r.status, met: r.status === 'met', message: r.message || '', warnings: (r.warnings || []).slice(), finishBefore: fmtD(r.finishBefore), finishAfter: fmtD(r.finishAfter), target: r.target ? fmtD(r.target) : '',
+      gain: b != null && a != null ? b - a : 0, withApproved: ap != null && ap !== a ? dTxt(ap) : '', approved: approvedN(), lpBefore: r.lpBefore, lpAfter: r.lpAfter, lpAdded: r.lpAdded || 0, lpRemoved: r.lpRemoved || 0, elapsed: r.elapsed,
+      targets: (r.targets || []).map(function (t) { return { code: t.code, name: t.name, before: fmtD(t.finishBefore), target: fmtD(t.target), after: fmtD(t.finishAfter), status: t.status }; }),
+      changes: ch, health: lastHealth.map(function (c) { return { title: c.title, value: c.value, status: c.status, detail: c.detail || '' }; }),
+      narrative: ($('narr').textContent || '').trim(), noCaps: !!st.noCaps, currency: st.currency || '', totalCost: r.totalCost || 0,
+      engineExact: info.validation ? info.validation.mismatches === 0 : null,
+      timelineSvg: dashTimeline({ dd: dDay(info.dataDate), b: b, a: a, ap: ap, tg: tgt, W: 820 })
+    };
+  }
 };
