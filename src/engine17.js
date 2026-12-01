@@ -11,7 +11,7 @@ E.rr = (function () {
      XER + change-log output.
    ========================================================================== */
 'use strict';
-var ENGINE_VERSION = '2.6';
+var ENGINE_VERSION = '3.1';
 
 /* ----------------------------- encoding ---------------------------------- */
 var DEC = new TextDecoder('windows-1252');
@@ -1000,19 +1000,19 @@ Recovery.prototype.shiftGroupStart = function (s, step, done) {
   return 1;
 };
 
-/* ---- user-pinned changes ("CODE, 12" = remaining days; "PRED > SUCC, SS, 3" = link type + lag days) ---- */
+/* ---- user-pinned changes ("CODE, 12" = remaining days; "PRED > SUCC, SS, 3" = link type + lag days, "…, SS, 24h" = lag hours) ---- */
 Recovery.prototype.applyPinned = function () {
   var M = this.M, self = this;
   String(this.S.pinned || '').split(/\n/).forEach(function (ln) {
     ln = ln.trim(); if (!ln || ln.charAt(0) === '#') return;
-    var m = /^(.+?)\s*>\s*(.+?)\s*[,;\t]\s*(FS|SS|FF|SF)\s*[,;\t]\s*(-?[\d.]+)\s*$/i.exec(ln);
+    var m = /^(.+?)\s*>\s*(.+?)\s*[,;\t]\s*(FS|SS|FF|SF)\s*[,;\t]\s*(-?[\d.]+)\s*(h|hrs?|hours?)?\s*$/i.exec(ln);   // v3.1: lag in days, or in hours with "h"
     if (m) {
       var pk = M.byCode.get(m[1].trim()), sk = M.byCode.get(m[2].trim());
       if (pk === undefined || sk === undefined) { self.warnings.push('Pinned link "' + ln + '": activity not found.'); return; }
       var js = M.preds[sk].filter(function (j) { return M.rPred[j] === pk; });
       if (!js.length) { self.warnings.push('Pinned link "' + ln + '": no existing relationship between these activities (new links are not created).'); return; }
       var j = js[0], day = (M.lagCal(j) || M.cals[M.calCur[pk]]).dayHrs * 60;
-      M.rType[j] = TYPE_CODE['PR_' + m[3].toUpperCase()]; M.rLag[j] = Math.round(parseFloat(m[4]) * day); self.pinned.add('r' + j); return;
+      M.rType[j] = TYPE_CODE['PR_' + m[3].toUpperCase()]; M.rLag[j] = Math.round(parseFloat(m[4]) * (m[5] ? 60 : day)); self.pinned.add('r' + j); return;
     }
     var d = /^(.+?)\s*[,;=\t]\s*([\d.]+)\s*$/.exec(ln);
     if (d) {
@@ -1092,7 +1092,7 @@ Recovery.prototype.compress = function (t, maintain, progress) {
       stepLevers.forEach(function (L) { var key = leverKey(L); self.penalty.set(key, (self.penalty.get(key) || 1) * 8); });
       fails++;
       progress({ phase: 'iter', iter: iter, finish: m2t(finish), note: 'step rejected (' + note + '); trying another combination' });
-      if (fails > 80) { status = 'limit'; msg = 'Stopped: ' + note + '. Relax the lever limits, allow more lever types, review exclusions, or use mode "ignore".'; break; }
+      if (fails > 80) { status = 'limit'; msg = 'Stopped: ' + note + '. ' + (S.noCaps ? 'Allow more lever types, review the exclusions and the activities that must not be crashed, or use mode "ignore".' : 'Relax the lever limits, allow more lever types, review exclusions, or use mode "ignore".'); break; }
       continue;
     }
     if (ev2.finish < finish) noGain = 0;
@@ -2751,7 +2751,7 @@ function handleXlsx(d, post) {
 }
 function stripChange(c) { var o = Object.assign({}, c); return o; }
 
-var API = { handleXlsx: handleXlsx, readXLSX: readXLSX, prepare: prepare, Graph: Graph, validateXR: validateXR, applyScope: applyScope, makeModel: makeModel, buildReviewXLSX: buildReviewXLSX, buildScopeTemplateXLSX: buildScopeTemplateXLSX, scopeFromSheets: scopeFromSheets, reviewFromSheets: reviewFromSheets, getState: function () { return STATE; }, parseHolidays: parseHolidays, calendarDataWithExceptions: calendarDataWithExceptions, parseXER: parseXER, writeXER: writeXER, Model: Model, Recovery: Recovery, defaultSettings: defaultSettings, buildChanges: buildChanges, buildXER: buildXER, buildLogXLSX: buildLogXLSX, handle: handle, m2t: m2t, t2m: t2m, countPaths: countPaths, lpSummary: lpSummary, defaultSettings: defaultSettings, handle: handle, zipDeflate: zipDeflate };
+var API = { handleXlsx: handleXlsx, readXLSX: readXLSX, prepare: prepare, Graph: Graph, validateXR: validateXR, applyScope: applyScope, makeModel: makeModel, buildReviewXLSX: buildReviewXLSX, buildScopeTemplateXLSX: buildScopeTemplateXLSX, scopeFromSheets: scopeFromSheets, reviewFromSheets: reviewFromSheets, getState: function () { return STATE; }, parseHolidays: parseHolidays, calendarDataWithExceptions: calendarDataWithExceptions, parseXER: parseXER, writeXER: writeXER, Model: Model, Recovery: Recovery, defaultSettings: defaultSettings, buildChanges: buildChanges, buildXER: buildXER, buildLogXLSX: buildLogXLSX, handle: handle, m2t: m2t, t2m: t2m, countPaths: countPaths, lpSummary: lpSummary, zipDeflate: zipDeflate };
 if (typeof module !== 'undefined' && typeof E === 'undefined') module.exports = API;
 return API;
 })();

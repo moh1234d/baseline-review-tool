@@ -15,7 +15,7 @@ const SRRT_BRT = {
   aiOk: () => isAdmin() && !!S.cfg.ai.on && !!(S.cfg.ai.key || aiViaProxy()) && !!S.cfg.ai.consent,
   callClaude: (prompt, maxTokens) => { if (!isAdmin()) return Promise.reject(new Error('AI is for the admin only.')); brtLog('AI request', 'Schedule recovery and revision'); return callClaude('srrt', undefined, prompt, maxTokens); },
   wordReport: () => srrtDocx().catch(e => { console.error(e); toast('Word report failed: ' + e.message, 'bad'); }),
-  print: () => { document.body.classList.add('srrt-printing'); const off = () => { document.body.classList.remove('srrt-printing'); window.removeEventListener('afterprint', off); }; window.addEventListener('afterprint', off); window.print(); setTimeout(off, 60000); }
+  print: () => { if (AUTH.mode === 'online' && !canDo('export')) { brtLog('blocked', 'print Schedule recovery and revision'); toast('Exporting (and printing to PDF) is not enabled for your account. Ask the admin.', 'bad'); return; } if (AUTH.mode === 'online') brtLog('export', 'print Schedule recovery and revision'); document.body.classList.add('srrt-printing'); const off = () => { document.body.classList.remove('srrt-printing'); window.removeEventListener('afterprint', off); }; window.addEventListener('afterprint', off); window.print(); setTimeout(off, 60000); }
 };
 function srrtHost() {
   if (SRRT.host) return SRRT.host;
@@ -60,17 +60,22 @@ const SRRT_PIN_A = '# --- From the Recovery planner (levers switched on) ---', S
 function srrtPlannerPins() {
   const D = typeof trSt === 'function' ? trSt('rp') : null, R = S.rp; if (!D || !D.lev || !D.levOn || !R || !R.B || !R.B.M) return null;
   const links = new Map(), rem = new Map(), extra = [], r2 = v => Math.round(v * 100) / 100, M = R.B.M;
+  const hrs = (lk, wd) => { const c = M.cal && lk.from && M.cal[lk.from.clndr]; return r2((wd || 0) * (c && c.dayHr || 8)); };   // the planner's lag days are on the predecessor's calendar: written in hours, so the engine's own lag calendar cannot change them
   const code = id => { const t = (M.byId && M.byId[id]) || M.tasks.find(q => q.id === id); return t ? t.code : null; };
   for (const i of [...D.levOn].sort((a, b) => a - b)) { const l = D.lev.levers[i]; if (!l || !l.ch) continue;
-    for (const [lk, arr] of l.ch.links) { const a = arr && arr[0]; if (!a || !lk.from || !lk.to) continue; const k = lk.from.code + ' > ' + lk.to.code; links.set(k, k + ', ' + a.type + ', ' + r2(a.lagWd || 0));
+    for (const [lk, arr] of l.ch.links) { const a = arr && arr[0]; if (!a || !lk.from || !lk.to) continue; const k = lk.from.code + ' > ' + lk.to.code; links.set(k, k + ', ' + a.type + ', ' + hrs(lk, a.lagWd) + 'h');
       if (arr.length > 1) extra.push('# ' + k + ': also ' + arr.slice(1).map(x => x.type + (x.lagWd ? '+' + r2(x.lagWd) : '')).join(' & ') + ' (a new link: add it in P6)'); }
     for (const [id, v] of l.ch.rem) { const c = code(id); if (c) rem.set(c, Math.min(v, rem.has(c) ? rem.get(c) : Infinity)); } }
   const lines = [...links.values(), ...[...rem].map(([c, v]) => c + ', ' + r2(v)), ...extra];
-  return { lines, n: links.size + rem.size, levers: D.levOn.size };
+  return { lines, n: links.size + rem.size, levers: D.levOn.size, extra: extra.length };
 }
 function srrtMergePins(txt, lines) {
-  const out = [], src = String(txt || '').split('\n'); let skip = false;
-  for (const ln of src) { if (ln.trim() === SRRT_PIN_A) { skip = true; continue; } if (ln.trim() === SRRT_PIN_B) { skip = false; continue; } if (!skip) out.push(ln); }
+  const out = [], src = String(txt || '').split('\n'), isPin = l => /^\s*(#|.+>.+[,;\t]\s*(FS|SS|FF|SF)\s*[,;\t]|[^,;=\t>]+[,;=\t]\s*[\d.]+\s*$)/i.test(l); let skip = false;
+  for (let i = 0; i < src.length; i++) { const ln = src[i], t = ln.trim();
+    if (t === SRRT_PIN_A) { skip = src.slice(i + 1).some(x => x.trim() === SRRT_PIN_B) ? 'block' : 'pins'; continue; }   // end marker deleted: drop only the planner's pin lines that follow
+    if (t === SRRT_PIN_B) { skip = false; continue; }
+    if (skip === 'pins' && (!t || !isPin(ln))) skip = false;
+    if (!skip) out.push(ln); }
   while (out.length && !out[out.length - 1].trim()) out.pop();
   if (lines.length) { if (out.length) out.push(''); out.push(SRRT_PIN_A, ...lines, SRRT_PIN_B); }
   return out.join('\n');
@@ -79,9 +84,9 @@ function srrtMergePins(txt, lines) {
 function srrtFromRecovery() {
   if (!canSee('srrt')) { toast('Schedule recovery and revision is not enabled for your account. Ask the admin.', 'bad'); return; }
   const f = S.rp && S.rp.B && S.rp.B.file, pins = srrtPlannerPins();
-  if (pins) { const rr = Object.assign({ noCaps: true }, S.cfg.rr || {}), was = rr.pinned || ''; rr.pinned = srrtMergePins(was, pins.lines); if (rr.pinned !== was) { S.cfg.rr = rr; autosave(); } }
+  { const rr = Object.assign({ noCaps: true }, S.cfg.rr || {}), was = rr.pinned || ''; rr.pinned = srrtMergePins(was, pins ? pins.lines : []); if (rr.pinned !== was) { S.cfg.rr = rr; autosave(); } }   // no levers: an older planner block is removed
   go('srrt');
-  if (f && SRRT.api) { brtLog('srrt use loaded XER', f.name); SRRT.api.loadFile(f); if (S.rp.A && S.rp.A.file) SRRT.api.loadBaseline(S.rp.A.file); toast('Reading ' + f.name + (S.rp.A && S.rp.A.file ? ' and the baseline ' + S.rp.A.file.name : '') + '…' + (pins && pins.n ? ' ' + pins.n + ' change' + (pins.n > 1 ? 's' : '') + ' from the ' + pins.levers + ' switched-on lever' + (pins.levers > 1 ? 's are' : ' is') + ' pinned (step 4 → Pinned changes).' : ''), 'ok'); }
+  if (f && SRRT.api) { brtLog('srrt use loaded XER', f.name); SRRT.api.loadFile(f); if (S.rp.A && S.rp.A.file) SRRT.api.loadBaseline(S.rp.A.file); toast('Reading ' + f.name + (S.rp.A && S.rp.A.file ? ' and the baseline ' + S.rp.A.file.name : '') + '…' + (pins && pins.n ? ' ' + pins.n + ' change' + (pins.n > 1 ? 's' : '') + ' from the ' + pins.levers + ' switched-on lever' + (pins.levers > 1 ? 's are' : ' is') + ' pinned (step 4 → Pinned changes).' + (pins.extra ? ' ' + pins.extra + ' overlap' + (pins.extra > 1 ? 's also need' : ' also needs') + ' a second link (FF) that is not modelled in the run – add it in P6 (see the # lines).' : '') : ''), 'ok'); }
 }
 document.addEventListener('click', e => { if (e.target.closest && e.target.closest('[data-srrtgo]')) srrtFromRecovery(); });
 
@@ -106,9 +111,9 @@ async function srrtDocx() {
     P(run(proj + ': finish ' + X.finishBefore + ' → ' + X.finishAfter + (X.gain > 0 ? ' (' + X.gain + ' days gained)' : ''), { size: 34, bold: true, color: INK }), { spacing: { after: 20 } }),
     P(run(X.runType + (X.revisedFinish ? ' · revised contract finish ' + X.revisedFinish : '') + '   ·   ' + (X.file || X.project) + '   ·   data date ' + X.dataDate + '   ·   prepared by ' + (S.cfg.preparedBy || 'PMC') + '   ·   Baseline Review Tool v' + E.VERSION + ' (' + X.tool + ' v' + X.version + ')', { size: 16, color: GREY }), { spacing: { after: 120 } }));
   const w4 = [2551, 2551, 2552, 2552];
-  ch.push(tbl([new TableRow({ children: [tile('Finish before', X.finishBefore, 'current update', RED, w4[0]), tile('Target', X.target || '–', X.targets.length > 1 ? X.targets.length + ' milestones' : 'must finish by', INK, w4[1]), tile('Finish after', X.finishAfter, X.met ? 'target met' : 'target not met', X.met ? GRN : RED, w4[2]), tile('Days gained', (X.gain > 0 ? '−' : '') + X.gain + ' d', X.changes.length + ' changes · ' + apr.length + ' approved', X.met ? GRN : AMB, w4[3])] })], w4));
+  ch.push(tbl([new TableRow({ children: [tile('Finish before', X.finishBefore, 'current update', RED, w4[0]), tile('Target', X.target || '–', X.targets.length > 1 ? X.targets.length + ' milestones' : 'must finish by', INK, w4[1]), tile('Finish after', X.finishAfter, X.met ? 'target met' : 'target not met', X.met ? GRN : RED, w4[2]), tile('Days gained', X.gain + ' d', X.changes.length + ' changes · ' + apr.length + ' approved', X.met ? GRN : AMB, w4[3])] })], w4));
   const nA = X.changes.filter(c => c.cat[0] === 'A').length;
-  ch.push(P([run('In short: ', { bold: true, color: INK }), run(`the ${rev ? 'revised' : 'recovery'} schedule moves the finish from ${X.finishBefore} to ${X.finishAfter}${X.target ? ' against the target of ' + X.target : ''}. `), run(X.met ? 'The target is met' + (X.lpAdded || X.lpRemoved ? '' : ' and the original longest path is kept') + '. ' : 'The target is not met; the best achievable finish is shown. ', { bold: true, color: X.met ? GRN : RED }), run(`${X.changes.length} changes are proposed (${nA} on the longest path, ${X.changes.length - nA} protecting parallel paths or other); ${apr.length} are approved${X.withApproved ? ', which gives a finish of ' + X.withApproved : ''}. `), run(X.noCaps ? 'The levers had no upper limits: the tool kept going until the target was met, within each activity’s minimum duration.' : 'The levers were held within the limits set for the project.')], { spacing: { before: 140, after: 100 } }));
+  ch.push(P([run('In short: ', { bold: true, color: INK }), run(`the ${rev ? 'revised' : 'recovery'} schedule moves the finish from ${X.finishBefore} to ${X.finishAfter}${X.target ? ' against the target of ' + X.target : ''}. `), run(X.met ? 'The target is met' + (X.lpAdded || X.lpRemoved ? '' : ' and the original longest path is kept') + '. ' : 'The target is not met; the best achievable finish is shown. ', { bold: true, color: X.met ? GRN : RED }), run(`${X.changes.length} changes are proposed (${nA} on the longest path, ${X.changes.length - nA} protecting parallel paths or other); ${apr.length} are approved${X.withApproved ? ', which gives a finish of ' + X.withApproved : ''}. `), run(X.noCaps ? (X.met ? 'The levers had no upper limits: the tool kept going until the target was met, within each activity’s minimum duration.' : 'The levers had no upper limits; the target still could not be met within each activity’s minimum duration and the exclusions (the reason is given below).') : 'The levers were held within the limits set for the project.')], { spacing: { before: 140, after: 100 } }));
   if (X.message && (!X.met || X.lpAdded || X.lpRemoved)) ch.push(P(run(X.message, { color: X.met ? GREY : RED }), { spacing: { after: 80 } }));
   ch.push(H('1. Before and after'));
   ch.push(await png(X.timelineSvg, 640));
@@ -118,17 +123,17 @@ async function srrtDocx() {
   ch.push(H('2. How the days are recovered'));
   const g = new Map(); for (const c of X.changes) { const k = lev(c), o = g.get(k) || { a: 0, b: 0, ok: 0, days: 0 }; if (c.cat[0] === 'A') o.a++; else o.b++; if (c.approved) o.ok++; if (+c.delta < 0) o.days += -c.delta; g.set(k, o); }
   const wl = [3600, 1650, 1650, 1650, 1656];
-  ch.push(tbl([hdr(['Lever', 'On the longest path', 'Protecting / other', 'Approved', 'Days cut (sum)'], wl), ...[...g].sort((x, y) => (y[1].a + y[1].b) - (x[1].a + x[1].b)).map(([k, o]) => new TableRow({ cantSplit: true, children: [cell(P(run(k, { bold: true }), { spacing: { after: 0 } }), wl[0]), cell(sm(String(o.a)), wl[1]), cell(sm(String(o.b)), wl[2]), cell(sm(o.ok + ' of ' + (o.a + o.b)), wl[3]), cell(sm(o.days ? Math.round(o.days * 10) / 10 + ' d' : '–'), wl[4])] }))], wl));
+  if (!g.size) ch.push(P('No changes were proposed.')); else ch.push(tbl([hdr(['Lever', 'On the longest path', 'Protecting / other', 'Approved', 'Days cut (sum)'], wl), ...[...g].sort((x, y) => (y[1].a + y[1].b) - (x[1].a + x[1].b)).map(([k, o]) => new TableRow({ cantSplit: true, children: [cell(P(run(k, { bold: true }), { spacing: { after: 0 } }), wl[0]), cell(sm(String(o.a)), wl[1]), cell(sm(String(o.b)), wl[2]), cell(sm(o.ok + ' of ' + (o.a + o.b)), wl[3]), cell(sm(o.days ? Math.round(o.days * 10) / 10 + ' d' : '–'), wl[4])] }))], wl));
   /* resources */
   const crews = apr.filter(c => /\+\s*\d+\s*crew/i.test(c.resources)), ot = apr.filter(c => /overtime/i.test(c.resources)).length, fr = apr.filter(c => /front|shift/i.test(c.resources)).length, wk = crews.reduce((s, c) => s + c.workers, 0);
   ch.push(H('3. Resources required (approved changes)'));
-  ch.push(P(crews.length || ot || fr ? [run(`${crews.length} activit${crews.length === 1 ? 'y needs' : 'ies need'} extra crews`, { bold: true }), run(wk ? ` (about ${wk.toLocaleString()} more workers in total)` : ''), run(`; overtime on ${ot}; ${fr} second fronts or shifts.`), run(X.totalCost ? ` Estimated cost ${Math.round(X.totalCost).toLocaleString()} ${X.currency}.` : '')] : 'The approved changes need no extra crews, overtime or shifts (logic and lag changes only).'));
+  ch.push(P(!apr.length ? 'No changes are approved yet.' : crews.length || ot || fr ? [run(`${crews.length} activit${crews.length === 1 ? 'y needs' : 'ies need'} extra crews`, { bold: true }), run(wk ? ` (about ${wk.toLocaleString()} more workers in total)` : ''), run(`; overtime on ${ot}; ${fr} second fronts or shifts.`), run(X.totalCost ? ` Estimated cost ${Math.round(X.totalCost).toLocaleString()} ${X.currency}.` : '')] : 'The approved changes need no extra crews, overtime or shifts (logic and lag changes only).'));
   ch.push(sm('Whether the crews, materials, access and supervision are available on site is for the contractor to confirm.', { color: GREY }));
   /* change list */
   ch.push(H('4. The approved changes'));
   if (apr.length < X.changes.length) ch.push(sm((X.changes.length - apr.length) + ' proposed changes were not approved and are left out of this list (they are in the Excel change log).', { color: GREY }));
   const wc = [840, 440, 2200, 1850, 1450, 3426];
-  ch.push(tbl([hdr(['Ref', 'Cat', 'Activity', 'Change', 'Finish before → after', 'Action · resources · why'], wc), ...apr.map(c => new TableRow({ cantSplit: true, children: [cell(sm(c.ref, { bold: true }), wc[0], c.onLP ? 'FCE4D6' : undefined), cell(sm(c.cat[0]), wc[1]), cell([sm(c.actId, { bold: true }), sm(c.actName, { color: GREY, size: 15 })], wc[2]), cell([sm(c.lever, { bold: true, size: 15 }), sm((c.predId ? 'link from ' + c.predId + ': ' : '') + c.oldVal + ' → ' + c.newVal + (c.delta !== '' && c.delta != null ? ' (' + c.delta + ' d)' : ''), { size: 15 })], wc[3]), cell(sm(c.bF + ' → ' + c.aF, { size: 15 }), wc[4]), cell([c.action ? sm(c.action, { size: 15 }) : null, c.resources ? sm(c.resources, { size: 15, color: TEAL }) : null, c.why ? sm(c.why, { size: 15, color: GREY }) : null].filter(Boolean).concat(c.action || c.resources || c.why ? [] : [sm('')]), wc[5])] }))], wc));
+  if (!apr.length) ch.push(P('No approved changes.')); else ch.push(tbl([hdr(['Ref', 'Cat', 'Activity', 'Change', 'Finish before → after', 'Action · resources · why'], wc), ...apr.map(c => new TableRow({ cantSplit: true, children: [cell(sm(c.ref, { bold: true }), wc[0], c.onLP ? 'FCE4D6' : undefined), cell(sm(c.cat[0]), wc[1]), cell([sm(c.actId, { bold: true }), sm(c.actName, { color: GREY, size: 15 })], wc[2]), cell([sm(c.lever, { bold: true, size: 15 }), sm((c.predId ? 'link from ' + c.predId + ': ' : '') + c.oldVal + ' → ' + c.newVal + (c.delta !== '' && c.delta != null ? ' (' + c.delta + ' d)' : ''), { size: 15 })], wc[3]), cell(sm(c.bF + ' → ' + c.aF, { size: 15 }), wc[4]), cell([c.action ? sm(c.action, { size: 15 }) : null, c.resources ? sm(c.resources, { size: 15, color: TEAL }) : null, c.why ? sm(c.why, { size: 15, color: GREY }) : null].filter(Boolean).concat(c.action || c.resources || c.why ? [] : [sm('')]), wc[5])] }))], wc));
   ch.push(sm('Cat: A = longest-path recovery · B = path protection · C = other critical path · P = pinned by the user. Shaded refs are on the original longest path.', { color: GREY }));
   /* health */
   if (X.health.length) { ch.push(H('5. Schedule health (checked before recovery)')); const wh = [4200, 1300, 1100, 3606], SC = { ok: [GRN, 'OK'], warn: [AMB, 'Review'], fail: [RED, 'Fail'], info: ['4A6FA5', 'Info'] };

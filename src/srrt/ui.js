@@ -23,7 +23,9 @@ function saveFile(name, data, mime) {
   var blob = data instanceof Blob ? data : new Blob([data], { type: mime || 'application/octet-stream' });
   BRT.download(blob, name);   // the tool's own download: checks the export permission and writes the activity log
 }
-try { W = new Worker(URL.createObjectURL(new Blob([SRC], { type: 'text/javascript' }))); W.onmessage = onMsg; W.onerror = function (e) { showErr('Worker error: ' + e.message); }; }
+var WURL = null;
+function newWorker() { if (WURL) URL.revokeObjectURL(WURL); WURL = URL.createObjectURL(new Blob([SRC], { type: 'text/javascript' })); return new Worker(WURL); }
+try { W = newWorker(); W.onmessage = onMsg; W.onerror = function (e) { showErr('Worker error: ' + e.message); }; }
 catch (e) { W = null; fallback = ENG; }
 
 /* ---------- settings ---------- */
@@ -31,7 +33,7 @@ catch (e) { W = null; fallback = ENG; }
    Settings saved in this browser by v2.x are moved into the project once. */
 function loadSettings() {
   var s = BRT.cfgGet() || {};
-  if (!s.setVer) { var old = null; try { old = JSON.parse(localStorage.getItem(LS_SET) || 'null'); } catch (e) {} if (old) { s = Object.assign(old, s); s.setVer = 3.0; if (s.dRes === 'dur') s.dRes = 'pct'; BRT.cfgSet(s); } }
+  if (!s.setVer) { var old = null; try { old = JSON.parse(localStorage.getItem(LS_SET) || 'null'); } catch (e) {} if (old) { s = Object.assign(old, s); s.setVer = 3.0; if (s.dRes === 'dur') s.dRes = 'pct'; BRT.cfgSet(s); try { localStorage.removeItem(LS_SET); } catch (e) {} } }   // v3.1: moved once, then removed from the browser
   return Object.assign({}, DEFAULTS, s);
 }
 function saveSettings() { var s = readSettings(); s.setVer = 3.0; BRT.cfgSet(s); syncCaps(); }
@@ -452,7 +454,7 @@ $('printBtn').onclick = function () { $('ganttBox').open = true; $('gFilter').va
 $('stopBtn').onclick = function () {
   if (!W) { alert('Stop is not available in this browser mode.'); return; }
   W.terminate();
-  W = new Worker(URL.createObjectURL(new Blob([SRC], { type: 'text/javascript' }))); W.onmessage = onMsg; W.onerror = function (e) { showErr('Worker error: ' + e.message); };
+  W = newWorker(); W.onmessage = onMsg; W.onerror = function (e) { showErr('Worker error: ' + e.message); };
   logLine('Stopped by user - reloading the schedule...');
   $('runBtn').disabled = true; $('stopBtn').classList.add('hidden'); $('bar').classList.add('hidden'); $('runHint').textContent = 'Reloading the schedule...';
   rePrep = !!prepInfo;

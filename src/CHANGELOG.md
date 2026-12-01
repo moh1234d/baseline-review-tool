@@ -3,6 +3,16 @@
 - From the Recovery planner: the levers you switch on go with “Build the recovery schedule →” as pinned changes (step 4 → Pinned changes). They are applied first and kept as they are; the section finds the rest. Lines you typed yourself are kept; sending again replaces only the planner's lines. A lever that adds a second link (for example SS and FF) is noted as a line to add in P6.
 - Word recovery report (step 5 “Word recovery report”, and in step 6), in the tool's Word layout: summary tiles (finish before, target, finish after, days gained), a short summary, the before / after timeline, the milestones, how the days are recovered by lever, the resources needed, every approved change with its action, resources and justification, the schedule health, the narrative (when drafted) and the assumptions. The Excel change log keeps its layout.
 - Fixes: tick boxes in step 4 no longer shrink beside long labels; the tool's general box styles no longer reach the section's tick boxes, radio buttons and file pickers.
+- Independent quality check (all sections opened and run with the Hilton and Cluster D2 files: Quick review, full review, Schedule comparison, Delay analysis, Recovery planner, Portfolio triage, P6 roundtrip, Schedule recovery and revision, home drop; no errors). Fixed from it:
+  - An open step on a phone no longer makes the page wider than the screen (the step bar scrolls inside).
+  - Print / save PDF in the section follows the user's export right and is written to the activity log.
+  - Pinned lags from the Recovery planner are written in hours (“…, SS, 16h”), so they stay right when the predecessor and successor calendars have different working hours; the pinned-changes field accepts hours.
+  - Sending from the Recovery planner with no levers removes the planner's older pinned lines; your own lines are kept even if the end marker line was deleted.
+  - The toast says when an overlap also needs a second (FF) link that the run does not model.
+  - Settings left in the browser by v2.x are moved into the project once and then removed, so they no longer reappear in new projects.
+  - “Max iterations” can be raised also with no limits on the levers (at least 5,000 are used); the stop messages no longer ask to relax limits that are switched off.
+  - Word report wording: days gained without a minus sign, the no-limits sentence when the target is not met, and plain lines instead of empty tables when nothing is proposed or approved.
+  - Timeline: the target label moves to the right of its line when it would run into the data-date label.
 
 ## v9.50 (2026-12-01) — Schedule recovery and revision: no lever limits, settings saved with the project (module v3.0)
 - No limits on the levers (new default, switch in step 4 and in Project setup): the run keeps going until the target date is met. The duration, lag and overlap limits, the near-critical protection limits, the in-progress caps and the crew maximum are not used; the crews needed are worked out for each activity without a maximum, and the step limit is raised to 5,000. What stays: an activity keeps its minimum duration (1 working day by default), a lag never goes below zero, actual dates never change, and activities on the “must not be crashed” list (authority / third-party / approvals) are left alone. Switch it off to use the limits again.

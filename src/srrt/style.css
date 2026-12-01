@@ -9,7 +9,7 @@
 #srrt main{max-width:1320px;margin:0 auto;padding:18px}
 #srrt .card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:16px}
 #srrt .card h2{font-size:16px;margin:0 0 12px;color:var(--navy);display:flex;align-items:center;gap:10px}
-#srrt .step{background:var(--navy);color:#fff;border-radius:50%;width:24px;height:24px;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none}
+#srrt .step{background:var(--navy);color:#fff;border-radius:50%;width:24px;height:24px;padding:0;gap:0;cursor:inherit;display:inline-flex;align-items:center;justify-content:center;font-size:13px;flex:none}
 #srrt .muted{color:var(--mut)}
 #srrt .rr-drop{border:2px dashed #9FB0CC;border-radius:10px;padding:26px;text-align:center;background:#F9FBFE;cursor:pointer}
 #srrt .rr-drop.hover{background:#EEF3FB;border-color:var(--navy)}
@@ -120,3 +120,6 @@
 #srrt #rr-chTbl{min-width:1500px}#srrt #rr-chTbl td:nth-child(2), #srrt #rr-chTbl td:nth-child(3), #srrt #rr-chTbl td:nth-child(4), #srrt #rr-chTbl td:nth-child(10){white-space:nowrap}#srrt #rr-chTbl td:nth-child(5){min-width:230px}#srrt #rr-chTbl td:nth-child(13){min-width:260px}#srrt #rr-chTbl td:nth-child(15){min-width:260px}
 #srrt .nocaps{background:var(--soft);border:1px solid #b9ddd8;border-radius:10px;padding:10px 14px;margin:8px 0 4px}#srrt .nocaps .rr-chk{align-items:flex-start}#srrt .nocaps input{margin-top:3px}
 #srrt input[data-cap]:disabled{background:var(--chip);color:var(--mut);text-decoration:line-through}
+
+/* v3.1: an open step on a phone stays inside the screen width */
+@media (max-width:760px){#srrt #rr-dash{grid-template-columns:minmax(0,1fr)}#srrt .dnav{min-width:0}#srrt .dpills{min-width:0;width:100%}}

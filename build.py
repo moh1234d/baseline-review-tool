@@ -11,7 +11,7 @@ LD = {k: base64.b64encode(gzip.compress(open(NM + v, 'rb').read(), 9)).decode() 
 VER = open(src + 'VERSION').read().strip()
 esrc = esrc.replace("E.VERSION = '1.0'", "E.VERSION = '" + VER + "'")
 js = 'const LIBDATA=' + json.dumps(LD) + ';\nconst ENGINE_SRC=' + json.dumps(esrc) + ';\n' + js
-# Schedule recovery and revision (src/srrt): styles and markup go into the section's shadow root, the engine runs in a Web Worker,
+# Schedule recovery and revision (src/srrt): styles (scoped to #srrt) and markup (IDs rr-*) go into the page – a native section from v9.51, the engine runs in a Web Worker,
 # the UI runs inside srrtBoot(root, BRT) so none of its names are global.
 SR = os.path.join(src, 'srrt') + os.sep; rd = lambda f: open(SR + f, encoding='utf-8').read()
 js = ('const SRRT_CSS=' + json.dumps(rd('style.css')) + ';\nconst SRRT_HTML=' + json.dumps(rd('body.html')) + ';\nfunction srrtBoot(root, BRT) {\n' + rd('ui.js') + '\n' + rd('dash.js') + '\n}\n') + js

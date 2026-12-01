@@ -40,8 +40,11 @@ function dashTimeline(o) {
   var yb = narrow ? 44 : 34; s += bar(yb, o.b, '#efc3bb', '#7a2a1f', (o.a != null ? 'Before: ' : 'Current: ') + 'finish ' + dTxt(o.b));
   if (o.a != null) s += bar(yb + gap, o.a, '#0b7a75', '#fff', 'After: finish ' + dTxt(o.a));
   if (o.ap != null && o.ap !== o.a) s += bar(yb + 2 * gap, o.ap, '#4a6fa5', '#fff', 'With your approved changes: finish ' + dTxt(o.ap));
-  if (o.tg != null) s += '<line x1="' + x(o.tg).toFixed(1) + '" x2="' + x(o.tg).toFixed(1) + '" y1="22" y2="' + (H - 22) + '" stroke="#1b2a41" stroke-width="2"/><text x="' + (x(o.tg) - 5).toFixed(1) + '" y="16" text-anchor="end" fill="#1b2a41" font-weight="700">Target ' + dTxt(o.tg) + '</text>';
-  s += '<line x1="' + x(o.dd).toFixed(1) + '" x2="' + x(o.dd).toFixed(1) + '" y1="22" y2="' + (H - 22) + '" stroke="#c0392b" stroke-dasharray="4 3"/><text x="' + (x(o.dd) + 4).toFixed(1) + '" y="16" fill="#c0392b" font-weight="600">Data date ' + dTxt(o.dd) + '</text>';
+  /* v3.1: the two top labels must not run into each other when the target is close to the data date */
+  var ddL = 'Data date ' + dTxt(o.dd), tgL = o.tg != null ? 'Target ' + dTxt(o.tg) : '', cw6 = 6.4, tRight = false;
+  if (o.tg != null && x(o.tg) - 5 - tgL.length * cw6 < x(o.dd) + 4 + ddL.length * cw6 + 6) { if (x(o.tg) + 5 + tgL.length * cw6 < W - 2) tRight = true; else ddL = 'Data date'; }
+  if (o.tg != null) s += '<line x1="' + x(o.tg).toFixed(1) + '" x2="' + x(o.tg).toFixed(1) + '" y1="22" y2="' + (H - 22) + '" stroke="#1b2a41" stroke-width="2"/><text x="' + (tRight ? x(o.tg) + 5 : x(o.tg) - 5).toFixed(1) + '" y="16" text-anchor="' + (tRight ? 'start' : 'end') + '" fill="#1b2a41" font-weight="700">' + tgL + '</text>';
+  s += '<line x1="' + x(o.dd).toFixed(1) + '" x2="' + x(o.dd).toFixed(1) + '" y1="22" y2="' + (H - 22) + '" stroke="#c0392b" stroke-dasharray="4 3"/><text x="' + (x(o.dd) + 4).toFixed(1) + '" y="16" fill="#c0392b" font-weight="600">' + ddL + '</text>';
   if (o.a != null && o.b !== o.a) s += '<text x="' + (narrow ? x(o.b) : (x(o.a) + x(o.b)) / 2).toFixed(1) + '" y="' + (narrow ? yb + 2 * gap + 4 : yb - 5) + '" text-anchor="middle" fill="#0b7a75" font-weight="800">' + (o.a < o.b ? '−' : '+') + Math.abs(o.b - o.a) + ' days</text>';
   return s + '</svg>';
 }

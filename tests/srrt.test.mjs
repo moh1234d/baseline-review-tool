@@ -50,8 +50,9 @@ try {
     D.levOn = new Set([0, 1]); S.rp = { tr: D, B: { M: { tasks: [{ id: 't1', code: 'A1' }] } } };
     const p = srrtPlannerPins(), t1 = srrtMergePins('# mine\nX1, 3', p.lines), t2 = srrtMergePins(t1, ['A1, 5']), t3 = srrtMergePins(t2, []);
     D.lev = keep.lev; D.levOn = keep.levOn; S.rp = keep.rp;
-    return [p.n, p.lines, t2.split('\n').filter(x => /^A1|^P1/.test(x)), t3]; }),
-    [3, ['P1 > S1, SS, 2.5', 'P2 > S2, SS, 1', 'A1, 4', '# P2 > S2: also FF+3 (a new link: add it in P6)'], ['A1, 5'], '# mine\nX1, 3'], 'Recovery planner levers become pinned changes; own lines kept; block replaced');
+    const t4 = srrtMergePins('mine1\n' + SRRT_PIN_A + '\nA, 1\nB > C, SS, 8h\nmine2 typed after', ['Z, 2']);
+    return [p.n, p.lines, t2.split('\n').filter(x => /^A1|^P1/.test(x)), t3, t4.split('\n').filter(x => /mine|^A, 1|^B >|^Z/.test(x))]; }),
+    [3, ['P1 > S1, SS, 20h', 'P2 > S2, SS, 8h', 'A1, 4', '# P2 > S2: also FF+3 (a new link: add it in P6)'], ['A1, 5'], '# mine\nX1, 3', ['mine1', 'mine2 typed after', 'Z, 2']], 'Recovery planner levers become pinned changes (lags in hours); own lines kept, even when the end marker was deleted; block replaced');
   /* admin gives a user Quick review only, and another user the new section without export */
   await a.click('[data-go="admin"]'); await a.waitForSelector('[data-admnew]');
 await a.click('[data-admnew]'); ok(!(await a.isChecked('[data-admsec="srrt"]')), 'a new user does not get the section unless ticked');
@@ -66,6 +67,7 @@ await a.click('[data-admnew]'); ok(!(await a.isChecked('[data-admsec="srrt"]')),
   await v.evaluate(() => go('recovery')); await v.setInputFiles('#rp-B', XER); await v.waitForFunction(() => S.rp && S.rp.B); await v.evaluate(() => viewRecovery());
   await v.click('[data-srrtgo]'); await v.waitForFunction(() => S.step === 'srrt' && !SRRT.root.getElementById('cardInfo').classList.contains('hidden'), null, { timeout: 60000 }); ok(true, 'the Recovery planner button opens the section with the update already loaded');
   ok(await v.evaluate(() => SRRT.root.getElementById('aiBox').classList.contains('hidden') && SRRT.root.getElementById('aiNarr').classList.contains('hidden')), 'a user does not see the AI box or AI buttons');
+  ok(await v.evaluate(() => { let printed = false; const o = window.print; window.print = () => { printed = true; }; SRRT_BRT.print(); window.print = o; return !printed && !document.body.classList.contains('srrt-printing'); }), 'print / save PDF is blocked without the export right');
   ok(await v.evaluate(() => { let made = false; const o = document.createElement; document.createElement = function (t) { if (t === 'a') made = true; return o.call(document, t); }; SRRT.root.getElementById('expSet').click(); document.createElement = o; return !made; }), 'export is blocked inside the section when the user has no export right');
   await v.evaluate(() => brtLogFlush()); await v.waitForTimeout(400);
   await a.click('[data-admrefresh]'); await a.waitForFunction(() => ADM.log.some(r => r.u === 'nora.k' && r.a === 'srrt use loaded XER') && ADM.log.some(r => r.u === 'nora.k' && /open section/.test(r.a) && r.d === 'srrt'), null, { timeout: 10000 }); ok(true, 'the activity log records the section and the file used');

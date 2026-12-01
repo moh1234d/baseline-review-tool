@@ -193,7 +193,7 @@
       <div><label>Activity IDs to exclude (one per line or comma separated)</label><textarea data-s="excludeCodes"></textarea></div>
     </div>
     <div class="sect">Pinned changes (forced before the run; never pruned)</div>
-    <div><label>One per line: "ACTIVITY_ID, remaining days" or "PRED_ID &gt; SUCC_ID, SS, lag days" (existing links only). Lines starting with # are ignored.</label><textarea data-s="pinned" placeholder="A62630, 3&#10;A62640 > A62480, SS, 2"></textarea></div>
+    <div><label>One per line: "ACTIVITY_ID, remaining days" or "PRED_ID &gt; SUCC_ID, SS, lag days" (or lag hours: "…, SS, 16h"; existing links only). Lines starting with # are ignored.</label><textarea data-s="pinned" placeholder="A62630, 3&#10;A62640 > A62480, SS, 2"></textarea></div>
     <div class="sect">Cost</div>
     <div class="grid g4">
       <div><label>Lever selection</label><select data-s="costMode"><option value="weights">Weights (default)</option><option value="money">Cheapest cost (rates below)</option></select></div>
@@ -213,7 +213,7 @@
       <div><label>Cost weight - calendar</label><input type="number" data-s="costCalendar" step="0.1" min="0.1"></div>
       <div><div class="rr-chk"><input type="checkbox" data-s="prune"><span>Prune changes that are not needed</span></div></div>
       <div><div class="rr-chk"><input type="checkbox" data-s="relax"><span>Relax changes back towards original</span></div></div>
-      <div><label>Max iterations</label><input type="number" data-s="maxIter" data-cap="1" min="10" max="10000"></div>
+      <div><label>Max iterations</label><input type="number" data-s="maxIter" min="10" max="50000" title="With no limits on the levers at least 5,000 steps are used"></div>
       <div class="row"><button class="sec small" id="rr-resetSet">Reset to defaults</button><button class="sec small" id="rr-expSet">Export settings</button><button class="sec small" id="rr-impSetBtn">Import settings</button><input type="file" id="rr-impSet" accept=".json" class="hidden"></div>
     </div>
   </details>
