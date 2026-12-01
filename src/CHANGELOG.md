@@ -5,6 +5,7 @@
 - Permissions: admin only by default; the admin can give it to users in Administration → Users. Loading files and exporting follow each user's rights and are written to the activity log.
 - AI: uses the tool's AI settings (Setup → AI: server proxy or key, consent, a model setting for “Schedule recovery and revision”); the AI box and buttons are for the admin only. The section's own API-key field is removed.
 - Print / save PDF from the section prints only the section.
+- Design C (module v2.8): the section opens on an overview – result card (days gained, finish before → after, target met or not), a before / after timeline against the target and the data date, five figures (activities, longest path, changes, resources needed, engine vs P6), “How the days are recovered” by lever with what is approved, the schedule health with lights, and the six steps with their status. Each step opens on its own with a step bar, “← Overview”, and the step cards renumbered 1 to 6. The section now uses the tool's colours and font.
 
 ## v9.47 (2026-11-29) — Build sequence as a checklist (Option 1)
 - Quick review → Build sequence now answers one question: is the order of work in the baseline correct? Five tiles (places to check, rules with something to check, No link, Starts too early, Unusual link), filters by warning type and by place, then one card per rule of normal site practice with its count, a one-line reason (“Tiles are laid on a finished and cured screed”) and a coloured bar.

@@ -33,7 +33,7 @@ function srrtOffers() {
 function srrtUseBar() {
   const el = SRRT.root.getElementById('brtUse'), o = srrtOffers(); if (!el) return;
   el.classList.toggle('hidden', !o.length || !SRRT.api);
-  el.innerHTML = o.length ? '<b>Use a schedule already loaded in this tool:</b>' + o.map((x, i) => `<button class="sec small" data-srrtuse="${i}" title="${esc(x.file.name)}">${esc(x.lab)} · ${esc(x.file.name.length > 34 ? x.file.name.slice(0, 33) + '…' : x.file.name)}</button>`).join('') + (S.rp && S.rp.A && S.rp.A.file ? `<button class="sec small" data-srrtbl="1" title="Load it as the original baseline (optional input in step 5)">Recovery planner baseline as the original baseline</button>` : '') : '';
+  el.innerHTML = o.length ? '<b>Use a schedule already loaded in this tool:</b>' + o.map((x, i) => `<button class="sec small" data-srrtuse="${i}" title="${esc(x.file.name)}">${esc(x.lab)} · ${esc(x.file.name.length > 34 ? x.file.name.slice(0, 33) + '…' : x.file.name)}</button>`).join('') + (S.rp && S.rp.A && S.rp.A.file ? `<button class="sec small" data-srrtbl="1" title="Load it as the original baseline (optional input in step 4)">Recovery planner baseline as the original baseline</button>` : '') : '';
   el.onclick = e => { const b = e.target.closest('button'); if (!b) return; if (b.dataset.srrtuse != null) { const x = o[+b.dataset.srrtuse]; brtLog('srrt use loaded XER', x.file.name); SRRT.api.loadFile(x.file); toast('Reading ' + x.file.name + '…', 'ok'); } else if (b.dataset.srrtbl) { SRRT.api.loadBaseline(S.rp.A.file); toast('Original baseline: ' + S.rp.A.file.name, 'ok'); } };
 }
 function srrtAdminOnly() {

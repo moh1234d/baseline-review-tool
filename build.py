@@ -15,7 +15,7 @@ js = 'const LIBDATA=' + json.dumps(LD) + ';\nconst ENGINE_SRC=' + json.dumps(esr
 # the UI runs inside srrtBoot(root, BRT) so none of its names are global.
 SR = os.path.join(src, 'srrt') + os.sep; rd = lambda f: open(SR + f, encoding='utf-8').read()
 js = ('const SRRT_CSS=' + json.dumps(rd('style.css')) + ';\nconst SRRT_HTML=' + json.dumps(rd('body.html')) + ';\nconst SRRT_ENGINE=' + json.dumps(rd('engine.js')) +
-      ';\nfunction srrtBoot(root, BRT) {\n' + rd('ui.js') + '\n}\n') + js
+      ';\nfunction srrtBoot(root, BRT) {\n' + rd('ui.js') + '\n' + rd('dash.js') + '\n}\n') + js
 html = open(src + 'shell.html', encoding='utf-8').read().replace('/*__JS__*/', js.replace('</script>', '<\\/script>').replace("E.VERSION = '1.0'", "E.VERSION = '" + VER + "'")).replace('__VERSION__', VER)
 out = os.path.join(root, 'dist'); os.makedirs(out, exist_ok=True)
 for name in ('index.html', 'Baseline_Review_Tool_v' + VER + '.html'):

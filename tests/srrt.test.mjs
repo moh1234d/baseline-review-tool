@@ -23,6 +23,12 @@ try {
   await a.waitForFunction(() => !SRRT.root.getElementById('cardInfo').classList.contains('hidden'), null, { timeout: 60000 }); ok(true, 'the XER loads and is analysed');
   await a.evaluate(() => { const d = SRRT.root.querySelector('#tgtRows .tgtDate'); d.value = '2026-04-10'; d.dispatchEvent(new Event('change')); SRRT.root.getElementById('runBtn').click(); });
   await a.waitForFunction(() => !SRRT.root.getElementById('cardRes').classList.contains('hidden'), null, { timeout: 120000 }); ok(true, 'a recovery run finishes');
+  /* v2.8 overview (Design C): result first, each step on its own */
+  ok(await a.evaluate(() => { const r = SRRT.root; return !!r.querySelector('#dash .dbig') && r.querySelectorAll('#dash .dk').length === 5 && r.querySelectorAll('#dash .dsg').length === 6 && r.getElementById('cardRes').classList.contains('stage-off'); }), 'overview after the run: result, five figures, six steps; the step cards are folded away');
+  ok(await a.evaluate(() => { const t = SRRT.root.querySelector('#dash .dbig').innerText; return /days/.test(t) && /Target (met|not met)/i.test(t); }), 'the result card shows the days and whether the target is met');
+  await a.evaluate(() => SRRT.root.querySelector('#dash [data-dv="5"]').click());
+  ok(await a.evaluate(() => { const r = SRRT.root, vis = id => !r.getElementById(id).classList.contains('stage-off'); return vis('cardRes') && !vis('cardSetup') && !vis('cardInfo') && !!r.querySelector('.dnav .dp.on'); }), 'opening step 5 shows only the review of the changes, with the step bar');
+  await a.evaluate(() => SRRT.root.querySelector('.dnav [data-dv="0"]').click()); ok(await a.evaluate(() => !!SRRT.root.querySelector('#dash .dsteps') && SRRT.root.getElementById('cardRes').classList.contains('stage-off')), '“Overview” goes back');
   await a.click('[data-go="home"]'); await a.click('[data-go="srrt"]'); ok(await a.evaluate(() => !SRRT.root.getElementById('cardRes').classList.contains('hidden')), 'leaving and coming back keeps the run');
   await a.evaluate(() => SRRT.root.getElementById('expBtn').click()); await a.waitForFunction(() => !SRRT.root.getElementById('dlX').classList.contains('hidden'), null, { timeout: 60000 });
   const [dx] = await Promise.all([a.waitForEvent('download'), a.evaluate(() => SRRT.root.getElementById('dlX').click())]); ok(/\.xer$/i.test(dx.suggestedFilename()), 'the new XER downloads (' + dx.suggestedFilename() + ')');

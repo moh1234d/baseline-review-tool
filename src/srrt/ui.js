@@ -1,5 +1,5 @@
 'use strict';
-var TOOL_VERSION = '2.7', TOOL_NAME = 'Schedule Recovery and Revision Tool';
+var TOOL_VERSION = '2.8', TOOL_NAME = 'Schedule Recovery and Revision Tool';
 /* v2.7: runs as a section of the Baseline Review Tool. `root` is the section's shadow root (its markup and styles are sealed off
    from the rest of the tool); `BRT` gives the few things it borrows from the tool: downloads, AI, messages, printing. */
 var alert = function (m) { BRT.toast(String(m)); };
@@ -654,11 +654,3 @@ $('aiOn').addEventListener('change', updateAIButtons);
 syncType(); (function () { var r = null; try { r = JSON.parse(localStorage.getItem(LS_RUN) || 'null'); } catch (e) {} if (r) setRunInputs(r); })();
 $('verTag').textContent = 'v' + TOOL_VERSION; $('verFoot').textContent = 'v' + TOOL_VERSION + ' (Baseline Review Tool v' + BRT.ver + ')';
 updateAIButtons();
-/* what the rest of the tool may call */
-return {
-  version: TOOL_VERSION,
-  loadFile: loadFile,
-  loadBaseline: function (f) { $('blMsg').textContent = 'Reading ' + f.name + '...'; f.arrayBuffer().then(function (b) { send({ cmd: 'baseline', buffer: b, fileName: f.name }, [b]); }); },
-  updateAIButtons: updateAIButtons,
-  hasSchedule: function () { return !!info; }
-};

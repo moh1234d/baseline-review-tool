@@ -7,6 +7,7 @@
 </header>
 <div id="brtUse" class="brtuse hidden"></div>
 <main>
+<div id="dash"></div>
 
 <!-- 1. LOAD -->
 <section class="card" id="cardLoad">
@@ -21,7 +22,7 @@
 
 <!-- 2. ANALYSIS -->
 <section class="card hidden" id="cardInfo">
-  <h2><span class="step">2</span>Schedule analysis</h2>
+  <h2><span class="step">1</span>Schedule analysis</h2>
   <div class="grid g4" id="kpis"></div>
   <div id="checks"></div>
   <div class="grid g2" style="margin-top:10px">
@@ -54,7 +55,7 @@
 
 <!-- ===== SECTION: Type of schedule (v2.1) ===== -->
 <section class="card hidden" id="cardType">
-  <h2><span class="step">3</span>What do you need to prepare?</h2>
+  <h2><span class="step">2</span>What do you need to prepare?</h2>
   <div class="grid g2">
     <label class="opt" id="optRec"><input type="radio" name="rt" id="rtRec" value="recovery" checked><span><b>Recovery schedule</b><br><span class="help">Same contract finish date and same scope. The delay is recovered by acceleration and logic changes.</span></span></label>
     <label class="opt" id="optRev"><input type="radio" name="rt" id="rtRev" value="revised"><span><b>Revised schedule</b><br><span class="help">The contract finish date and / or the scope has changed (approved extension of time, variations, omitted work).</span></span></label>
@@ -73,7 +74,7 @@
 
 <!-- ===== SECTION: Logic clean-up, scope changes, logic review (v2.0) ===== -->
 <section class="card hidden" id="cardPrep">
-  <h2><span class="step">4</span>Clean the logic and apply scope changes <span id="prepPill"></span></h2>
+  <h2><span class="step">3</span>Clean the logic and apply scope changes <span id="prepPill"></span></h2>
   <div class="help" style="margin-bottom:8px">Run this before recovery so levers are not built on broken logic. Out-of-sequence links are corrected to what happened on site, open ends are tied or sent to you for a decision, and the result is validated. Actual dates are never changed.</div>
   <div class="grid g4">
     <div><label>Out-of-sequence links into work in progress</label><select data-s="oosMode"><option value="ssff">Relink FS to SS+0 with FF+0 (FF+0 only if the successor started first)</option><option value="ss">Relink FS to SS+0</option><option value="keep">Keep as they are</option></select></div>
@@ -109,7 +110,7 @@
 
 <!-- 3. SETUP -->
 <section class="card hidden" id="cardSetup">
-  <h2><span class="step">5</span>Target and rules</h2>
+  <h2><span class="step">4</span>Targets and levers</h2>
   <div class="sect">Target milestones - what must be recovered</div>
   <div class="help">Choose the milestone(s) the programme must meet and the date for each: one row for the project completion, or one row per phase / sectional completion. The first row is filled with the finish milestone and the project's "Must finish by" date from the XER - check it against the contract and any approved extensions.</div>
   <div class="row" style="margin-top:8px">
@@ -171,7 +172,7 @@
       <div><div class="chk"><input type="checkbox" data-s="allowShift"><span>Allow a 2nd (night) shift</span></div><label>2nd shift efficiency (%)</label><input type="number" data-s="shiftEff" min="10" max="100"></div>
       <div style="grid-column:span 2"><label>No night shift for activities whose name contains</label><input type="text" data-s="noShiftKeywords"><div class="help">A cut is never larger than these crews and shifts can deliver, whatever the % limit above.</div></div>
     </div>
-    <div class="sect">In-progress activities as recovery levers (to gain time). The planned = actual alignment is set in step 7.</div>
+    <div class="sect">In-progress activities as recovery levers (to gain time). The planned = actual alignment is set in step 6.</div>
     <div class="grid g4">
       <div><div class="chk"><input type="checkbox" data-s="ipA"><span>A - reduce remaining duration</span></div><label>Max days (0 = no cap)</label><input type="number" data-s="ipAMaxDays" min="0"></div>
       <div><div class="chk"><input type="checkbox" data-s="ipB"><span>B - re-assess progress %</span></div><label>Max % points</label><input type="number" data-s="ipBMaxPts" min="0" max="100"><div class="help">Only where joint site measurement supports it.</div></div>
@@ -241,7 +242,7 @@
 
 <!-- 4. REVIEW -->
 <section class="card hidden" id="cardRes">
-  <h2><span class="step">6</span>Review and approve the proposed changes</h2>
+  <h2><span class="step">5</span>Review and approve the proposed changes</h2>
   <div id="resMsg"></div>
   <div class="grid g4" id="resKpis"></div>
   <div id="resTargets"></div>
@@ -272,7 +273,7 @@
 
 <!-- 5. EXPORT -->
 <section class="card hidden" id="cardExp">
-  <h2><span class="step">7</span>Planned = actual and export</h2>
+  <h2><span class="step">6</span>Planned = actual and export</h2>
   <div class="grid g4">
     <div><label>Version tag</label><input type="text" id="verIn" value="V1"></div>
     <div><label>Project ID suffix</label><input type="text" id="sufIn" value="-RCV-V1"></div>

@@ -3,6 +3,8 @@
 From v2.7 the module is developed inside the Baseline Review Tool (section “Schedule recovery and revision”). Earlier versions were a standalone HTML file.
 
 ```
+  v2.8 (2026-12-01) Design C: overview first (result, before / after timeline, figures, levers, health, steps), one step at a time, steps renumbered 1–6, the Baseline Review Tool's colours and font.
+  v2.7 (2026-12-01) Runs as the section “Schedule recovery and revision” of the Baseline Review Tool v9.48: sealed screen (shadow root), the tool's downloads, permissions, activity log and AI settings (admin only); uses XERs already loaded in other sections.
   Schedule Recovery and Revision Tool  (merge of "P6 Recovery Schedule Tool v1.2" and "Schedule Revision and Recovery Tool v0.7")
   v2.6 (2026-12-01) Optional original baseline XER: baseline date of every target milestone shown next to the forecast,
         used to fill the target dates (or to add every late baseline milestone); kept in the project file.
