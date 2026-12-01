@@ -1,0 +1,346 @@
+<header>
+  <h1>Schedule Recovery and Revision Tool</h1><span class="ver" id="verTag">v2.6</span>
+  <span class="sp"></span>
+  <button class="sec small noprint" id="projSave" title="Settings, targets, decisions, scope list and logic review answers in one file">Save project file</button>
+  <button class="sec small noprint" id="projOpen">Open project file</button><input type="file" id="projFile" accept=".json" class="hidden">
+  <small>Prepared by Engr. Mohamed Hamdi &middot; runs in your browser, works offline; the XER never leaves this device (AI only if you enable it)</small>
+</header>
+<main>
+
+<!-- 1. LOAD -->
+<section class="card" id="cardLoad">
+  <h2><span class="step">1</span>Load the P6 schedule (XER)</h2>
+  <div class="drop" id="drop">
+    <b>Drop the .xer file here</b> or click to choose<br>
+    <span class="muted">Export from P6 after scheduling (F9). One project per XER.</span>
+    <input type="file" id="file" accept=".xer" class="hidden">
+  </div>
+  <div id="loadMsg" class="muted" style="margin-top:8px"></div>
+</section>
+
+<!-- 2. ANALYSIS -->
+<section class="card hidden" id="cardInfo">
+  <h2><span class="step">2</span>Schedule analysis</h2>
+  <div class="grid g4" id="kpis"></div>
+  <div id="checks"></div>
+  <div class="grid g2" style="margin-top:10px">
+    <div>
+      <label>Finish activity (the longest path is traced back from it)</label>
+      <select id="endSel"></select>
+      <div class="help">Default = the open activity with the latest early finish (P6 longest-path rule).</div>
+    </div>
+    <div id="lpStats"></div>
+  </div>
+  <details><summary>Current longest path (all parallel driving branches)</summary>
+    <input type="text" id="lpSearch" placeholder="Filter by ID or name..." style="margin:8px 0">
+    <div class="scroll" style="max-height:360px"><table class="tbl" id="lpTbl"></table></div>
+  </details>
+</section>
+
+<!-- ===== SECTION: Health check ===== -->
+<section class="card hidden" id="cardHealth">
+  <h2><span class="step">&#10003;</span>Schedule health check</h2>
+  <div class="scroll" style="max-height:340px"><table class="tbl" id="hcTbl"></table></div>
+  <details><summary>Public holidays - check and add to calendars</summary>
+    <div class="grid g2" style="margin-top:8px">
+      <div><label>Holiday list (one per line: from, to, name). Dates marked (approx.) must be confirmed against the official announcement.</label><textarea data-s="holidays" style="min-height:150px"></textarea></div>
+      <div><label>Calendars to update</label><div id="holCals"></div>
+        <div class="row" style="margin-top:8px"><button class="sec" id="hcRun">Re-check</button><button id="holApply">Add missing holidays to the selected calendars</button></div>
+        <div id="holMsg" class="help" style="margin-top:6px"></div></div>
+    </div>
+  </details>
+</section>
+
+<!-- ===== SECTION: Type of schedule (v2.1) ===== -->
+<section class="card hidden" id="cardType">
+  <h2><span class="step">3</span>What do you need to prepare?</h2>
+  <div class="grid g2">
+    <label class="opt" id="optRec"><input type="radio" name="rt" id="rtRec" value="recovery" checked><span><b>Recovery schedule</b><br><span class="help">Same contract finish date and same scope. The delay is recovered by acceleration and logic changes.</span></span></label>
+    <label class="opt" id="optRev"><input type="radio" name="rt" id="rtRev" value="revised"><span><b>Revised schedule</b><br><span class="help">The contract finish date and / or the scope has changed (approved extension of time, variations, omitted work).</span></span></label>
+  </div>
+  <div id="revOpts" class="hidden" style="margin-top:10px">
+    <div class="sect">What has changed?</div>
+    <div class="grid g2">
+      <div><div class="chk"><input type="checkbox" id="revHasDate"><span><b>Different finish date</b> (approved extension)</span></div>
+        <div id="revFinBox" class="hidden"><label>Revised contract finish</label><input type="date" id="revFin"><div class="help">Written to the XER as the new must-finish-by date and offered as the target date in step 5.</div></div></div>
+      <div><div class="chk"><input type="checkbox" id="revHasScope"><span><b>Scope change</b> (added or removed activities)</span></div>
+        <div id="revScopeHint" class="hidden help">Load the Excel list of added and removed activities, or the previous XER to compare with, under "Scope changes" in step 4, then run the clean-up. <span id="revScopeState"></span></div></div>
+    </div>
+  </div>
+  <select id="runType" class="hidden"><option value="recovery">recovery</option><option value="revised">revised</option></select>
+</section>
+
+<!-- ===== SECTION: Logic clean-up, scope changes, logic review (v2.0) ===== -->
+<section class="card hidden" id="cardPrep">
+  <h2><span class="step">4</span>Clean the logic and apply scope changes <span id="prepPill"></span></h2>
+  <div class="help" style="margin-bottom:8px">Run this before recovery so levers are not built on broken logic. Out-of-sequence links are corrected to what happened on site, open ends are tied or sent to you for a decision, and the result is validated. Actual dates are never changed.</div>
+  <div class="grid g4">
+    <div><label>Out-of-sequence links into work in progress</label><select data-s="oosMode"><option value="ssff">Relink FS to SS+0 with FF+0 (FF+0 only if the successor started first)</option><option value="ss">Relink FS to SS+0</option><option value="keep">Keep as they are</option></select></div>
+    <div><label>Scheduling logic for out-of-sequence work</label><select data-s="logicMode"><option value="file">As set in the file (matches P6)</option><option value="retained">Retained logic</option><option value="override">Progress override</option></select></div>
+    <div><div class="chk"><input type="checkbox" data-s="asBuilt"><span>Rewrite out-of-sequence links into completed work to the actual sequence; delete links whose order was reversed</span></div></div>
+    <div><div class="chk"><input type="checkbox" data-s="tieStart"><span>Tie completed activities without a predecessor from the project start</span></div></div>
+  </div>
+  <details id="scopeBox"><summary>Scope changes (revised schedule) - optional</summary>
+    <div class="grid g2" style="margin-top:8px">
+      <div><label>Excel list of added and removed activities</label>
+        <div class="row"><button class="sec small" id="scopeBtn">Load Excel list (.xlsx)</button><input type="file" id="scopeFile" accept=".xlsx" class="hidden"><button class="sec small" id="scopeTpl">Download template</button><button class="sec small hidden" id="scopeClear">Clear</button></div>
+        <div id="scopeMsg" class="help">Not-started activities can be removed (the logic around them is reconnected). Completed and in-progress work is kept.</div></div>
+      <div><label>Previous XER to compare with (lists what changed; nothing is applied)</label>
+        <div class="row"><button class="sec small" id="prevXerBtn">Load previous XER</button><input type="file" id="prevXerFile" accept=".xer" class="hidden"><button class="sec small hidden" id="prevXerClear">Clear</button></div>
+        <div id="prevXerMsg" class="help">Use this when the loaded XER already contains the scope changes.</div></div>
+    </div>
+  </details>
+  <details><summary>Logic review decisions - optional</summary>
+    <div class="row" style="margin-top:8px"><button class="sec small" id="revBtn">Load reviewed workbook (.xlsx)</button><input type="file" id="revFile" accept=".xlsx" class="hidden"><button class="sec small hidden" id="revClear">Clear</button><span id="revMsg" class="muted">After the first run, download the logic review, fill the Decision column (Accept / Reject / Edit), load it here and run again.</span></div>
+  </details>
+  <div class="row" style="margin-top:12px"><button id="prepBtn">Run logic clean-up</button><span id="prepMsg" class="muted">Optional but recommended. Takes a few seconds.</span></div>
+  <div id="prepRes" class="hidden" style="margin-top:12px">
+    <div class="grid g4" id="prepKpis"></div>
+    <div id="prepNotes"></div>
+    <details open><summary>Validation of the cleaned logic</summary><div class="scroll" style="max-height:320px"><table class="tbl" id="prepVal"></table></div></details>
+    <details id="prepRevBox"><summary>Items for your logic review</summary>
+      <div class="row" style="margin:8px 0"><button class="sec small" id="revDl">Download logic review (Excel)</button><span class="muted" id="revCount"></span></div>
+      <div class="scroll" style="max-height:320px"><table class="tbl" id="prepRev"></table></div></details>
+    <details><summary>Logic changes made by the clean-up</summary><div class="help" id="prepFixNote"></div><div class="scroll" style="max-height:320px"><table class="tbl" id="prepFix"></table></div></details>
+    <details id="prepScopeBox" class="hidden"><summary>Scope changes</summary><div class="scroll" style="max-height:320px"><table class="tbl" id="prepScope"></table></div></details>
+  </div>
+</section>
+
+<!-- 3. SETUP -->
+<section class="card hidden" id="cardSetup">
+  <h2><span class="step">5</span>Target and rules</h2>
+  <div class="sect">Target milestones - what must be recovered</div>
+  <div class="help">Choose the milestone(s) the programme must meet and the date for each: one row for the project completion, or one row per phase / sectional completion. The first row is filled with the finish milestone and the project's "Must finish by" date from the XER - check it against the contract and any approved extensions.</div>
+  <div class="row" style="margin-top:8px">
+    <button class="sec small" id="blBtn">Load original baseline XER (optional)</button><input type="file" id="blFile" accept=".xer" class="hidden">
+    <button class="sec small hidden" id="blUse">Use baseline dates in the rows</button>
+    <button class="sec small hidden" id="blAddLate">Add every late baseline milestone</button>
+    <button class="sec small hidden" id="blClear">Clear baseline</button>
+  </div>
+  <div id="blMsg" class="help">With the baseline, the tool shows each milestone's approved date next to its forecast and can fill the target dates from it. Approved extensions still need to be added by you.</div>
+  <div id="tgtRows" style="margin-top:6px"></div>
+  <button class="sec small" id="tgtAdd" style="margin-top:8px">+ Add milestone</button>
+  <div class="grid g3" style="margin-top:12px">
+    <div>
+      <label>Longest-path handling</label>
+      <select id="mode">
+        <option value="maintain">Maintain the current longest path (no new driving path)</option>
+        <option value="ignore">Ignore - plain crashing (critical path may change)</option>
+      </select>
+      <div class="help">Maintain: all parallel driving branches are compressed together; near-critical paths are held off automatically (category B changes).</div>
+    </div>
+  </div>
+  <details><summary>Last week's decisions (optional)</summary>
+    <div class="row" style="margin-top:8px"><button class="sec small" id="prevBtn">Load decisions file (.json)</button><input type="file" id="prevFile" accept=".json" class="hidden"><button class="sec small hidden" id="prevClear">Clear</button><span id="prevMsg" class="muted">Changes you rejected last time are blocked; repeated changes keep last week's justification.</span></div>
+  </details>
+
+  <details open><summary>Recovery levers and limits (saved in this browser)</summary>
+    <div class="sect">Longest-path levers</div>
+    <div class="grid g4">
+      <div><label>Max duration reduction per activity (%)</label><input type="number" data-s="maxDurPct" min="0" max="90"></div>
+      <div><label>Min remaining duration (days)</label><input type="number" data-s="minDurDays" min="0" step="0.5"></div>
+      <div><label>Max lag reduction (%)</label><input type="number" data-s="maxLagPct" min="0" max="100"></div>
+      <div><label>Prefer levers near completion (weight)</label><input type="number" data-s="positionWeight" min="0" max="10" step="0.5"><div class="help">0 = no preference. Higher keeps compression downstream of where near-critical paths join.</div></div>
+    </div>
+    <div class="grid g4" style="margin-top:8px">
+      <div><div class="chk"><input type="checkbox" data-s="exactTie"><span>Exact tie (part-day give-back to keep every parallel branch)</span></div><label>Tie step (hours)</label><input type="number" data-s="tieStepHours" min="0.25" step="0.25"></div>
+      <div><div class="chk"><input type="checkbox" data-s="allowOverlap"><span>Fast-track FS links (FS to SS + lag)</span></div><label>Overlap (%)</label><input type="number" data-s="maxOverlapPct" min="0" max="95"></div>
+      <div><label>Min predecessor duration to overlap (days)</label><input type="number" data-s="minOverlapPredDays" min="0"></div>
+      <div><div class="chk"><input type="checkbox" data-s="allowFF"><span>Milestone to task: FS to FF + lag</span></div><div class="help">Lets a task run in parallel and finish after a milestone (e.g. permit after power).</div></div>
+    </div>
+    <div class="grid g4" style="margin-top:8px">
+      <div><div class="chk"><input type="checkbox" data-s="overlapAuthority"><span>Allow sequencing overlaps on authority / third-party links</span></div><div class="help">Their durations are never shortened.</div></div>
+      <div><label>Authority overlap (%)</label><input type="number" data-s="authOverlapPct" min="0" max="95"></div>
+      <div><div class="chk"><input type="checkbox" data-s="allowCalendar"><span>Allow accelerated calendar</span></div><select data-s="accelCalId" id="calSel"></select></div>
+      <div></div>
+    </div>
+    <div class="sect">Illogical lags (checked before recovery and squeezed first)</div>
+    <div class="grid g4">
+      <div style="grid-column:span 2"><div class="chk"><input type="checkbox" data-s="illogFirst"><span>Squeeze illogical lags first, down to their logical value: FS with a positive lag (to 0), SS lag longer than the predecessor (to its duration), FF lag longer than the successor (to its duration)</span></div></div>
+      <div><div class="chk"><input type="checkbox" data-s="illogAll"><span>Also remove every illogical lag before recovery, even where it does not drive the target</span></div></div>
+      <div><label>Never treat a lag as illogical when an activity name contains</label><input type="text" data-s="lagKeep"><div class="help">Real waits such as curing. Comma separated.</div></div>
+    </div>
+    <div class="sect">How a duration cut is delivered on site (sets the required action for every change)</div>
+    <div class="grid g4">
+      <div><label>Prefer</label><select data-s="measurePref"><option value="crew">Extra crew before 2nd shift</option><option value="shift">2nd shift before extra crew</option></select></div>
+      <div><label>Overtime covers cuts up to (%)</label><input type="number" data-s="otMaxPct" min="0" max="60"><div class="help">0 = never propose overtime.</div></div>
+      <div><label>Max extra crews per activity</label><input type="number" data-s="maxCrews" min="0" max="5"></div>
+      <div><label>Efficiency of 1st, 2nd extra crew (%)</label><input type="text" data-s="crewEff" placeholder="85,70"></div>
+      <div><label>Workers per crew</label><input type="number" data-s="crewSize" min="1"></div>
+      <div><div class="chk"><input type="checkbox" data-s="allowShift"><span>Allow a 2nd (night) shift</span></div><label>2nd shift efficiency (%)</label><input type="number" data-s="shiftEff" min="10" max="100"></div>
+      <div style="grid-column:span 2"><label>No night shift for activities whose name contains</label><input type="text" data-s="noShiftKeywords"><div class="help">A cut is never larger than these crews and shifts can deliver, whatever the % limit above.</div></div>
+    </div>
+    <div class="sect">In-progress activities as recovery levers (to gain time). The planned = actual alignment is set in step 7.</div>
+    <div class="grid g4">
+      <div><div class="chk"><input type="checkbox" data-s="ipA"><span>A - reduce remaining duration</span></div><label>Max days (0 = no cap)</label><input type="number" data-s="ipAMaxDays" min="0"></div>
+      <div><div class="chk"><input type="checkbox" data-s="ipB"><span>B - re-assess progress %</span></div><label>Max % points</label><input type="number" data-s="ipBMaxPts" min="0" max="100"><div class="help">Only where joint site measurement supports it.</div></div>
+      <div><div class="chk"><input type="checkbox" data-s="ipC"><span>C - correct actual start (SS lags from actual start)</span></div><label>Max shift days (0 = no max)</label><input type="number" data-s="ipCMaxShiftDays" min="0"><div class="help">Original actual start kept in a UDF.</div></div>
+      <div><label>Priority order</label><input type="text" data-s="ipOrder" placeholder="A,B,C"></div>
+    </div>
+    <div class="sect">Path protection (maintain mode)</div>
+    <div class="grid g4">
+      <div><label>Max duration reduction on near-critical activities (%)</label><input type="number" data-s="protDurPct" min="0" max="90"></div>
+      <div><label>Max lag reduction on near-critical links (%)</label><input type="number" data-s="protLagPct" min="0" max="100"></div>
+      <div><div class="chk"><input type="checkbox" data-s="protOverlap"><span>Allow parallel crews (FS to SS) as a last resort</span></div><label>Overlap (%)</label><input type="number" data-s="protOverlapPct" min="0" max="100"></div>
+      <div></div>
+    </div>
+    <div class="sect">Activities that must not be crashed</div>
+    <div class="grid g2">
+      <div><label>Name keywords (comma separated) - authority / third-party / approvals</label><textarea data-s="excludeKeywords"></textarea></div>
+      <div><label>Activity IDs to exclude (one per line or comma separated)</label><textarea data-s="excludeCodes"></textarea></div>
+    </div>
+    <div class="sect">Pinned changes (forced before the run; never pruned)</div>
+    <div><label>One per line: "ACTIVITY_ID, remaining days" or "PRED_ID &gt; SUCC_ID, SS, lag days" (existing links only). Lines starting with # are ignored.</label><textarea data-s="pinned" placeholder="A62630, 3&#10;A62640 > A62480, SS, 2"></textarea></div>
+    <div class="sect">Cost</div>
+    <div class="grid g4">
+      <div><label>Lever selection</label><select data-s="costMode"><option value="weights">Weights (default)</option><option value="money">Cheapest cost (rates below)</option></select></div>
+      <div><label>Currency</label><input type="text" data-s="currency"></div>
+      <div><label>Crash rate per activity-day</label><input type="number" data-s="rateDur" min="0"></div>
+      <div><label>Lag reduction rate per day</label><input type="number" data-s="rateLag" min="0"></div>
+      <div><label>Fast-track cost per link</label><input type="number" data-s="rateOverlap" min="0"></div>
+      <div><label>Accelerated calendar rate per activity-day</label><input type="number" data-s="rateCal" min="0"></div>
+      <div style="grid-column:span 2"><label>Rate overrides per activity ("ID, rate per day")</label><textarea data-s="rateOverrides" style="min-height:48px"></textarea></div>
+    </div>
+    <div class="help">Rates of 0 = no cost report. Costs are estimates for comparing options, not a priced claim.</div>
+    <div class="sect">Advanced</div>
+    <div class="grid g4">
+      <div><label>Cost weight - duration</label><input type="number" data-s="costDur" step="0.1" min="0.1"></div>
+      <div><label>Cost weight - lag</label><input type="number" data-s="costLag" step="0.1" min="0.1"></div>
+      <div><label>Cost weight - fast-track</label><input type="number" data-s="costOverlap" step="0.1" min="0.1"></div>
+      <div><label>Cost weight - calendar</label><input type="number" data-s="costCalendar" step="0.1" min="0.1"></div>
+      <div><div class="chk"><input type="checkbox" data-s="prune"><span>Prune changes that are not needed</span></div></div>
+      <div><div class="chk"><input type="checkbox" data-s="relax"><span>Relax changes back towards original</span></div></div>
+      <div><label>Max iterations</label><input type="number" data-s="maxIter" min="10" max="2000"></div>
+      <div class="row"><button class="sec small" id="resetSet">Reset to defaults</button><button class="sec small" id="expSet">Export settings</button><button class="sec small" id="impSetBtn">Import settings</button><input type="file" id="impSet" accept=".json" class="hidden"></div>
+    </div>
+  </details>
+
+  <details id="aiBox"><summary>AI assistance (optional - Claude API)</summary>
+    <div class="grid g4" style="margin-top:8px">
+      <div><div class="chk"><input type="checkbox" id="aiOn"><span>Enable AI</span></div></div>
+      <div><label>API key</label><input type="password" id="aiKey" placeholder="sk-ant-..."><div class="chk"><input type="checkbox" id="aiRemember"><span>Remember key in this browser</span></div></div>
+      <div><label>Model</label><input type="text" id="aiModel"></div>
+      <div><label>Endpoint</label><input type="text" id="aiUrl"></div>
+    </div>
+    <div class="help">The AI only receives activity IDs, names and the change list - never the XER file. Uses: (1) screen longest-path / near-critical activities for crash feasibility (authority, procurement lead time, etc.) before the run; (2) write professional justifications for each change; (3) draft a recovery narrative for the log.</div>
+    <div class="row" style="margin-top:8px">
+      <label style="margin:0">Screen activities with float up to (days)</label><input type="number" id="aiFloat" value="10" style="width:80px">
+      <button class="sec" id="aiScreen" disabled>AI: screen activities</button>
+      <span id="aiScreenMsg" class="muted"></span>
+    </div>
+    <div class="scroll hidden" id="aiTblWrap" style="max-height:260px;margin-top:8px"><table class="tbl" id="aiTbl"></table></div>
+  </details>
+
+  <div class="row" style="margin-top:12px">
+    <button id="runBtn">Run recovery</button>
+    <button class="sec hidden" id="stopBtn">Stop</button>
+    <span class="muted" id="runHint">Large schedules take about 30-90 s.</span>
+  </div>
+  <div id="runBox" class="hidden">
+    <div class="bar" id="bar"><i></i></div>
+    <div class="log" id="log"></div>
+  </div>
+</section>
+
+<!-- 4. REVIEW -->
+<section class="card hidden" id="cardRes">
+  <h2><span class="step">6</span>Review and approve the proposed changes</h2>
+  <div id="resMsg"></div>
+  <div class="grid g4" id="resKpis"></div>
+  <div id="resTargets"></div>
+  <details open id="ganttBox"><summary>Longest path - before / after (Gantt)</summary>
+    <div class="row noprint" style="margin:6px 0"><select id="gFilter" style="width:auto"><option value="all">All longest-path activities</option><option value="chg">Changed activities only</option><option value="mile">Milestones only</option></select>
+      <span class="muted"><span style="display:inline-block;width:18px;height:8px;background:#C9D2E0"></span> before &nbsp; <span style="display:inline-block;width:18px;height:8px;background:#1F3864"></span> after &nbsp; <span style="display:inline-block;width:18px;height:8px;background:#C55A11"></span> changed</span></div>
+    <div class="scroll" id="gantt" style="max-height:460px"></div>
+  </details>
+  <div class="row" style="margin:12px 0 8px">
+    <select id="fCat" style="width:auto"><option value="">All categories</option><option value="A">A - Longest-path recovery</option><option value="B">B - Path protection</option><option value="C">C - Other critical path (ignore mode)</option><option value="P">P - Pinned by user</option></select>
+    <input type="text" id="fTxt" placeholder="Search..." style="width:220px">
+    <button class="sec small" id="selAll">Approve all shown</button>
+    <button class="sec small" id="selNone">Reject all shown</button>
+    <button id="revalBtn">Re-validate approved selection</button>
+    <span class="chk" style="margin:0"><input type="checkbox" data-s="autoReval"><span>re-validate after every tick</span></span>
+    <button class="sec small" id="printBtn">Print / save PDF</button>
+    <span id="revalMsg"></span>
+  </div>
+  <div class="row" style="margin-bottom:8px">
+    <button class="sec small" id="aiJust" disabled>AI: write justifications</button>
+    <button class="sec small" id="aiNarr" disabled>AI: draft recovery narrative</button>
+    <span id="aiResMsg" class="muted"></span>
+  </div>
+  <div class="scroll"><table class="tbl" id="chTbl"></table></div>
+  <div class="help">Highlighted rows are on the original longest path. Click a justification to edit it. Rejected rows are excluded from the exported XER (re-validate first to see the effect).</div>
+  <details id="narrBox" class="hidden"><summary>Recovery narrative</summary><div id="narr" contenteditable="true" style="white-space:pre-wrap;padding:6px"></div></details>
+</section>
+
+<!-- 5. EXPORT -->
+<section class="card hidden" id="cardExp">
+  <h2><span class="step">7</span>Planned = actual and export</h2>
+  <div class="grid g4">
+    <div><label>Version tag</label><input type="text" id="verIn" value="V1"></div>
+    <div><label>Project ID suffix</label><input type="text" id="sufIn" value="-RCV-V1"></div>
+    <div style="grid-column:span 2"><label>File names</label><div id="fnames" class="muted" style="padding-top:6px"></div></div>
+  </div>
+  <div class="help" style="margin:10px 0 4px">Planned = actual (guide step 7) runs when the files are built, on top of the approved changes. It may not delay the finish or any target.</div>
+  <details id="alBox" open><summary>Planned = actual: in-progress and completed activities</summary>
+    <div class="grid g4" style="margin-top:8px">
+      <div><div class="chk"><input type="checkbox" data-s="alOn"><span><b>Use methods A / B / C</b> (one per activity, in the order on the right)</span></div></div>
+      <div><label>Order of methods (first that fits is applied)</label><input type="text" data-s="alOrder" placeholder="A,B,C"></div>
+      <div><label>Already aligned within (% points)</label><input type="number" data-s="alTol" min="0" step="0.1"></div>
+      <div><div class="chk"><input type="checkbox" data-s="alCompleted"><span>Completed: original duration and planned dates = actual</span></div></div>
+    </div>
+    <div class="sect">A - change the remaining duration</div>
+    <div class="grid g4">
+      <div><div class="chk"><input type="checkbox" data-s="alA"><span>Use method A</span></div></div>
+      <div><label>Max change (working days)</label><input type="number" data-s="alAMaxDays" min="0"></div>
+      <div><div class="chk"><input type="checkbox" data-s="alAReqFloat"><span>An increase needs positive float and must fit inside it</span></div></div>
+      <div><div class="chk"><input type="checkbox" data-s="alAShorten"><span>May shorten remaining durations</span></div></div>
+    </div>
+    <div class="sect">B - set physical % to the planned %</div>
+    <div class="grid g4">
+      <div><div class="chk"><input type="checkbox" data-s="alB"><span>Use method B (never lowers a %)</span></div></div>
+      <div><label>Max gap (% points)</label><input type="number" data-s="alBMaxGap" min="0"></div>
+    </div>
+    <div class="sect">C - shift the actual start (original kept in a P6 user field and in the log)</div>
+    <div class="grid g4">
+      <div><div class="chk"><input type="checkbox" data-s="alC"><span>Use method C</span></div></div>
+      <div><div class="chk"><input type="checkbox" data-s="alCCap"><span>Limit the shift</span></div><label>Max shift (working days)</label><input type="number" data-s="alCMaxShift" min="0"></div>
+      <div><div class="chk"><input type="checkbox" data-s="alCGuard"><span>An earlier start may not go before predecessor logic; a later one may not pass started successors</span></div></div>
+      <div><label>Flag shifts above (working days)</label><input type="number" data-s="alBigShift" min="1"></div>
+    </div>
+    <div class="chk"><input type="checkbox" data-s="alUseBuffer"><span>A and C may use the time between the forecast finish and the must-finish date (otherwise they may not delay the forecast finish)</span></div>
+    <div class="sect">D - split the activity at the data date (separate option)</div>
+    <div class="help" style="margin-bottom:6px">Purpose: planned % = actual % without changing earned value. Part 1 = completed (actual start to the last working time before the data date). Part 2 = not started (the remaining duration from the data date). FS+0 from Part 1 to Part 2, same name with "Part 1 / Part 2".</div>
+    <div class="grid g4">
+      <div><div class="chk"><input type="checkbox" data-s="dOn"><span><b>Use option D</b></span></div></div>
+      <div><label>Apply D to</label><select data-s="dApply"><option value="fallback">Activities A / B / C leave unchanged (or all, when A / B / C are off)</option><option value="all">Every in-progress activity (A / B / C skip them)</option><option value="list">Only the activity IDs listed (A / B / C handle the rest)</option></select></div>
+      <div style="grid-column:span 2"><label>Activity IDs for D (when "only listed")</label><textarea data-s="dList" rows="2" placeholder="A1000, A1010"></textarea></div>
+      <div><label>Only when planned and actual % differ by more than (points, 0 = always)</label><input type="number" data-s="dMinGap" min="0" step="0.5"></div>
+      <div><label>Min worked before the data date (d)</label><input type="number" data-s="dMinElapsed" min="0" step="0.5"></div>
+      <div><label>Min remaining (d)</label><input type="number" data-s="dMinRem" min="0" step="0.5"></div>
+      <div><label>Part 2 starts</label><select data-s="dStart"><option value="dd">At the data date (the day after Part 1 finishes)</option><option value="next">The working day after the data date (adds a start-on-or-after constraint; delays the remaining work)</option></select></div>
+      <div><label>Original activity ID stays on</label><select data-s="dKeepId"><option value="p1">Part 1 (Part 2 gets the suffix)</option><option value="p2">Part 2 (Part 1 gets the suffix)</option></select></div>
+      <div><label>ID suffix for Part 2 / for Part 1</label><div class="row" style="flex-wrap:nowrap"><input type="text" data-s="dIdSuffix"><input type="text" data-s="dIdSuffix1"></div></div>
+      <div><label>Name ending for Part 1 / Part 2</label><div class="row" style="flex-wrap:nowrap"><input type="text" data-s="dName1"><input type="text" data-s="dName2"></div></div>
+      <div><label>Divide the budget and units</label><select data-s="dRes"><option value="pct">By the activity's % complete type - physical, duration or units (earned value kept; recommended)</option><option value="dur">By duration of each part (changes earned value)</option><option value="units">By actual units booked per assignment</option></select><div class="help">Example: 70% complete, budget 100,000: Part 1 = 70,000 (completed), Part 2 = 30,000. Planned % then equals actual %.</div></div>
+      <div style="grid-column:span 2"><label>Relationships</label><select data-s="dLinks"><option value="auto">Keep every P6 date: each link goes to the part whose date P6 used (recommended)</option><option value="simple">All predecessors to Part 1, all successors to Part 2 (can move dates)</option></select>
+        <div class="help">Keep dates: FS / SS predecessors stay on Part 1, FF / SF predecessors (and FS from unfinished work under retained logic) go to Part 2; FS / FF successors go to Part 2, SS / SF successors follow the start P6 measures the lag from. Part 1 left without a predecessor is tied from the project start; Part 2 left without a successor gets an FF+0 or project-finish tie where no date moves.</div></div>
+    </div>
+    <div class="help">A: target remaining = elapsed x (1 - actual %) / actual %. B: actual % = elapsed / (elapsed + remaining). C: new elapsed = remaining x actual % / (1 - actual %). One method per activity. Activities changed by a recovery lever are not changed again.</div>
+  </details>
+  <div class="row" style="margin-top:12px">
+    <button id="expBtn">Build XER + Excel log</button>
+    <button class="sec hidden" id="dlP">Download package (.zip)</button>
+    <button class="sec hidden" id="dlX">Download XER</button>
+    <button class="sec hidden" id="dlL">Download change log (.xlsx)</button>
+    <button class="sec hidden" id="dlD">Download decisions (.json)</button>
+    <span id="expMsg" class="muted"></span>
+  </div>
+  <div id="expAl" class="hidden" style="margin-top:10px"><div class="sect">Planned = actual result</div><div class="grid g4" id="alKpis"></div><div id="alNotes"></div>
+    <details id="alSplitBox" class="hidden"><summary>Split activities - option D (first 300; the Excel log holds all)</summary><div class="scroll" style="max-height:320px"><table class="tbl" id="alSplitTbl"></table></div></details>
+    <details><summary>In-progress activities changed (first 300; the Excel log holds all)</summary><div class="scroll" style="max-height:320px"><table class="tbl" id="alTbl"></table></div></details></div>
+  <div id="expVal" class="hidden" style="margin-top:10px"><div class="sect">Validation of the written XER (re-read from the file)</div><div class="scroll" style="max-height:320px"><table class="tbl" id="expValTbl"></table></div></div>
+  <div class="help">Import the XER into P6 as a new project, then schedule (F9) with the same options. Changed activities carry their references in the UDF "Recovery &lt;version&gt; Change Ref".</div>
+</section>
+</main>
+<footer>Schedule Recovery and Revision Tool <span id="verFoot">v2.6</span> - prepared by Engr. Mohamed Hamdi - engine reproduces P6 early dates and longest path from the XER; always review results in P6 before issue.</footer>
