@@ -3,6 +3,7 @@
 From v2.7 the module is developed inside the Baseline Review Tool (section “Schedule recovery and revision”). Earlier versions were a standalone HTML file.
 
 ```
+  v3.0 (2026-12-01) No limits on the levers by default (run until the target is met; only physical floors and the exclusion list remain; crews worked out without a maximum); reasons shown when the target cannot be met; settings saved with the project instead of the browser.
   v2.9 (2026-12-01) Phones and tablets: timeline drawn at its shown width, one-column layouts, step bar scrolls sideways, changes as cards on a phone, settings fields no longer overlap.
   v2.8 (2026-12-01) Design C: overview first (result, before / after timeline, figures, levers, health, steps), one step at a time, steps renumbered 1–6, the Baseline Review Tool's colours and font.
   v2.7 (2026-12-01) Runs as the section “Schedule recovery and revision” of the Baseline Review Tool v9.48: sealed screen (shadow root), the tool's downloads, permissions, activity log and AI settings (admin only); uses XERs already loaded in other sections.

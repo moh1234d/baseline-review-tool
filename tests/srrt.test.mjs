@@ -14,11 +14,18 @@ try {
   const a = await mk(); await signIn(a, 'admin', 'test-admin-pass'); await a.waitForSelector('#steps [data-go="srrt"]'); ok(true, 'admin sees the section in the menu');
   const before = await a.evaluate(() => ({ font: getComputedStyle(document.body).fontFamily, bg: getComputedStyle(document.body).backgroundColor, h1: (() => { const h = document.createElement('h2'); h.className = 'x'; document.body.appendChild(h); const s = getComputedStyle(h).color; h.remove(); return s; })() }));
   await a.click('[data-go="srrt"]'); await a.waitForFunction(() => SRRT.api && SRRT.root.getElementById('verTag').textContent);
-  ok(await a.evaluate(() => /^v2\.\d+$/.test(SRRT.root.getElementById('verTag').textContent) && /Baseline Review Tool v/.test(SRRT.root.getElementById('verFoot').textContent)), 'module version shown, with the tool version');
+  ok(await a.evaluate(() => /^v\d+\.\d+$/.test(SRRT.root.getElementById('verTag').textContent) && /Baseline Review Tool v/.test(SRRT.root.getElementById('verFoot').textContent)), 'module version shown, with the tool version');
   eq(await a.evaluate(() => ['TOOL_VERSION', 'LS_SET', 'info', 'changes', 'W', 'send', 'loadFile', 'onMsg', 'readSettings'].filter(k => k in window)), [], 'no module name leaks into the page');
   const after = await a.evaluate(() => ({ font: getComputedStyle(document.body).fontFamily, bg: getComputedStyle(document.body).backgroundColor, h1: (() => { const h = document.createElement('h2'); h.className = 'x'; document.body.appendChild(h); const s = getComputedStyle(h).color; h.remove(); return s; })() }));
   eq(after, before, 'the module styles do not change the rest of the tool');
   ok(await a.evaluate(() => !SRRT.root.getElementById('aiBox').classList.contains('hidden')), 'admin sees the AI box');
+  /* v9.50: settings are project settings; no limits on the levers by default */
+  ok(await a.evaluate(() => { const r = SRRT.root, c = r.querySelector('[data-s="noCaps"]'); return c && c.checked && r.querySelector('[data-s="maxDurPct"]').disabled && r.querySelector('[data-s="maxCrews"]').disabled && S.cfg.rr && S.cfg.rr.noCaps === true; }), 'no limits on the levers by default; the limit fields are not used');
+  await a.evaluate(() => { const el = SRRT.root.querySelector('[data-s="crewSize"]'); el.value = '9'; el.dispatchEvent(new Event('change')); });
+  ok(await a.evaluate(() => S.cfg.rr && +S.cfg.rr.crewSize === 9 && toProfile().cfg.rr.crewSize == 9), 'a changed setting is saved with the project');
+  await a.evaluate(() => { S.cfg.rr = { noCaps: false, crewSize: 7 }; go('home'); go('srrt'); });
+  ok(await a.evaluate(() => { const r = SRRT.root; return !r.querySelector('[data-s="noCaps"]').checked && r.querySelector('[data-s="crewSize"]').value === '7' && !r.querySelector('[data-s="maxDurPct"]').disabled; }), 'opening another project brings its own recovery settings');
+  await a.evaluate(() => { S.cfg.rr = { noCaps: true }; go('home'); go('srrt'); });
   await (await sr(a, 'file')).asElement().setInputFiles(XER);
   await a.waitForFunction(() => !SRRT.root.getElementById('cardInfo').classList.contains('hidden'), null, { timeout: 60000 }); ok(true, 'the XER loads and is analysed');
   await a.evaluate(() => { const d = SRRT.root.querySelector('#tgtRows .tgtDate'); d.value = '2026-04-10'; d.dispatchEvent(new Event('change')); SRRT.root.getElementById('runBtn').click(); });

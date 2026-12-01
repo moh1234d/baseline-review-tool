@@ -1,5 +1,5 @@
 'use strict';
-var TOOL_VERSION = '2.9', TOOL_NAME = 'Schedule Recovery and Revision Tool';
+var TOOL_VERSION = '3.0', TOOL_NAME = 'Schedule Recovery and Revision Tool';
 /* v2.7: runs as a section of the Baseline Review Tool. `root` is the section's shadow root (its markup and styles are sealed off
    from the rest of the tool); `BRT` gives the few things it borrows from the tool: downloads, AI, messages, printing. */
 var alert = function (m) { BRT.toast(String(m)); };
@@ -26,8 +26,15 @@ try { W = new Worker(URL.createObjectURL(new Blob([SRC], { type: 'text/javascrip
 catch (e) { W = null; fallback = ENG; }
 
 /* ---------- settings ---------- */
-function loadSettings() { var s = {}; try { s = JSON.parse(localStorage.getItem(LS_SET) || '{}'); if (!s.setVer || s.setVer < 2.3) { if (s.dRes === 'dur') s.dRes = 'pct'; } } catch (e) {} return Object.assign({}, DEFAULTS, s); }
-function saveSettings() { try { var s = readSettings(); s.setVer = 2.3; localStorage.setItem(LS_SET, JSON.stringify(s)); } catch (e) {} }
+/* v3.0: the settings are part of the project (saved with the project, in the full project export and on Drive).
+   Settings saved in this browser by v2.x are moved into the project once. */
+function loadSettings() {
+  var s = BRT.cfgGet() || {};
+  if (!s.setVer) { var old = null; try { old = JSON.parse(localStorage.getItem(LS_SET) || 'null'); } catch (e) {} if (old) { s = Object.assign(old, s); s.setVer = 3.0; if (s.dRes === 'dur') s.dRes = 'pct'; BRT.cfgSet(s); } }
+  return Object.assign({}, DEFAULTS, s);
+}
+function saveSettings() { var s = readSettings(); s.setVer = 3.0; BRT.cfgSet(s); syncCaps(); }
+function syncCaps() { var on = !!(root.querySelector('[data-s="noCaps"]') || {}).checked; root.querySelectorAll('[data-cap]').forEach(function (el) { el.disabled = on; el.title = on ? 'Not used: “No limits on the levers” is on' : ''; }); }
 function readSettings() {
   var s = Object.assign({}, DEFAULTS);
   root.querySelectorAll('[data-s]').forEach(function (el) {
@@ -44,7 +51,7 @@ function fillSettings(s) {
 }
 fillSettings(loadSettings());
 root.querySelectorAll('[data-s]').forEach(function (el) { el.addEventListener('change', saveSettings); });
-$('resetSet').onclick = function () { localStorage.removeItem(LS_SET); fillSettings(DEFAULTS); };
+$('resetSet').onclick = function () { BRT.cfgSet(null); try { localStorage.removeItem(LS_SET); } catch (e) {} fillSettings(DEFAULTS); syncCaps(); };
 $('expSet').onclick = function () {
   saveFile('Recovery_Revision_Settings_v' + TOOL_VERSION + '.json', JSON.stringify({ tool: TOOL_NAME, version: TOOL_VERSION, settings: readSettings() }, null, 1), 'application/json');
 };

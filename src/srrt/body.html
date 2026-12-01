@@ -136,23 +136,24 @@
     <div class="row" style="margin-top:8px"><button class="sec small" id="prevBtn">Load decisions file (.json)</button><input type="file" id="prevFile" accept=".json" class="hidden"><button class="sec small hidden" id="prevClear">Clear</button><span id="prevMsg" class="muted">Changes you rejected last time are blocked; repeated changes keep last week's justification.</span></div>
   </details>
 
-  <details open><summary>Recovery levers and limits (saved in this browser)</summary>
+  <details open><summary>Recovery levers and limits (saved with the project)</summary>
+    <div class="nocaps"><div class="chk"><input type="checkbox" data-s="noCaps"><span><b>No limits on the levers</b> – keep going until the target date is met. The limits marked below are not used; the crews needed are worked out for each activity, without a maximum. An activity still keeps its minimum duration, a lag never goes below zero, actual dates never change, and activities on the “must not be crashed” list are left alone.</span></div></div>
     <div class="sect">Longest-path levers</div>
     <div class="grid g4">
-      <div><label>Max duration reduction per activity (%)</label><input type="number" data-s="maxDurPct" min="0" max="90"></div>
+      <div><label>Max duration reduction per activity (%)</label><input type="number" data-s="maxDurPct" data-cap="1" min="0" max="100"></div>
       <div><label>Min remaining duration (days)</label><input type="number" data-s="minDurDays" min="0" step="0.5"></div>
-      <div><label>Max lag reduction (%)</label><input type="number" data-s="maxLagPct" min="0" max="100"></div>
+      <div><label>Max lag reduction (%)</label><input type="number" data-s="maxLagPct" data-cap="1" min="0" max="100"></div>
       <div><label>Prefer levers near completion (weight)</label><input type="number" data-s="positionWeight" min="0" max="10" step="0.5"><div class="help">0 = no preference. Higher keeps compression downstream of where near-critical paths join.</div></div>
     </div>
     <div class="grid g4" style="margin-top:8px">
       <div><div class="chk"><input type="checkbox" data-s="exactTie"><span>Exact tie (part-day give-back to keep every parallel branch)</span></div><label>Tie step (hours)</label><input type="number" data-s="tieStepHours" min="0.25" step="0.25"></div>
-      <div><div class="chk"><input type="checkbox" data-s="allowOverlap"><span>Fast-track FS links (FS to SS + lag)</span></div><label>Overlap (%)</label><input type="number" data-s="maxOverlapPct" min="0" max="95"></div>
-      <div><label>Min predecessor duration to overlap (days)</label><input type="number" data-s="minOverlapPredDays" min="0"></div>
+      <div><div class="chk"><input type="checkbox" data-s="allowOverlap"><span>Fast-track FS links (FS to SS + lag)</span></div><label>Overlap (%)</label><input type="number" data-s="maxOverlapPct" data-cap="1" min="0" max="95"></div>
+      <div><label>Min predecessor duration to overlap (days)</label><input type="number" data-s="minOverlapPredDays" data-cap="1" min="0"></div>
       <div><div class="chk"><input type="checkbox" data-s="allowFF"><span>Milestone to task: FS to FF + lag</span></div><div class="help">Lets a task run in parallel and finish after a milestone (e.g. permit after power).</div></div>
     </div>
     <div class="grid g4" style="margin-top:8px">
       <div><div class="chk"><input type="checkbox" data-s="overlapAuthority"><span>Allow sequencing overlaps on authority / third-party links</span></div><div class="help">Their durations are never shortened.</div></div>
-      <div><label>Authority overlap (%)</label><input type="number" data-s="authOverlapPct" min="0" max="95"></div>
+      <div><label>Authority overlap (%)</label><input type="number" data-s="authOverlapPct" data-cap="1" min="0" max="95"></div>
       <div><div class="chk"><input type="checkbox" data-s="allowCalendar"><span>Allow accelerated calendar</span></div><select data-s="accelCalId" id="calSel"></select></div>
       <div></div>
     </div>
@@ -166,7 +167,7 @@
     <div class="grid g4">
       <div><label>Prefer</label><select data-s="measurePref"><option value="crew">Extra crew before 2nd shift</option><option value="shift">2nd shift before extra crew</option></select></div>
       <div><label>Overtime covers cuts up to (%)</label><input type="number" data-s="otMaxPct" min="0" max="60"><div class="help">0 = never propose overtime.</div></div>
-      <div><label>Max extra crews per activity</label><input type="number" data-s="maxCrews" min="0" max="5"></div>
+      <div><label>Max extra crews per activity</label><input type="number" data-s="maxCrews" data-cap="1" min="0"></div>
       <div><label>Efficiency of 1st, 2nd extra crew (%)</label><input type="text" data-s="crewEff" placeholder="85,70"></div>
       <div><label>Workers per crew</label><input type="number" data-s="crewSize" min="1"></div>
       <div><div class="chk"><input type="checkbox" data-s="allowShift"><span>Allow a 2nd (night) shift</span></div><label>2nd shift efficiency (%)</label><input type="number" data-s="shiftEff" min="10" max="100"></div>
@@ -174,16 +175,16 @@
     </div>
     <div class="sect">In-progress activities as recovery levers (to gain time). The planned = actual alignment is set in step 6.</div>
     <div class="grid g4">
-      <div><div class="chk"><input type="checkbox" data-s="ipA"><span>A - reduce remaining duration</span></div><label>Max days (0 = no cap)</label><input type="number" data-s="ipAMaxDays" min="0"></div>
-      <div><div class="chk"><input type="checkbox" data-s="ipB"><span>B - re-assess progress %</span></div><label>Max % points</label><input type="number" data-s="ipBMaxPts" min="0" max="100"><div class="help">Only where joint site measurement supports it.</div></div>
+      <div><div class="chk"><input type="checkbox" data-s="ipA"><span>A - reduce remaining duration</span></div><label>Max days (0 = no cap)</label><input type="number" data-s="ipAMaxDays" data-cap="1" min="0"></div>
+      <div><div class="chk"><input type="checkbox" data-s="ipB"><span>B - re-assess progress %</span></div><label>Max % points</label><input type="number" data-s="ipBMaxPts" data-cap="1" min="0" max="100"><div class="help">Only where joint site measurement supports it.</div></div>
       <div><div class="chk"><input type="checkbox" data-s="ipC"><span>C - correct actual start (SS lags from actual start)</span></div><label>Max shift days (0 = no max)</label><input type="number" data-s="ipCMaxShiftDays" min="0"><div class="help">Original actual start kept in a UDF.</div></div>
       <div><label>Priority order</label><input type="text" data-s="ipOrder" placeholder="A,B,C"></div>
     </div>
     <div class="sect">Path protection (maintain mode)</div>
     <div class="grid g4">
-      <div><label>Max duration reduction on near-critical activities (%)</label><input type="number" data-s="protDurPct" min="0" max="90"></div>
-      <div><label>Max lag reduction on near-critical links (%)</label><input type="number" data-s="protLagPct" min="0" max="100"></div>
-      <div><div class="chk"><input type="checkbox" data-s="protOverlap"><span>Allow parallel crews (FS to SS) as a last resort</span></div><label>Overlap (%)</label><input type="number" data-s="protOverlapPct" min="0" max="100"></div>
+      <div><label>Max duration reduction on near-critical activities (%)</label><input type="number" data-s="protDurPct" data-cap="1" min="0" max="100"></div>
+      <div><label>Max lag reduction on near-critical links (%)</label><input type="number" data-s="protLagPct" data-cap="1" min="0" max="100"></div>
+      <div><div class="chk"><input type="checkbox" data-s="protOverlap"><span>Allow parallel crews (FS to SS) as a last resort</span></div><label>Overlap (%)</label><input type="number" data-s="protOverlapPct" data-cap="1" min="0" max="100"></div>
       <div></div>
     </div>
     <div class="sect">Activities that must not be crashed</div>
@@ -212,7 +213,7 @@
       <div><label>Cost weight - calendar</label><input type="number" data-s="costCalendar" step="0.1" min="0.1"></div>
       <div><div class="chk"><input type="checkbox" data-s="prune"><span>Prune changes that are not needed</span></div></div>
       <div><div class="chk"><input type="checkbox" data-s="relax"><span>Relax changes back towards original</span></div></div>
-      <div><label>Max iterations</label><input type="number" data-s="maxIter" min="10" max="2000"></div>
+      <div><label>Max iterations</label><input type="number" data-s="maxIter" data-cap="1" min="10" max="10000"></div>
       <div class="row"><button class="sec small" id="resetSet">Reset to defaults</button><button class="sec small" id="expSet">Export settings</button><button class="sec small" id="impSetBtn">Import settings</button><input type="file" id="impSet" accept=".json" class="hidden"></div>
     </div>
   </details>

@@ -139,6 +139,7 @@ $('dash').addEventListener('click', function (e) {
   hideDownloads = after(hideDownloads, dashRender);
 })();
 var rsz = null; window.addEventListener('resize', function () { clearTimeout(rsz); rsz = setTimeout(function () { if (!view && root.host && root.host.isConnected) dashRender(); }, 200); });
+syncCaps();
 setView(0);
 
 /* what the rest of the tool may call */
@@ -148,5 +149,6 @@ return {
   loadBaseline: function (f) { $('blMsg').textContent = 'Reading ' + f.name + '...'; f.arrayBuffer().then(function (b) { send({ cmd: 'baseline', buffer: b, fileName: f.name }, [b]); }); },
   updateAIButtons: updateAIButtons,
   hasSchedule: function () { return !!info; },
+  reloadSettings: function () { fillSettings(loadSettings()); syncCaps(); },
   view: function (k) { setView(+k || 0); }
 };

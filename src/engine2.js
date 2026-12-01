@@ -8,7 +8,7 @@ E.defaultCfg = () => ({
   approvalExclude: 'shop ?draw|material|submittal|sample|mock-?up|method statement|as-?built',
   calRules: { general: 6, mobilization: 6, engineering: 6, procurement: 6, delivery: 7, construction: 6, closeout: 6, approval: 5 },
   wbsMap: null, approvalIds: null, rsrc: { progress: null, cost: null }, projFinishId: null,
-  progressRegex: 'progress|prog\\b|prg|weight', qkCashRes: '', qkScoreGood: 80, qkScoreFair: 60, qkMinor: 'L4, L9, L17', qkBudgetCover: 95, qkLabourMin: 80, qkFixFirst: 5,
+  rr: { noCaps: true }, progressRegex: 'progress|prog\\b|prg|weight', qkCashRes: '', qkScoreGood: 80, qkScoreFair: 60, qkMinor: 'L4, L9, L17', qkBudgetCover: 95, qkLabourMin: 80, qkFixFirst: 5,
   noEquipRegex: 'survey|leakage', outputFactor: 3, idRegex: '^[^-]+-([A-Za-z]+)-(Z[A-Za-z0-9]+)-([A-Za-z&]+)(\\d+)', examples: 3,
   curveTimePct: 70, curveRemainMax: 40, curveCgMax: 55, curveMonthMult: 2, loadFrontPct: 30, loadFrontMax: 35, loadCgMin: 45,
   eid: [], holidayCalsExclude: [], ai: { on: false, key: '', models: {} },

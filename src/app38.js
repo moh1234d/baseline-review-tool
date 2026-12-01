@@ -6,6 +6,9 @@ const SRRT = { host: null, root: null, api: null, err: null };
 /* what the module borrows from the tool */
 const SRRT_BRT = {
   ver: E.VERSION, engineSrc: SRRT_ENGINE,
+  /* v9.50: the section's settings are project settings (S.cfg.rr): saved with the project, the full project export and Drive */
+  cfgGet: () => S.cfg.rr ? JSON.parse(JSON.stringify(S.cfg.rr)) : null,
+  cfgSet: v => { S.cfg.rr = v ? JSON.parse(JSON.stringify(v)) : { noCaps: true }; autosave(); },
   download: (blob, name) => download(blob, name),
   toast: (m, k) => toast(m, k || ''),
   aiOk: () => isAdmin() && !!S.cfg.ai.on && !!(S.cfg.ai.key || aiViaProxy()) && !!S.cfg.ai.consent,
@@ -47,6 +50,7 @@ function viewSrrt() {
   const m = $('#main'); m.classList.add('wide'); m.innerHTML = '';
   m.appendChild(srrtHost());
   if (SRRT.err) { m.insertAdjacentHTML('afterbegin', `<section class="card"><p class="bad"><b>The section could not start:</b> ${esc(SRRT.err.message)}</p></section>`); return; }
+  if (SRRT.api && SRRT.api.reloadSettings) SRRT.api.reloadSettings();   // a project opened elsewhere brings its own settings
   srrtUseBar(); srrtAdminOnly();
 }
 /* from the Recovery planner: open this section with the update already loaded */

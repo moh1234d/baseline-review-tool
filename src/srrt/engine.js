@@ -595,6 +595,9 @@ var INF = 1e18;
 
 function defaultSettings() {
   return {
+    // v3.0: no limits on the levers by default – the run keeps going until the target date is met (only physical floors remain: an activity keeps at least
+    // its minimum duration, a lag cannot go below zero, actual dates never change, and activities on the exclusion list are not crashed)
+    noCaps: true,
     maxDurPct: 30, minDurDays: 1, allowInProgress: true,
     ipA: true, ipAMaxDays: 10, ipB: false, ipBMaxPts: 10, ipC: false, ipCMaxShiftDays: 0, ipOrder: 'A,B,C',
     exactTie: true, tieStepHours: 1,
@@ -633,6 +636,10 @@ function Recovery(model, settings, aiRules) {
     else if (v !== undefined && v !== null) S2[k] = v;
   });
   settings = S2;
+  if (settings.noCaps) {   // v3.0: the limits are ignored; the crews needed are worked out per activity, without a maximum
+    ['maxDurPct', 'maxLagPct', 'maxOverlapPct', 'authOverlapPct', 'protDurPct', 'protLagPct', 'protOverlapPct'].forEach(function (k) { settings[k] = 100; });
+    settings.ipAMaxDays = 0; settings.ipBMaxPts = 100; settings.minOverlapPredDays = 0; settings.maxIter = Math.max(+settings.maxIter || 0, 5000);
+  }
   if (settings.allowInProgress === false) settings.ipA = false;
   this.M = model; this.S = settings; this.ai = aiRules || {};
   this.ipOrder = String(settings.ipOrder || 'A,B,C').toUpperCase().split(/[^ABC]+/).filter(Boolean);
@@ -662,10 +669,12 @@ Recovery.prototype.excluded = function (k) {
 };
 /* ===== SECTION: site measures (crews / shifts) =====
    options that can deliver a duration cut, in the planner's order of preference; factor = output compared with one crew */
-Recovery.prototype.measures = function (k) {
+Recovery.prototype.measures = function (k, need) {
   var S = this.S, M = this.M, cs = Math.max(1, Math.round(S.crewSize) || 8), out = [];
   var eff = String(S.crewEff || '85').split(/[,; ]+/).map(function (x) { return parseFloat(x) / 100; }).filter(function (x) { return x > 0; }); if (!eff.length) eff = [0.85];
-  var maxC = Math.max(0, Math.round(S.maxCrews) || 0), sh = S.allowShift && !(this.noShiftRe && this.noShiftRe.test(M.name[k])), sf = 1 + (S.shiftEff || 75) / 100, f = 1;
+  var maxC = Math.max(0, Math.round(S.maxCrews) || 0);
+  if (S.noCaps) { /* as many crews as the cut needs (each extra crew at the last efficiency in the list) */ var ff = 1, nc = 0, sf0 = S.allowShift ? 1 + (S.shiftEff || 75) / 100 : 1; while (nc < 400 && ff * sf0 < (need || 0) - 1e-9) { ff += eff[Math.min(nc, eff.length - 1)]; nc++; } maxC = Math.max(maxC, nc + 1); }
+  var sh = S.allowShift && !(this.noShiftRe && this.noShiftRe.test(M.name[k])), sf = 1 + (S.shiftEff || 75) / 100, f = 1;
   if (S.otMaxPct > 0) out.push({ key: 'ot', factor: 1 / (1 - Math.min(60, S.otMaxPct) / 100), workers: 0, crews: 0, shift: false, text: 'Extended working hours (overtime) with the present crew', res: 'Overtime, present crew' });
   var crew = [];
   for (var c = 1; c <= maxC; c++) { f += eff[Math.min(c - 1, eff.length - 1)]; crew.push({ key: 'crew' + c, factor: f, workers: c * cs, crews: c, shift: false, text: 'Add ' + c + ' crew' + (c > 1 ? 's' : '') + ' (about ' + c * cs + ' workers)', res: '+' + c + ' crew' + (c > 1 ? 's' : '') + ', about +' + c * cs + ' workers' }); }
@@ -675,11 +684,12 @@ Recovery.prototype.measures = function (k) {
   return out.concat(first, crew.slice(1), combo);
 };
 Recovery.prototype.measureFor = function (k, oldMin, newMin) {
-  var need = newMin > 0 ? oldMin / newMin : Infinity, L = this.measures(k);
+  var need = newMin > 0 ? oldMin / newMin : Infinity, L = this.measures(k, need);
   for (var i = 0; i < L.length; i++) if (L[i].factor >= need - 1e-6) return L[i];
   return null;
 };
 Recovery.prototype.crewMaxPct = function (k) {
+  if (this.S.noCaps) return 100;   // v3.0: crews are not limited
   var L = this.measures(k), f = 1; L.forEach(function (m) { if (m.factor > f) f = m.factor; });
   return (1 - 1 / f) * 100;
 };
@@ -1026,6 +1036,26 @@ Recovery.prototype.applyPrev = function (prev) {
   return n;
 };
 
+/* v3.0: with no lever limits, say what still holds the longest path */
+Recovery.prototype.whyStuck = function (lp) {
+  var M = this.M, S = this.S, c = { done: 0, mile: 0, min: 0, ex: 0, ip: 0, pin: 0 }, ex = [];
+  for (var k = 0; k < M.n; k++) {
+    if (!lp.set[k]) continue;
+    if (M.status[k] === CMP) c.done++;
+    else if (!isTask(M.type[k]) || M.rem[k] === 0) c.mile++;
+    else if (this.excluded(k)) { c.ex++; if (ex.length < 5) ex.push(M.code[k]); }
+    else if (this.blocked.has('d' + k) || this.pinned.has('d' + k)) c.pin++;
+    else if (M.status[k] === ACT && !(S.ipA || S.ipB)) c.ip++;
+    else c.min++;
+  }
+  var p = [];
+  if (c.ex) p.push(c.ex + ' must not be crashed (authority / third-party / approval list, or excluded IDs' + (ex.length ? ': ' + ex.join(', ') + (c.ex > ex.length ? '…' : '') : '') + ')');
+  if (c.min) p.push(c.min + ' already at their minimum duration (' + S.minDurDays + ' working day' + (S.minDurDays === 1 ? '' : 's') + ') with no link left to overlap');
+  if (c.ip) p.push(c.ip + ' in progress (in-progress methods A / B are off)');
+  if (c.pin) p.push(c.pin + ' rejected last week or pinned');
+  if (c.done) p.push(c.done + ' completed');
+  return p.length ? 'The activities left on the path: ' + p.join('; ') + '. To go further, shorten the exclusion list, change the logic, or revise the target.' : '';
+};
 Recovery.prototype.setTarget = function (t) { this.end = t.end; this.lp0 = t.lp0; this.drel0 = t.drel0; this.fin0 = t.fin0; this.targetDay = t.targetDay; };
 
 /* compression loop for the current target */
@@ -1043,7 +1073,7 @@ Recovery.prototype.compress = function (t, maintain, progress) {
       lpNow = { set: set, drel: ev.lp.drel.filter(function (j) { return set[M.rPred[j]] && set[M.rSucc[j]]; }) };
     }
     var cut = this.minCut(lpNow);
-    if (!cut) { status = 'limit'; msg = 'No further compression possible on the longest path within the current lever limits / exclusions.'; break; }
+    if (!cut) { status = 'limit'; msg = S.noCaps ? 'No further compression possible on the longest path. ' + this.whyStuck(lpNow) : 'No further compression possible on the longest path within the current lever limits / exclusions.'; break; }
     var before = this.snap(), stepLevers = [];
     cut.levers.forEach(function (L) { if (self.applyLever(L)) stepLevers.push(Object.assign({}, L)); });
     if (!stepLevers.length) { status = 'limit'; msg = 'Lever capacity exhausted.'; break; }
