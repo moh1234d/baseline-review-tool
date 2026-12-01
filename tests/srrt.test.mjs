@@ -1,4 +1,4 @@
-/* v9.48 (UI): Schedule recovery and revision inside the tool – sealed off from the rest of the page, runs a recovery and exports
+/* v9.48 (UI), native from v9.51: Schedule recovery and revision inside the tool – its styles do not touch the rest of the page, runs a recovery and exports
    the XER, admin-only by default, and a user sees it only when the admin gives it (without AI). */
 import assert from 'assert'; import { createRequire } from 'module'; import { serve } from './serve.mjs';
 const require = createRequire(import.meta.url); let chromium; try { ({ chromium } = require('playwright')); } catch (e) { console.log('srrt ui: skipped (playwright not installed)'); process.exit(0); }
@@ -18,6 +18,8 @@ try {
   eq(await a.evaluate(() => ['TOOL_VERSION', 'LS_SET', 'info', 'changes', 'W', 'send', 'loadFile', 'onMsg', 'readSettings'].filter(k => k in window)), [], 'no module name leaks into the page');
   const after = await a.evaluate(() => ({ font: getComputedStyle(document.body).fontFamily, bg: getComputedStyle(document.body).backgroundColor, h1: (() => { const h = document.createElement('h2'); h.className = 'x'; document.body.appendChild(h); const s = getComputedStyle(h).color; h.remove(); return s; })() }));
   eq(after, before, 'the module styles do not change the rest of the tool');
+  /* v9.51: a native section – no sealed-off box; every element ID is the section's own (rr-…) and none clashes with the page */
+  ok(await a.evaluate(() => { const h = document.getElementById('srrt-host'); if (!h || h.shadowRoot || !document.getElementById('srrt-css')) return false; const ids = [...h.querySelectorAll('[id]')].map(x => x.id); return ids.length > 100 && ids.every(i => i === 'srrt' || i.startsWith('rr-')) && ids.every(i => document.querySelectorAll('#' + CSS.escape(i)).length === 1); }), 'native section: own element IDs (rr-), no clashes, styles in the page');
   ok(await a.evaluate(() => !SRRT.root.getElementById('aiBox').classList.contains('hidden')), 'admin sees the AI box');
   /* v9.50: settings are project settings; no limits on the levers by default */
   ok(await a.evaluate(() => { const r = SRRT.root, c = r.querySelector('[data-s="noCaps"]'); return c && c.checked && r.querySelector('[data-s="maxDurPct"]').disabled && r.querySelector('[data-s="maxCrews"]').disabled && S.cfg.rr && S.cfg.rr.noCaps === true; }), 'no limits on the levers by default; the limit fields are not used');
@@ -28,14 +30,14 @@ try {
   await a.evaluate(() => { S.cfg.rr = { noCaps: true }; go('home'); go('srrt'); });
   await (await sr(a, 'file')).asElement().setInputFiles(XER);
   await a.waitForFunction(() => !SRRT.root.getElementById('cardInfo').classList.contains('hidden'), null, { timeout: 60000 }); ok(true, 'the XER loads and is analysed');
-  await a.evaluate(() => { const d = SRRT.root.querySelector('#tgtRows .tgtDate'); d.value = '2026-04-10'; d.dispatchEvent(new Event('change')); SRRT.root.getElementById('runBtn').click(); });
+  await a.evaluate(() => { const d = SRRT.root.querySelector('#rr-tgtRows .tgtDate'); d.value = '2026-04-10'; d.dispatchEvent(new Event('change')); SRRT.root.getElementById('runBtn').click(); });
   await a.waitForFunction(() => !SRRT.root.getElementById('cardRes').classList.contains('hidden'), null, { timeout: 120000 }); ok(true, 'a recovery run finishes');
   /* v2.8 overview (Design C): result first, each step on its own */
-  ok(await a.evaluate(() => { const r = SRRT.root; return !!r.querySelector('#dash .dbig') && r.querySelectorAll('#dash .dk').length === 5 && r.querySelectorAll('#dash .dsg').length === 6 && r.getElementById('cardRes').classList.contains('stage-off'); }), 'overview after the run: result, five figures, six steps; the step cards are folded away');
-  ok(await a.evaluate(() => { const t = SRRT.root.querySelector('#dash .dbig').innerText; return /days/.test(t) && /Target (met|not met)/i.test(t); }), 'the result card shows the days and whether the target is met');
-  await a.evaluate(() => SRRT.root.querySelector('#dash [data-dv="5"]').click());
+  ok(await a.evaluate(() => { const r = SRRT.root; return !!r.querySelector('#rr-dash .dbig') && r.querySelectorAll('#rr-dash .dk').length === 5 && r.querySelectorAll('#rr-dash .dsg').length === 6 && r.getElementById('cardRes').classList.contains('stage-off'); }), 'overview after the run: result, five figures, six steps; the step cards are folded away');
+  ok(await a.evaluate(() => { const t = SRRT.root.querySelector('#rr-dash .dbig').innerText; return /days/.test(t) && /Target (met|not met)/i.test(t); }), 'the result card shows the days and whether the target is met');
+  await a.evaluate(() => SRRT.root.querySelector('#rr-dash [data-dv="5"]').click());
   ok(await a.evaluate(() => { const r = SRRT.root, vis = id => !r.getElementById(id).classList.contains('stage-off'); return vis('cardRes') && !vis('cardSetup') && !vis('cardInfo') && !!r.querySelector('.dnav .dp.on'); }), 'opening step 5 shows only the review of the changes, with the step bar');
-  await a.evaluate(() => SRRT.root.querySelector('.dnav [data-dv="0"]').click()); ok(await a.evaluate(() => !!SRRT.root.querySelector('#dash .dsteps') && SRRT.root.getElementById('cardRes').classList.contains('stage-off')), '“Overview” goes back');
+  await a.evaluate(() => SRRT.root.querySelector('.dnav [data-dv="0"]').click()); ok(await a.evaluate(() => !!SRRT.root.querySelector('#rr-dash .dsteps') && SRRT.root.getElementById('cardRes').classList.contains('stage-off')), '“Overview” goes back');
   await a.click('[data-go="home"]'); await a.click('[data-go="srrt"]'); ok(await a.evaluate(() => !SRRT.root.getElementById('cardRes').classList.contains('hidden')), 'leaving and coming back keeps the run');
   await a.evaluate(() => SRRT.root.getElementById('expBtn').click()); await a.waitForFunction(() => !SRRT.root.getElementById('dlX').classList.contains('hidden'), null, { timeout: 60000 });
   const [dx] = await Promise.all([a.waitForEvent('download'), a.evaluate(() => SRRT.root.getElementById('dlX').click())]); ok(/\.xer$/i.test(dx.suggestedFilename()), 'the new XER downloads (' + dx.suggestedFilename() + ')');
@@ -60,9 +62,9 @@ await a.click('[data-admnew]'); ok(!(await a.isChecked('[data-admsec="srrt"]')),
   { const c = await b.newContext({ ...require('playwright').devices['iPhone 13'] }), m = await c.newPage(); m.on('pageerror', e => errs.push(e.message)); m.on('dialog', d => d.accept());
     await signIn(m, 'admin', 'test-admin-pass'); await m.waitForFunction(() => typeof go === 'function' && AUTH.mode === 'online'); await m.evaluate(() => go('srrt')); await m.waitForFunction(() => SRRT.api);
     await (await m.evaluateHandle(() => SRRT.root.getElementById('file'))).asElement().setInputFiles(XER); await m.waitForFunction(() => !SRRT.root.getElementById('cardInfo').classList.contains('hidden'), null, { timeout: 60000 });
-    await m.evaluate(() => { const d = SRRT.root.querySelector('#tgtRows .tgtDate'); d.value = '2026-04-10'; SRRT.root.querySelector('#dash [data-drun]').click(); }); await m.waitForFunction(() => !SRRT.root.getElementById('cardRes').classList.contains('hidden'), null, { timeout: 120000 });
+    await m.evaluate(() => { const d = SRRT.root.querySelector('#rr-tgtRows .tgtDate'); d.value = '2026-04-10'; SRRT.root.querySelector('#rr-dash [data-drun]').click(); }); await m.waitForFunction(() => !SRRT.root.getElementById('cardRes').classList.contains('hidden'), null, { timeout: 120000 });
     ok(await m.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'phone: the overview does not scroll sideways');
-    ok(await m.evaluate(() => { const svg = SRRT.root.querySelector('#dash .dtl svg'); return svg && +svg.getAttribute('viewBox').split(' ')[2] < 520; }), 'phone: the timeline is drawn at phone width');
+    ok(await m.evaluate(() => { const svg = SRRT.root.querySelector('#rr-dash .dtl svg'); return svg && +svg.getAttribute('viewBox').split(' ')[2] < 520; }), 'phone: the timeline is drawn at phone width');
     await m.evaluate(() => SRRT.api.view(5)); ok(await m.evaluate(() => { const t = SRRT.root.getElementById('chTbl'), r = t.rows[1]; return getComputedStyle(t.rows[0]).display === 'none' && r && getComputedStyle(r).display === 'grid' && r.cells[2].getAttribute('data-l') === 'Cat' && document.documentElement.scrollWidth <= innerWidth + 1; }), 'phone: each change is a card with labels, no sideways scroll');
     await c.close(); }
   eq(errs, [], 'page errors: ' + errs.join(' | '));

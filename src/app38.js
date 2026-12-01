@@ -1,7 +1,8 @@
-/* ===== APP PART 38 (v9.48): Schedule recovery and revision (SRRT module, src/srrt) =====
-   The module keeps its own screen, styles and engine. Its markup and styles live in a shadow root, so nothing leaks either way;
-   its engine runs in a Web Worker; its UI runs inside srrtBoot(root, BRT). The section is built once and kept while you move
-   between sections, so a run in progress, loaded files and decisions are not lost. */
+/* ===== APP PART 38 (v9.48, native from v9.51): Schedule recovery and revision (src/srrt + engine part 17) =====
+   The section's markup (src/srrt/body.html, element IDs prefixed "rr-") and styles (src/srrt/style.css, every rule scoped to #srrt)
+   are part of the page; its engine is E.rr (engine17.js), run in a Web Worker built from the tool's engine source; its screen code
+   runs inside srrtBoot(root, BRT). The section is built once and kept while you move between sections, so a run in progress,
+   loaded files and decisions are not lost. File loads and drops go through the tool's own permission check and log. */
 const SRRT = { host: null, root: null, api: null, err: null };
 /* what the module borrows from the tool */
 const SRRT_BRT = {
@@ -17,10 +18,9 @@ const SRRT_BRT = {
 };
 function srrtHost() {
   if (SRRT.host) return SRRT.host;
-  const h = document.createElement('div'); h.id = 'srrt-host'; const r = h.attachShadow({ mode: 'open' });
-  r.innerHTML = '<style>' + SRRT_CSS + '</style><div class="srrt">' + SRRT_HTML + '</div>';
-  /* a file chosen inside the section: same permission check and log as everywhere else (change events do not leave a shadow root) */
-  r.addEventListener('change', e => { const t = e.target; if (t && t.type === 'file' && t.files && t.files.length) { if (!authFiles(e, t.files)) t.value = ''; else brtLog('srrt file', [...t.files].map(f => f.name).join(', ')); } }, true);
+  if (!document.getElementById('srrt-css')) { const st = document.createElement('style'); st.id = 'srrt-css'; st.textContent = SRRT_CSS; document.head.appendChild(st); }
+  const h = document.createElement('div'); h.id = 'srrt-host'; h.innerHTML = '<div id="srrt"><div class="srrt">' + SRRT_HTML + '</div></div>';
+  const r = h.firstChild; r.getElementById = id => r.querySelector('#rr-' + id);   // the section's elements by their short names
   SRRT.host = h; SRRT.root = r;
   try { SRRT.api = srrtBoot(r, SRRT_BRT); } catch (e) { SRRT.err = e; console.error(e); }
   return h;

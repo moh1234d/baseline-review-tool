@@ -1,10 +1,10 @@
 'use strict';
 var TOOL_VERSION = '3.1', TOOL_NAME = 'Schedule Recovery and Revision Tool';
-/* v2.7: runs as a section of the Baseline Review Tool. `root` is the section's shadow root (its markup and styles are sealed off
-   from the rest of the tool); `BRT` gives the few things it borrows from the tool: downloads, AI, messages, printing. */
+/* v3.1: a native section of the Baseline Review Tool. `root` is the section's element (#srrt; its element IDs carry the prefix "rr-",
+   so $('file') is #rr-file); `BRT` gives what it takes from the tool: project settings, downloads, AI, messages, printing. */
 var alert = function (m) { BRT.toast(String(m)); };
 var LS_SET = 'srrt.settings.v2', LS_AI = 'p6rcv.ai.v1', LS_RUN = 'srrt.run.v2';
-var $ = function (id) { return root.getElementById(id); };
+var $ = function (id) { return root.querySelector('#rr-' + id); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 var lastRes = null;
 var W = null, fallback = null, info = null, changes = [], aiRules = {}, texts = {}, fileBase = 'schedule';
@@ -151,7 +151,7 @@ function onLoaded(m) {
   var cs = $('calSel'); cs.innerHTML = '<option value="">- choose calendar -</option>' + m.calendars.map(function (c) { return '<option value="' + esc(c.id) + '">' + esc(c.name) + ' (' + c.dayHrs + ' h/day, used by ' + c.used + ')</option>'; }).join('');
   cs.value = loadSettings().accelCalId || '';
   ['cardInfo', 'cardHealth', 'cardType', 'cardPrep', 'cardSetup'].forEach(function (id) { $(id).classList.remove('hidden'); });
-  $('holCals').innerHTML = m.calendars.filter(function (c) { return c.used; }).map(function (c) { return '<div class="chk"><input type="checkbox" data-cal="' + esc(c.id) + '" checked><span>' + esc(c.name) + ' (' + c.used + ' activities)</span></div>'; }).join('');
+  $('holCals').innerHTML = m.calendars.filter(function (c) { return c.used; }).map(function (c) { return '<div class="rr-chk"><input type="checkbox" data-cal="' + esc(c.id) + '" checked><span>' + esc(c.name) + ' (' + c.used + ' activities)</span></div>'; }).join('');
   $('holMsg').textContent = ''; $('tgtRows').innerHTML = '';
   if (info.endIdx0 === undefined) { info.endIdx0 = m.endIdx; info.endCode0 = m.endCode; info.endName0 = m.endName; info.finish0 = m.finish; }
   applyPendingTargets();
@@ -172,7 +172,7 @@ $('lpSearch').oninput = function () { if (info) renderLP(info.lpList); };
 /* target */
 function updateTargetHelp() {
   if (!info) return;
-  root.querySelectorAll('#tgtRows .tgtrow').forEach(function (r) {
+  root.querySelectorAll('#rr-tgtRows .tgtrow').forEach(function (r) {
     var o = r.querySelector('.tgtSel').selectedOptions[0], d = r.querySelector('.tgtDate').value, box = r.querySelector('.tgtInfo'); if (!o) { box.textContent = ''; return; }
     var ef = o.getAttribute('data-ef') || '', bd = blDate(o.textContent.split(' - ')[0]), bt = BL ? (bd ? 'baseline ' + fmtD(bd) + ' &middot; ' : '<span class="tag">not in the baseline</span> &middot; ') : '';
     if (!d) { box.innerHTML = bt + 'forecast ' + fmtD(ef) + ' - <b>enter the date</b>'; return; }
@@ -193,7 +193,7 @@ function syncType() {
 $('runType').onchange = function () { $('rtRev').checked = $('runType').value === 'revised'; $('rtRec').checked = !$('rtRev').checked; syncType(); saveRun(); };
 ['rtRec', 'rtRev', 'revHasDate', 'revHasScope'].forEach(function (id) { $(id).addEventListener('change', function () { syncType(); saveRun(); }); });
 function revFinUsed() { return $('rtRev').checked && $('revHasDate').checked ? $('revFin').value : ''; }
-$('revFin').onchange = function () { var r = root.querySelector('#tgtRows .tgtrow .tgtDate'); if ($('revFin').value && r) { r.value = $('revFin').value; updateTargetHelp(); } saveRun(); };
+$('revFin').onchange = function () { var r = root.querySelector('#rr-tgtRows .tgtrow .tgtDate'); if ($('revFin').value && r) { r.value = $('revFin').value; updateTargetHelp(); } saveRun(); };
 function runInputs() { return { runType: $('runType').value, hasDate: $('revHasDate').checked, hasScope: $('revHasScope').checked, revFin: $('revFin').value, targets: currentTargets(), mode: $('mode').value, verIn: $('verIn').value }; }
 function setRunInputs(r) {
   if (!r) return; $('rtRev').checked = r.runType === 'revised'; $('rtRec').checked = !$('rtRev').checked; $('revHasDate').checked = !!r.hasDate || !!r.revFin; $('revHasScope').checked = !!r.hasScope; $('revFin').value = r.revFin || '';
@@ -207,7 +207,7 @@ $('mode').addEventListener('change', saveRun);
 
 // ===== SECTION: Project file (settings, targets, decisions, scope list, logic review answers) =====
 $('projSave').onclick = function () {
-  var tg = []; root.querySelectorAll('#tgtRows .tgtrow').forEach(function (r) { var o = r.querySelector('.tgtSel').selectedOptions[0]; if (o) tg.push({ code: o.textContent.split(' - ')[0], date: r.querySelector('.tgtDate').value }); });
+  var tg = []; root.querySelectorAll('#rr-tgtRows .tgtrow').forEach(function (r) { var o = r.querySelector('.tgtSel').selectedOptions[0]; if (o) tg.push({ code: o.textContent.split(' - ')[0], date: r.querySelector('.tgtDate').value }); });
   var dec = changes.length ? currentDecisions() : prevDecisions;
   var pf = { baseline: BL, tool: TOOL_NAME, version: TOOL_VERSION, kind: 'project', saved: new Date().toISOString().substr(0, 16).replace('T', ' '), project: info ? info.project : '', settings: readSettings(), run: runInputs(), targets: tg, decisions: dec || null, scope: scopeList, review: reviewList };
   saveFile((info ? fileBase : 'project') + '_recovery_project_v' + TOOL_VERSION + '.json', JSON.stringify(pf, null, 1), 'application/json');
@@ -238,7 +238,7 @@ function renderHealth(checks) {
 }
 $('hcRun').onclick = function () { saveSettings(); runHealth(); };
 $('holApply').onclick = function () {
-  var ids = Array.prototype.map.call(root.querySelectorAll('#holCals input:checked'), function (x) { return x.getAttribute('data-cal'); });
+  var ids = Array.prototype.map.call(root.querySelectorAll('#rr-holCals input:checked'), function (x) { return x.getAttribute('data-cal'); });
   if (!ids.length) { alert('Select at least one calendar.'); return; }
   if (!confirm('Add the missing holidays to ' + ids.length + ' calendar(s)? The current finish will be recalculated and the exported XER will carry the updated calendars.')) return;
   saveSettings(); $('holMsg').textContent = 'Updating calendars...';
@@ -292,7 +292,7 @@ $('prepBtn').onclick = function () {
 };
 function onPrepared(m) {
   busyBox = null; $('prepBtn').disabled = false;
-  var keep = []; root.querySelectorAll('#tgtRows .tgtrow').forEach(function (r) { var o = r.querySelector('.tgtSel').selectedOptions[0]; if (o) keep.push({ code: o.textContent.split(' - ')[0], date: r.querySelector('.tgtDate').value }); });
+  var keep = []; root.querySelectorAll('#rr-tgtRows .tgtrow').forEach(function (r) { var o = r.querySelector('.tgtSel').selectedOptions[0]; if (o) keep.push({ code: o.textContent.split(' - ')[0], date: r.querySelector('.tgtDate').value }); });
   pendingTargets = keep.length ? keep : pendingTargets;
   if (m.prep.scoped) info = null;
   onLoaded(m);
@@ -343,7 +343,7 @@ $('blFile').onchange = function (e) { var f = e.target.files[0]; if (!f) return;
 $('blClear').onclick = function () { BL = null; showBl(); };
 function onBaseline(m) {
   BL = Object.assign({ name: m.fileName }, m.bl);
-  var rows = root.querySelectorAll('#tgtRows .tgtrow'), matched = 0;
+  var rows = root.querySelectorAll('#rr-tgtRows .tgtrow'), matched = 0;
   rows.forEach(function (r) { if (blDate(rowCode(r))) matched++; });
   showBl();
   if (info && info.finishActs && info.finishActs.length) { var found = info.finishActs.filter(function (x) { return BL.milestones[x.code]; }).length, pc = Math.round(100 * found / info.finishActs.length); if (pc < 50) $('blMsg').innerHTML += ' <span class="pill warn">only ' + pc + '% of the open milestones are in this baseline - check it is the right file</span>'; }
@@ -352,12 +352,12 @@ function onBaseline(m) {
 function rowCode(r) { var o = r.querySelector('.tgtSel').selectedOptions[0]; return o ? o.textContent.split(' - ')[0] : ''; }
 $('blUse').onclick = function () {
   var n = 0, miss = [];
-  root.querySelectorAll('#tgtRows .tgtrow').forEach(function (r) { var c = rowCode(r), d = blDate(c); if (d) { r.querySelector('.tgtDate').value = d.substr(0, 10); n++; } else miss.push(c); });
+  root.querySelectorAll('#rr-tgtRows .tgtrow').forEach(function (r) { var c = rowCode(r), d = blDate(c); if (d) { r.querySelector('.tgtDate').value = d.substr(0, 10); n++; } else miss.push(c); });
   updateTargetHelp(); saveRun();
   $('blMsg').innerHTML = $('blMsg').innerHTML.replace(/ <span class="tag">.*$/, '') + ' <span class="tag">' + n + ' row(s) set from the baseline' + (miss.length ? '; not in the baseline: ' + esc(miss.join(', ')) : '') + '.</span>';
 };
 $('blAddLate').onclick = function () {
-  if (!info || !BL) return; var have = {}; root.querySelectorAll('#tgtRows .tgtrow').forEach(function (r) { have[rowCode(r)] = 1; });
+  if (!info || !BL) return; var have = {}; root.querySelectorAll('#rr-tgtRows .tgtrow').forEach(function (r) { have[rowCode(r)] = 1; });
   var late = (info.finishActs || []).filter(function (a) { var d = blDate(a.code); return d && !have[a.code] && a.ef.substr(0, 10) > d.substr(0, 10) && d.substr(0, 10) > info.dataDate.substr(0, 10); });
   var past = (info.finishActs || []).filter(function (a) { var d = blDate(a.code); return d && a.ef.substr(0, 10) > d.substr(0, 10) && d.substr(0, 10) <= info.dataDate.substr(0, 10); }).length;
   if (!late.length) { alert('No other milestone is late against the baseline' + (past ? ' (' + past + ' baseline date(s) are already before the data date and cannot be recovered)' : '') + '.'); return; }
@@ -383,10 +383,10 @@ function addTargetRow(endIdx, date) {
   $('tgtRows').appendChild(row); return row;
 }
 $('tgtAdd').onclick = function () { if (!info) return; addTargetRow(); updateTargetHelp(); };
-function currentTargets() { var out = []; root.querySelectorAll('#tgtRows .tgtrow').forEach(function (r) { var o = r.querySelector('.tgtSel').selectedOptions[0]; if (o) out.push({ code: o.textContent.split(' - ')[0], date: r.querySelector('.tgtDate').value }); }); return out; }
+function currentTargets() { var out = []; root.querySelectorAll('#rr-tgtRows .tgtrow').forEach(function (r) { var o = r.querySelector('.tgtSel').selectedOptions[0]; if (o) out.push({ code: o.textContent.split(' - ')[0], date: r.querySelector('.tgtDate').value }); }); return out; }
 function targetRows() {
   var out = [], bad = '';
-  root.querySelectorAll('#tgtRows .tgtrow').forEach(function (r) {
+  root.querySelectorAll('#rr-tgtRows .tgtrow').forEach(function (r) {
     var d = r.querySelector('.tgtDate').value, e = +r.querySelector('.tgtSel').value, nm = r.querySelector('.tgtSel').selectedOptions[0].textContent.split(' - ')[0];
     if (!d) { bad = bad || 'Enter the target date for ' + nm + '.'; return; }
     if (d <= info.dataDate.substr(0, 10)) { bad = bad || 'The target date for ' + nm + ' is not after the data date (' + fmtD(info.dataDate) + ').'; return; }

@@ -14,7 +14,7 @@ var LEVCOL = { 'Crash duration': '#0b7a75', 'Lag reduction': '#4a6fa5', 'Fast-tr
 var LEVWHY = { 'Crash duration': 'extra crews, overtime or a second shift', 'Lag reduction': 'shorter waiting time between activities', 'Fast-track': 'start the next activity before the previous one ends', 'Illogical lag removed': 'lag longer than the work it waits for', 'Calendar': 'accelerated working calendar', 'Split': 'activity split into parts' };
 function dDay(s) { return s ? Date.UTC(+String(s).substr(0, 4), +String(s).substr(5, 2) - 1, +String(s).substr(8, 2)) / 864e5 : null; }
 function dTxt(d) { var x = new Date(d * 864e5), M = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']; return ('0' + x.getUTCDate()).slice(-2) + ' ' + M[x.getUTCMonth()] + ' ' + x.getUTCFullYear(); }
-function firstTarget() { var r = root.querySelector('#tgtRows .tgtrow'); if (!r) return null; var o = r.querySelector('.tgtSel').selectedOptions[0], d = r.querySelector('.tgtDate').value; return { code: o ? o.textContent.split(' - ')[0] : '', name: o ? o.textContent.replace(/^[^-]+ - /, '').replace(/\s*\(.*$/, '') : '', date: d }; }
+function firstTarget() { var r = root.querySelector('#rr-tgtRows .tgtrow'); if (!r) return null; var o = r.querySelector('.tgtSel').selectedOptions[0], d = r.querySelector('.tgtDate').value; return { code: o ? o.textContent.split(' - ')[0] : '', name: o ? o.textContent.replace(/^[^-]+ - /, '').replace(/\s*\(.*$/, '') : '', date: d }; }
 function stageOf(id) { for (var i = 0; i < STAGES.length; i++) if (STAGES[i].cards.indexOf(id) >= 0) return STAGES[i].k; return 0; }
 function stageAvail(k) { return STAGES[k - 1].cards.some(function (id) { return !$(id).classList.contains('hidden'); }); }
 function levBase(l) { l = String(l || ''); return /^Fast-track/.test(l) ? 'Fast-track' : l.replace(/\s*\(.*\)\s*$/, ''); }
@@ -107,7 +107,7 @@ function dashRender() {
     var hol = lastHealth.some(function (c) { return /holiday/i.test(c.title) && (c.status === 'warn' || c.status === 'fail'); });
     var nW = lastHealth.filter(function (c) { return c.status === 'warn' || c.status === 'fail'; }).length;
     var right = '<div class="card"><h2>Schedule health <span class="pill ' + (nW ? 'warn' : 'ok') + '">' + (lastHealth.length ? (nW ? nW + ' to review' : 'all clear') : 'checking…') + '</span></h2><p class="muted" style="margin:0">Checked before recovery; illogical lags are squeezed first.</p><div class="dhc">' +
-      hcl.slice(0, 10).map(function (c) { return '<div title="' + esc(c.detail || '') + '"><span class="dot" style="background:' + (C[c.status] || '#8a95a6') + '"></span><span>' + esc(c.title.replace(/\s*\(.*\)$/, '')) + '</span><b>' + esc(c.value) + '</b></div>'; }).join('') +
+      hcl.slice(0, 10).map(function (c) { return '<div title="' + esc(c.detail || '') + '"><span class="rr-dot" style="background:' + (C[c.status] || '#8a95a6') + '"></span><span>' + esc(c.title.replace(/\s*\(.*\)$/, '')) + '</span><b>' + esc(c.value) + '</b></div>'; }).join('') +
       '</div>' +
       '<div class="drow"><button class="sec small" data-dv="1" data-dfocus="cardHealth">Open the health check</button>' + (hol ? '<button class="sec small" data-dv="1" data-dfocus="cardHealth" data-dhol="1">Add missing holidays</button>' : '') + '</div></div>';
     h += '<div class="d2">' + left + right + '</div>';
@@ -138,7 +138,7 @@ $('dash').addEventListener('click', function (e) {
   updateTargetHelp = after(updateTargetHelp, dashRender);
   hideDownloads = after(hideDownloads, dashRender);
 })();
-var rsz = null; window.addEventListener('resize', function () { clearTimeout(rsz); rsz = setTimeout(function () { if (!view && root.host && root.host.isConnected) dashRender(); }, 200); });
+var rsz = null; window.addEventListener('resize', function () { clearTimeout(rsz); rsz = setTimeout(function () { if (!view && root.isConnected) dashRender(); }, 200); });
 syncCaps();
 setView(0);
 
