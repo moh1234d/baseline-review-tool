@@ -346,6 +346,11 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--accent);font-weight:6
 .qsc-side{position:sticky;top:12px;margin:0}.qsc-cnt{font-size:28px;margin:6px 0}.qsc-cnt small{font-size:13px;color:var(--mut);font-weight:400}
 .qsc-cm{border:1px solid var(--line);border-radius:8px;padding:8px 10px;margin-top:8px;font-size:12.5px}.qsc-cm b{display:block}
 @media (max-width:1100px){.qsc-tiles{grid-template-columns:repeat(2,minmax(0,1fr))}.qsc-lay{grid-template-columns:1fr}.qsc-side{position:static}.qsc-mini{display:none}.qsc-lines{padding-left:16px}.qsc-ln{grid-template-columns:18px 1fr}.qsc-ln>b,.qsc-ln>span:last-child{grid-column:2}}
+
+/* v9.48 Schedule recovery and revision: print only the section */
+.hm-card.t7 .ic{background:#E2F1EC}
+#srrt-host{display:block}
+@media print{body.srrt-printing #nav,body.srrt-printing header.tb,body.srrt-printing #toast,body.srrt-printing #navtip{display:none!important}body.srrt-printing #app{display:block}body.srrt-printing #main{padding:0}}
 </style></head>
 <body><div id="app">
 <aside id="nav"><div class="brand">Baseline Review Tool</div><h3>Schedule review</h3><div id="projname"></div><div id="steps"></div>

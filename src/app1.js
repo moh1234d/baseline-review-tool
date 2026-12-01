@@ -85,6 +85,7 @@ async function docxText(file) { const Z = await lib('jszip'); const z = await Z.
 
 /* ---------- AI ---------- */
 const AI_TASKS = [
+  { id: 'srrt', label: 'Schedule recovery and revision – screening, justifications, narrative', def: 'claude-sonnet-5-5' },
   { id: 'read_contract', label: 'Read contract documents', def: 'claude-haiku-5-5' },
   { id: 'read_boq', label: 'Read BOQ from PDF', def: 'claude-haiku-5-5' },
   { id: 'read_layout', label: 'Read general layout (zones & roads)', def: 'claude-haiku-5-5' },

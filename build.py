@@ -1,7 +1,7 @@
 """Builds dist/index.html (and dist/Baseline_Review_Tool_v<VERSION>.html) from src/ and the npm libraries."""
 import os, gzip, base64, json
 root = os.path.dirname(os.path.abspath(__file__)); src = os.path.join(root, 'src') + os.sep
-FILES = ['engine1','engine2','engine3','engine4','engine5','engine6','engine7','xerfields','engine8','engine9','engine10','engine11','engine12','engine13','engine14','engine15','engine16'] + ['app%d' % i for i in range(1, 38)]
+FILES = ['engine1','engine2','engine3','engine4','engine5','engine6','engine7','xerfields','engine8','engine9','engine10','engine11','engine12','engine13','engine14','engine15','engine16'] + ['app%d' % i for i in range(1, 39)]
 EFILES = [f for f in FILES if not f.startswith('app')]
 js = ''.join(open(src + f + '.js', encoding='utf-8').read() + '\n' for f in FILES)
 esrc = ''.join(open(src + f + '.js', encoding='utf-8').read() + '\n' for f in EFILES)
@@ -11,6 +11,11 @@ LD = {k: base64.b64encode(gzip.compress(open(NM + v, 'rb').read(), 9)).decode() 
 VER = open(src + 'VERSION').read().strip()
 esrc = esrc.replace("E.VERSION = '1.0'", "E.VERSION = '" + VER + "'")
 js = 'const LIBDATA=' + json.dumps(LD) + ';\nconst ENGINE_SRC=' + json.dumps(esrc) + ';\n' + js
+# Schedule recovery and revision (src/srrt): styles and markup go into the section's shadow root, the engine runs in a Web Worker,
+# the UI runs inside srrtBoot(root, BRT) so none of its names are global.
+SR = os.path.join(src, 'srrt') + os.sep; rd = lambda f: open(SR + f, encoding='utf-8').read()
+js = ('const SRRT_CSS=' + json.dumps(rd('style.css')) + ';\nconst SRRT_HTML=' + json.dumps(rd('body.html')) + ';\nconst SRRT_ENGINE=' + json.dumps(rd('engine.js')) +
+      ';\nfunction srrtBoot(root, BRT) {\n' + rd('ui.js') + '\n}\n') + js
 html = open(src + 'shell.html', encoding='utf-8').read().replace('/*__JS__*/', js.replace('</script>', '<\\/script>').replace("E.VERSION = '1.0'", "E.VERSION = '" + VER + "'")).replace('__VERSION__', VER)
 out = os.path.join(root, 'dist'); os.makedirs(out, exist_ok=True)
 for name in ('index.html', 'Baseline_Review_Tool_v' + VER + '.html'):

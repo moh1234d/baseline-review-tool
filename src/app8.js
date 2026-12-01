@@ -9,7 +9,7 @@ const qtd = (v, num) => `<td class="${num ? 'n' : ''}">${v}</td>`;
 async function qLoadXer(file, silent) {
   if (!silent) { toast('Reading XER…'); await sleep(30); }
   try {
-    const __x = await xerStage(file); const T = __x.T;
+    const __x = await xerStage(file); const T = __x.T; S.qk.file = file;
     if (!T.TASK || !T.PROJECT) throw new Error('This does not look like a P6 XER file');
     const M = __x.M; S.M = M; S.files.xer = file.name; S.xerName = file.name; S.out = null; S.orig.xer = file;
     S.cfg.wbsMap = E.suggestWbsMap(M); S.cfg.approvalIds = null; S.cfg.rsrc = E.suggestResources(M, S.cfg); S.cfg.projFinishId = null;

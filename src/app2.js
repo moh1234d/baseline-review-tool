@@ -9,7 +9,7 @@ const durationDays = () => { const c = S.cfg; if (!c.durationValue) return null;
 const NAV_GROUPS = [
   ['Start', [['home', '⌂', 'Home']]],
   ['Review', [['portfolio', '☰', 'Portfolio triage'], ['quick', '⚡', 'Quick review · XER only']], 'full'],
-  ['Compare and analyse', [['compare', '⇄', 'Schedule comparison'], ['delay', '⏱', 'Delay analysis'], ['recovery', '🛟', 'Recovery planner'], ['claims', '⚖', 'Claim review']]],
+  ['Compare and analyse', [['compare', '⇄', 'Schedule comparison'], ['delay', '⏱', 'Delay analysis'], ['recovery', '🛟', 'Recovery planner'], ['srrt', '🧭', 'Schedule recovery and revision'], ['claims', '⚖', 'Claim review']]],
   ['Build and verify', [['builder', '🏗', 'Baseline builder'], ['roundtrip', '↔', 'P6 roundtrip check']]],
   ['About this tool', [['assess', '📋', 'Tool assessment']]]];
 function navTitle() {
@@ -28,7 +28,7 @@ function renderNav() {
   const ai = !!(S.cfg.ai && (S.step === 'recovery' ? S.cfg.ai.rp === true : S.cfg.ai.cmp === true)), tg = $('#tb-ai'), live = S.step === 'recovery' || S.step === 'compare';
   tg.innerHTML = '<span class="tsw"></span>AI'; tg.className = 'tbchip tbai' + (ai ? ' on' : '') + (live ? '' : ' ro'); tg.setAttribute('aria-checked', String(ai)); tg.title = live ? 'Claude AI for this page: ' + (ai ? 'on' : 'off') + ' (click to switch)' : 'AI switch is on the Schedule comparison and Recovery planner pages';
 }
-function go(step) { if (!canSee(step)) { brtLog('blocked', 'section ' + step); toast('That section is not enabled for your account. Ask the admin.', 'bad'); if (step === 'home') return; step = 'home'; } if (step !== S.step || step === 'home') brtLog('open section', step); S.step = step; $('#main').classList.remove('wide'); renderNav(); const f = { home: viewHome, setup: viewSetup, files: viewFiles, confirm: viewConfirm, run: viewRun, report: viewReport, quick: viewQuick, portfolio: viewPortfolio, compare: viewCompare, delay: viewDelay, builder: viewBuilder, claims: viewClaims, roundtrip: viewRoundtrip, assess: viewAssess, recovery: viewRecovery, admin: viewAdmin }[step]; $('#main').scrollTop = 0; window.scrollTo(0, 0); f(); authLockSetup(); authChip(); }
+function go(step) { if (!canSee(step)) { brtLog('blocked', 'section ' + step); toast('That section is not enabled for your account. Ask the admin.', 'bad'); if (step === 'home') return; step = 'home'; } if (step !== S.step || step === 'home') brtLog('open section', step); S.step = step; $('#main').classList.remove('wide'); renderNav(); const f = { home: viewHome, setup: viewSetup, files: viewFiles, confirm: viewConfirm, run: viewRun, report: viewReport, quick: viewQuick, portfolio: viewPortfolio, compare: viewCompare, delay: viewDelay, builder: viewBuilder, claims: viewClaims, roundtrip: viewRoundtrip, assess: viewAssess, recovery: viewRecovery, srrt: viewSrrt, admin: viewAdmin }[step]; $('#main').scrollTop = 0; window.scrollTo(0, 0); f(); authLockSetup(); authChip(); }
 
 /* ---------------- 1. SETUP ---------------- */
 function viewSetup() {

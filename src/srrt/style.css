@@ -68,3 +68,6 @@ td.st-ok,td.st-warn{white-space:nowrap;overflow-wrap:normal}
   #cardInfo details{display:none} .card{border:none;padding:0;break-inside:auto} .scroll{max-height:none!important;overflow:visible!important;border:none}
   .tbl th{position:static} .why{min-width:0}
 }
+/* v2.7 inside the Baseline Review Tool: files already loaded in other sections */
+.brtuse{max-width:1320px;margin:12px auto 0;padding:10px 18px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;background:#EEF3FB;border:1px solid var(--line);border-radius:10px}
+.brtuse b{color:var(--navy)}

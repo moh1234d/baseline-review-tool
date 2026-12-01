@@ -1,13 +1,16 @@
 'use strict';
-var TOOL_VERSION = '2.6', TOOL_NAME = 'Schedule Recovery and Revision Tool';
+var TOOL_VERSION = '2.7', TOOL_NAME = 'Schedule Recovery and Revision Tool';
+/* v2.7: runs as a section of the Baseline Review Tool. `root` is the section's shadow root (its markup and styles are sealed off
+   from the rest of the tool); `BRT` gives the few things it borrows from the tool: downloads, AI, messages, printing. */
+var alert = function (m) { BRT.toast(String(m)); };
 var LS_SET = 'srrt.settings.v2', LS_AI = 'p6rcv.ai.v1', LS_RUN = 'srrt.run.v2';
-var $ = function (id) { return document.getElementById(id); };
+var $ = function (id) { return root.getElementById(id); };
 var esc = function (s) { return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]; }); };
 var lastRes = null;
 var W = null, fallback = null, info = null, changes = [], aiRules = {}, texts = {}, fileBase = 'schedule';
 
 /* ---------- engine: web worker (fallback: main thread) ---------- */
-var SRC = $('engine-src').textContent;
+var SRC = BRT.engineSrc;
 var ENG = (new Function(SRC + '\nreturn { defaultSettings: defaultSettings, handle: handle, handleXlsx: handleXlsx, zipDeflate: zipDeflate };'))();
 var DEFAULTS = ENG.defaultSettings();
 function send(msg, transfer) {
@@ -17,11 +20,7 @@ function send(msg, transfer) {
 // ===== SECTION: Saving files (claude.ai artifact view or a normal browser download) =====
 function saveFile(name, data, mime) {
   var blob = data instanceof Blob ? data : new Blob([data], { type: mime || 'application/octet-stream' });
-  var viaLink = function () { var a = document.createElement('a'), u = URL.createObjectURL(blob); a.href = u; a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(function () { URL.revokeObjectURL(u); }, 60000); };
-  if (window.claude && typeof window.claude.use === 'function') {
-    var nm = /\.xer$/i.test(name) ? name + '.txt' : name;   // that view cannot save a .xer; rename after saving
-    window.claude.use('downloads').then(function (d) { return d.save({ filename: nm, data: blob }); }).catch(function (e) { if (!(e && e.code === 'declined')) viaLink(); });
-  } else viaLink();
+  BRT.download(blob, name);   // the tool's own download: checks the export permission and writes the activity log
 }
 try { W = new Worker(URL.createObjectURL(new Blob([SRC], { type: 'text/javascript' }))); W.onmessage = onMsg; W.onerror = function (e) { showErr('Worker error: ' + e.message); }; }
 catch (e) { W = null; fallback = ENG; }
@@ -31,20 +30,20 @@ function loadSettings() { var s = {}; try { s = JSON.parse(localStorage.getItem(
 function saveSettings() { try { var s = readSettings(); s.setVer = 2.3; localStorage.setItem(LS_SET, JSON.stringify(s)); } catch (e) {} }
 function readSettings() {
   var s = Object.assign({}, DEFAULTS);
-  document.querySelectorAll('[data-s]').forEach(function (el) {
+  root.querySelectorAll('[data-s]').forEach(function (el) {
     var k = el.getAttribute('data-s');
     if (el.type === 'checkbox') s[k] = el.checked; else if (el.type === 'number') s[k] = parseFloat(el.value); else s[k] = el.value;
   });
   return s;
 }
 function fillSettings(s) {
-  document.querySelectorAll('[data-s]').forEach(function (el) {
+  root.querySelectorAll('[data-s]').forEach(function (el) {
     var k = el.getAttribute('data-s'); if (!(k in s)) return;
     if (el.type === 'checkbox') el.checked = !!s[k]; else el.value = s[k];
   });
 }
 fillSettings(loadSettings());
-document.querySelectorAll('[data-s]').forEach(function (el) { el.addEventListener('change', saveSettings); });
+root.querySelectorAll('[data-s]').forEach(function (el) { el.addEventListener('change', saveSettings); });
 $('resetSet').onclick = function () { localStorage.removeItem(LS_SET); fillSettings(DEFAULTS); };
 $('expSet').onclick = function () {
   saveFile('Recovery_Revision_Settings_v' + TOOL_VERSION + '.json', JSON.stringify({ tool: TOOL_NAME, version: TOOL_VERSION, settings: readSettings() }, null, 1), 'application/json');
@@ -55,19 +54,13 @@ $('impSet').onchange = function (e) {
   f.text().then(function (t) { var j = JSON.parse(t); fillSettings(Object.assign({}, DEFAULTS, j.settings || j)); saveSettings(); alert('Settings imported'); }).catch(function (er) { alert('Could not read settings: ' + er.message); });
 };
 
-/* AI settings */
+/* AI settings: the tool's own (Setup → AI: key or server proxy, consent, model for "Schedule recovery and revision"); admin only */
 (function () {
   var a = {}; try { a = JSON.parse(localStorage.getItem(LS_AI) || '{}'); } catch (e) {}
-  $('aiOn').checked = !!a.on; $('aiModel').value = a.model || 'claude-sonnet-5-5'; $('aiUrl').value = a.url || 'https://api.anthropic.com/v1/messages';
-  $('aiRemember').checked = !!a.key; $('aiKey').value = a.key || '';
-  ['aiOn', 'aiModel', 'aiUrl', 'aiKey', 'aiRemember'].forEach(function (id) { $(id).addEventListener('change', saveAI); });
+  $('aiOn').checked = !!a.on; $('aiOn').addEventListener('change', saveAI);
 })();
-function saveAI() {
-  var a = { on: $('aiOn').checked, model: $('aiModel').value, url: $('aiUrl').value, key: $('aiRemember').checked ? $('aiKey').value : '' };
-  try { localStorage.setItem(LS_AI, JSON.stringify(a)); } catch (e) {}
-  updateAIButtons();
-}
-function aiReady() { return $('aiOn').checked && $('aiKey').value.trim().length > 10; }
+function saveAI() { try { localStorage.setItem(LS_AI, JSON.stringify({ on: $('aiOn').checked })); } catch (e) {} updateAIButtons(); }
+function aiReady() { return $('aiOn').checked && BRT.aiOk(); }
 function updateAIButtons() { var r = aiReady(); $('aiScreen').disabled = !r || !info; $('aiJust').disabled = !r || !changes.length; $('aiNarr').disabled = !r || !changes.length; }
 
 /* ---------- load ---------- */
@@ -171,7 +164,7 @@ $('lpSearch').oninput = function () { if (info) renderLP(info.lpList); };
 /* target */
 function updateTargetHelp() {
   if (!info) return;
-  document.querySelectorAll('#tgtRows .tgtrow').forEach(function (r) {
+  root.querySelectorAll('#tgtRows .tgtrow').forEach(function (r) {
     var o = r.querySelector('.tgtSel').selectedOptions[0], d = r.querySelector('.tgtDate').value, box = r.querySelector('.tgtInfo'); if (!o) { box.textContent = ''; return; }
     var ef = o.getAttribute('data-ef') || '', bd = blDate(o.textContent.split(' - ')[0]), bt = BL ? (bd ? 'baseline ' + fmtD(bd) + ' &middot; ' : '<span class="tag">not in the baseline</span> &middot; ') : '';
     if (!d) { box.innerHTML = bt + 'forecast ' + fmtD(ef) + ' - <b>enter the date</b>'; return; }
@@ -192,7 +185,7 @@ function syncType() {
 $('runType').onchange = function () { $('rtRev').checked = $('runType').value === 'revised'; $('rtRec').checked = !$('rtRev').checked; syncType(); saveRun(); };
 ['rtRec', 'rtRev', 'revHasDate', 'revHasScope'].forEach(function (id) { $(id).addEventListener('change', function () { syncType(); saveRun(); }); });
 function revFinUsed() { return $('rtRev').checked && $('revHasDate').checked ? $('revFin').value : ''; }
-$('revFin').onchange = function () { var r = document.querySelector('#tgtRows .tgtrow .tgtDate'); if ($('revFin').value && r) { r.value = $('revFin').value; updateTargetHelp(); } saveRun(); };
+$('revFin').onchange = function () { var r = root.querySelector('#tgtRows .tgtrow .tgtDate'); if ($('revFin').value && r) { r.value = $('revFin').value; updateTargetHelp(); } saveRun(); };
 function runInputs() { return { runType: $('runType').value, hasDate: $('revHasDate').checked, hasScope: $('revHasScope').checked, revFin: $('revFin').value, targets: currentTargets(), mode: $('mode').value, verIn: $('verIn').value }; }
 function setRunInputs(r) {
   if (!r) return; $('rtRev').checked = r.runType === 'revised'; $('rtRec').checked = !$('rtRev').checked; $('revHasDate').checked = !!r.hasDate || !!r.revFin; $('revHasScope').checked = !!r.hasScope; $('revFin').value = r.revFin || '';
@@ -206,7 +199,7 @@ $('mode').addEventListener('change', saveRun);
 
 // ===== SECTION: Project file (settings, targets, decisions, scope list, logic review answers) =====
 $('projSave').onclick = function () {
-  var tg = []; document.querySelectorAll('#tgtRows .tgtrow').forEach(function (r) { var o = r.querySelector('.tgtSel').selectedOptions[0]; if (o) tg.push({ code: o.textContent.split(' - ')[0], date: r.querySelector('.tgtDate').value }); });
+  var tg = []; root.querySelectorAll('#tgtRows .tgtrow').forEach(function (r) { var o = r.querySelector('.tgtSel').selectedOptions[0]; if (o) tg.push({ code: o.textContent.split(' - ')[0], date: r.querySelector('.tgtDate').value }); });
   var dec = changes.length ? currentDecisions() : prevDecisions;
   var pf = { baseline: BL, tool: TOOL_NAME, version: TOOL_VERSION, kind: 'project', saved: new Date().toISOString().substr(0, 16).replace('T', ' '), project: info ? info.project : '', settings: readSettings(), run: runInputs(), targets: tg, decisions: dec || null, scope: scopeList, review: reviewList };
   saveFile((info ? fileBase : 'project') + '_recovery_project_v' + TOOL_VERSION + '.json', JSON.stringify(pf, null, 1), 'application/json');
@@ -237,7 +230,7 @@ function renderHealth(checks) {
 }
 $('hcRun').onclick = function () { saveSettings(); runHealth(); };
 $('holApply').onclick = function () {
-  var ids = Array.prototype.map.call(document.querySelectorAll('#holCals input:checked'), function (x) { return x.getAttribute('data-cal'); });
+  var ids = Array.prototype.map.call(root.querySelectorAll('#holCals input:checked'), function (x) { return x.getAttribute('data-cal'); });
   if (!ids.length) { alert('Select at least one calendar.'); return; }
   if (!confirm('Add the missing holidays to ' + ids.length + ' calendar(s)? The current finish will be recalculated and the exported XER will carry the updated calendars.')) return;
   saveSettings(); $('holMsg').textContent = 'Updating calendars...';
@@ -291,7 +284,7 @@ $('prepBtn').onclick = function () {
 };
 function onPrepared(m) {
   busyBox = null; $('prepBtn').disabled = false;
-  var keep = []; document.querySelectorAll('#tgtRows .tgtrow').forEach(function (r) { var o = r.querySelector('.tgtSel').selectedOptions[0]; if (o) keep.push({ code: o.textContent.split(' - ')[0], date: r.querySelector('.tgtDate').value }); });
+  var keep = []; root.querySelectorAll('#tgtRows .tgtrow').forEach(function (r) { var o = r.querySelector('.tgtSel').selectedOptions[0]; if (o) keep.push({ code: o.textContent.split(' - ')[0], date: r.querySelector('.tgtDate').value }); });
   pendingTargets = keep.length ? keep : pendingTargets;
   if (m.prep.scoped) info = null;
   onLoaded(m);
@@ -342,7 +335,7 @@ $('blFile').onchange = function (e) { var f = e.target.files[0]; if (!f) return;
 $('blClear').onclick = function () { BL = null; showBl(); };
 function onBaseline(m) {
   BL = Object.assign({ name: m.fileName }, m.bl);
-  var rows = document.querySelectorAll('#tgtRows .tgtrow'), matched = 0;
+  var rows = root.querySelectorAll('#tgtRows .tgtrow'), matched = 0;
   rows.forEach(function (r) { if (blDate(rowCode(r))) matched++; });
   showBl();
   if (info && info.finishActs && info.finishActs.length) { var found = info.finishActs.filter(function (x) { return BL.milestones[x.code]; }).length, pc = Math.round(100 * found / info.finishActs.length); if (pc < 50) $('blMsg').innerHTML += ' <span class="pill warn">only ' + pc + '% of the open milestones are in this baseline - check it is the right file</span>'; }
@@ -351,12 +344,12 @@ function onBaseline(m) {
 function rowCode(r) { var o = r.querySelector('.tgtSel').selectedOptions[0]; return o ? o.textContent.split(' - ')[0] : ''; }
 $('blUse').onclick = function () {
   var n = 0, miss = [];
-  document.querySelectorAll('#tgtRows .tgtrow').forEach(function (r) { var c = rowCode(r), d = blDate(c); if (d) { r.querySelector('.tgtDate').value = d.substr(0, 10); n++; } else miss.push(c); });
+  root.querySelectorAll('#tgtRows .tgtrow').forEach(function (r) { var c = rowCode(r), d = blDate(c); if (d) { r.querySelector('.tgtDate').value = d.substr(0, 10); n++; } else miss.push(c); });
   updateTargetHelp(); saveRun();
   $('blMsg').innerHTML = $('blMsg').innerHTML.replace(/ <span class="tag">.*$/, '') + ' <span class="tag">' + n + ' row(s) set from the baseline' + (miss.length ? '; not in the baseline: ' + esc(miss.join(', ')) : '') + '.</span>';
 };
 $('blAddLate').onclick = function () {
-  if (!info || !BL) return; var have = {}; document.querySelectorAll('#tgtRows .tgtrow').forEach(function (r) { have[rowCode(r)] = 1; });
+  if (!info || !BL) return; var have = {}; root.querySelectorAll('#tgtRows .tgtrow').forEach(function (r) { have[rowCode(r)] = 1; });
   var late = (info.finishActs || []).filter(function (a) { var d = blDate(a.code); return d && !have[a.code] && a.ef.substr(0, 10) > d.substr(0, 10) && d.substr(0, 10) > info.dataDate.substr(0, 10); });
   var past = (info.finishActs || []).filter(function (a) { var d = blDate(a.code); return d && a.ef.substr(0, 10) > d.substr(0, 10) && d.substr(0, 10) <= info.dataDate.substr(0, 10); }).length;
   if (!late.length) { alert('No other milestone is late against the baseline' + (past ? ' (' + past + ' baseline date(s) are already before the data date and cannot be recovered)' : '') + '.'); return; }
@@ -382,10 +375,10 @@ function addTargetRow(endIdx, date) {
   $('tgtRows').appendChild(row); return row;
 }
 $('tgtAdd').onclick = function () { if (!info) return; addTargetRow(); updateTargetHelp(); };
-function currentTargets() { var out = []; document.querySelectorAll('#tgtRows .tgtrow').forEach(function (r) { var o = r.querySelector('.tgtSel').selectedOptions[0]; if (o) out.push({ code: o.textContent.split(' - ')[0], date: r.querySelector('.tgtDate').value }); }); return out; }
+function currentTargets() { var out = []; root.querySelectorAll('#tgtRows .tgtrow').forEach(function (r) { var o = r.querySelector('.tgtSel').selectedOptions[0]; if (o) out.push({ code: o.textContent.split(' - ')[0], date: r.querySelector('.tgtDate').value }); }); return out; }
 function targetRows() {
   var out = [], bad = '';
-  document.querySelectorAll('#tgtRows .tgtrow').forEach(function (r) {
+  root.querySelectorAll('#tgtRows .tgtrow').forEach(function (r) {
     var d = r.querySelector('.tgtDate').value, e = +r.querySelector('.tgtSel').value, nm = r.querySelector('.tgtSel').selectedOptions[0].textContent.split(' - ')[0];
     if (!d) { bad = bad || 'Enter the target date for ' + nm + '.'; return; }
     if (d <= info.dataDate.substr(0, 10)) { bad = bad || 'The target date for ' + nm + ' is not after the data date (' + fmtD(info.dataDate) + ').'; return; }
@@ -444,7 +437,7 @@ function renderGantt() {
   $('gantt').innerHTML = svg.join('');
 }
 $('gFilter').onchange = renderGantt;
-$('printBtn').onclick = function () { $('ganttBox').open = true; $('gFilter').value = 'all'; renderGantt(); setTimeout(function () { window.print(); }, 200); };
+$('printBtn').onclick = function () { $('ganttBox').open = true; $('gFilter').value = 'all'; renderGantt(); setTimeout(function () { BRT.print(); }, 200); };
 
 /* ---------- stop: terminate the worker and reload the same file ---------- */
 $('stopBtn').onclick = function () {
@@ -606,14 +599,7 @@ function aiApplied() {
   return out;
 }
 function aiNotes() { var n = Object.keys(aiApplied()).length; return n ? ['AI screening (Claude API) was applied to ' + n + ' activities before the run; see settings for the model used.'] : []; }
-function callClaude(prompt, maxTokens) {
-  return fetch($('aiUrl').value, {
-    method: 'POST',
-    headers: { 'content-type': 'application/json', 'x-api-key': $('aiKey').value.trim(), 'anthropic-version': '2023-06-01', 'anthropic-dangerous-direct-browser-access': 'true' },
-    body: JSON.stringify({ model: $('aiModel').value.trim(), max_tokens: maxTokens || 8000, messages: [{ role: 'user', content: prompt }] })
-  }).then(function (r) { return r.json().then(function (j) { if (!r.ok) throw new Error((j.error && j.error.message) || ('HTTP ' + r.status)); return j; }); })
-    .then(function (j) { return (j.content || []).map(function (c) { return c.text || ''; }).join(''); });
-}
+function callClaude(prompt, maxTokens) { return BRT.callClaude(prompt, maxTokens || 8000); }
 function parseJSON(t) { var a = t.indexOf('{'), b = t.lastIndexOf('}'); if (a < 0 || b < 0) throw new Error('AI did not return JSON'); return JSON.parse(t.substring(a, b + 1)); }
 function chunk(arr, n) { var o = []; for (var i = 0; i < arr.length; i += n) o.push(arr.slice(i, i + n)); return o; }
 
@@ -664,5 +650,15 @@ $('aiNarr').onclick = function () {
   callClaude(p, 2000).then(function (t) { $('narr').textContent = t.trim(); $('narrBox').classList.remove('hidden'); $('narrBox').open = true; $('aiResMsg').innerHTML = '<span class="pill ok">Narrative drafted</span> (editable; included in the Excel summary)'; })
     .catch(function (e) { $('aiResMsg').innerHTML = '<span class="pill bad">AI error</span> ' + esc(e.message); });
 };
-$('aiOn').addEventListener('change', updateAIButtons); $('aiKey').addEventListener('input', updateAIButtons);
+$('aiOn').addEventListener('change', updateAIButtons);
 syncType(); (function () { var r = null; try { r = JSON.parse(localStorage.getItem(LS_RUN) || 'null'); } catch (e) {} if (r) setRunInputs(r); })();
+$('verTag').textContent = 'v' + TOOL_VERSION; $('verFoot').textContent = 'v' + TOOL_VERSION + ' (Baseline Review Tool v' + BRT.ver + ')';
+updateAIButtons();
+/* what the rest of the tool may call */
+return {
+  version: TOOL_VERSION,
+  loadFile: loadFile,
+  loadBaseline: function (f) { $('blMsg').textContent = 'Reading ' + f.name + '...'; f.arrayBuffer().then(function (b) { send({ cmd: 'baseline', buffer: b, fileName: f.name }, [b]); }); },
+  updateAIButtons: updateAIButtons,
+  hasSchedule: function () { return !!info; }
+};

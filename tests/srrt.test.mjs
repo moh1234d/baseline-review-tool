@@ -1,0 +1,48 @@
+/* v9.48 (UI): Schedule recovery and revision inside the tool – sealed off from the rest of the page, runs a recovery and exports
+   the XER, admin-only by default, and a user sees it only when the admin gives it (without AI). */
+import assert from 'assert'; import { createRequire } from 'module'; import { serve } from './serve.mjs';
+const require = createRequire(import.meta.url); let chromium; try { ({ chromium } = require('playwright')); } catch (e) { console.log('srrt ui: skipped (playwright not installed)'); process.exit(0); }
+const { project } = require('./fixtures.js');
+const XER = { name: 'FX_update.xer', mimeType: 'application/octet-stream', buffer: Buffer.from(project({ name: 'FX', dd: '2026-03-01', p6cal: true }), 'latin1') };
+const { srv, url } = await serve(); const b = await chromium.launch(); let n = 0; const ok = (c, m) => { assert.ok(c, m); n++; }, eq = (a, x, m) => { assert.deepStrictEqual(a, x, m); n++; };
+try {
+  const errs = [], mk = async () => { const c = await b.newContext({ viewport: { width: 1400, height: 900 }, acceptDownloads: true }), p = await c.newPage(); p.on('pageerror', e => errs.push(e.message)); p.on('dialog', d => d.accept()); return p; };
+  const signIn = async (p, u, pw) => { await p.goto(url); await p.fill('#u', u); await p.fill('#p', pw); await p.click('#b'); };
+  const nav = p => p.evaluate(() => [...document.querySelectorAll('#steps [data-go]')].map(x => x.dataset.go));
+  const sr = (p, id) => p.evaluateHandle(i => SRRT.root.getElementById(i), id);
+  /* admin */
+  const a = await mk(); await signIn(a, 'admin', 'test-admin-pass'); await a.waitForSelector('#steps [data-go="srrt"]'); ok(true, 'admin sees the section in the menu');
+  const before = await a.evaluate(() => ({ font: getComputedStyle(document.body).fontFamily, bg: getComputedStyle(document.body).backgroundColor, h1: (() => { const h = document.createElement('h2'); h.className = 'x'; document.body.appendChild(h); const s = getComputedStyle(h).color; h.remove(); return s; })() }));
+  await a.click('[data-go="srrt"]'); await a.waitForFunction(() => SRRT.api && SRRT.root.getElementById('verTag').textContent);
+  ok(await a.evaluate(() => /^v2\.\d+$/.test(SRRT.root.getElementById('verTag').textContent) && /Baseline Review Tool v/.test(SRRT.root.getElementById('verFoot').textContent)), 'module version shown, with the tool version');
+  eq(await a.evaluate(() => ['TOOL_VERSION', 'LS_SET', 'info', 'changes', 'W', 'send', 'loadFile', 'onMsg', 'readSettings'].filter(k => k in window)), [], 'no module name leaks into the page');
+  const after = await a.evaluate(() => ({ font: getComputedStyle(document.body).fontFamily, bg: getComputedStyle(document.body).backgroundColor, h1: (() => { const h = document.createElement('h2'); h.className = 'x'; document.body.appendChild(h); const s = getComputedStyle(h).color; h.remove(); return s; })() }));
+  eq(after, before, 'the module styles do not change the rest of the tool');
+  ok(await a.evaluate(() => !SRRT.root.getElementById('aiBox').classList.contains('hidden')), 'admin sees the AI box');
+  await (await sr(a, 'file')).asElement().setInputFiles(XER);
+  await a.waitForFunction(() => !SRRT.root.getElementById('cardInfo').classList.contains('hidden'), null, { timeout: 60000 }); ok(true, 'the XER loads and is analysed');
+  await a.evaluate(() => { const d = SRRT.root.querySelector('#tgtRows .tgtDate'); d.value = '2026-04-10'; d.dispatchEvent(new Event('change')); SRRT.root.getElementById('runBtn').click(); });
+  await a.waitForFunction(() => !SRRT.root.getElementById('cardRes').classList.contains('hidden'), null, { timeout: 120000 }); ok(true, 'a recovery run finishes');
+  await a.click('[data-go="home"]'); await a.click('[data-go="srrt"]'); ok(await a.evaluate(() => !SRRT.root.getElementById('cardRes').classList.contains('hidden')), 'leaving and coming back keeps the run');
+  await a.evaluate(() => SRRT.root.getElementById('expBtn').click()); await a.waitForFunction(() => !SRRT.root.getElementById('dlX').classList.contains('hidden'), null, { timeout: 60000 });
+  const [dx] = await Promise.all([a.waitForEvent('download'), a.evaluate(() => SRRT.root.getElementById('dlX').click())]); ok(/\.xer$/i.test(dx.suggestedFilename()), 'the new XER downloads (' + dx.suggestedFilename() + ')');
+  /* admin gives a user Quick review only, and another user the new section without export */
+  await a.click('[data-go="admin"]'); await a.waitForSelector('[data-admnew]');
+await a.click('[data-admnew]'); ok(!(await a.isChecked('[data-admsec="srrt"]')), 'a new user does not get the section unless ticked');
+  await a.fill('#adm-name', 'ali.q'); await a.fill('#adm-pw', 'ali-pass-123'); await a.check('[data-admsec="quick"]'); await a.check('[data-admsec="recovery"]'); await a.click('[data-admsave]'); await a.waitForFunction(() => !document.querySelector('.adm-ed'));
+  await a.click('[data-admnew]'); await a.fill('#adm-name', 'nora.k'); await a.fill('#adm-pw', 'nora-pass-123'); await a.check('[data-admsec="srrt"]'); await a.check('[data-admsec="recovery"]'); await a.uncheck('[data-admfn="export"]'); await a.click('[data-admsave]'); await a.waitForFunction(() => !document.querySelector('.adm-ed'));
+  const u = await mk(); await signIn(u, 'ali.q', 'ali-pass-123'); await u.waitForSelector('#steps [data-go="quick"]');
+  ok(!(await nav(u)).includes('srrt'), 'a user without the section does not see it'); await u.evaluate(() => go('srrt')); eq(await u.evaluate(() => S.step), 'home', 'and cannot open it');
+  ok(await u.evaluate(() => !document.querySelector('.hm-card.t7')), 'its home card is hidden too');
+  await u.evaluate(() => go('recovery')); await u.setInputFiles('#rp-B', XER); await u.waitForFunction(() => S.rp && S.rp.B); await u.evaluate(() => viewRecovery());
+  ok(!(await u.$('[data-srrtgo]')), 'no “Build the recovery schedule” button for that user');
+  const v = await mk(); await signIn(v, 'nora.k', 'nora-pass-123'); await v.waitForSelector('#steps [data-go="srrt"]');
+  await v.evaluate(() => go('recovery')); await v.setInputFiles('#rp-B', XER); await v.waitForFunction(() => S.rp && S.rp.B); await v.evaluate(() => viewRecovery());
+  await v.click('[data-srrtgo]'); await v.waitForFunction(() => S.step === 'srrt' && !SRRT.root.getElementById('cardInfo').classList.contains('hidden'), null, { timeout: 60000 }); ok(true, 'the Recovery planner button opens the section with the update already loaded');
+  ok(await v.evaluate(() => SRRT.root.getElementById('aiBox').classList.contains('hidden') && SRRT.root.getElementById('aiNarr').classList.contains('hidden')), 'a user does not see the AI box or AI buttons');
+  ok(await v.evaluate(() => { let made = false; const o = document.createElement; document.createElement = function (t) { if (t === 'a') made = true; return o.call(document, t); }; SRRT.root.getElementById('expSet').click(); document.createElement = o; return !made; }), 'export is blocked inside the section when the user has no export right');
+  await v.evaluate(() => brtLogFlush()); await v.waitForTimeout(400);
+  await a.click('[data-admrefresh]'); await a.waitForFunction(() => ADM.log.some(r => r.u === 'nora.k' && r.a === 'srrt use loaded XER') && ADM.log.some(r => r.u === 'nora.k' && /open section/.test(r.a) && r.d === 'srrt'), null, { timeout: 10000 }); ok(true, 'the activity log records the section and the file used');
+  eq(errs, [], 'page errors: ' + errs.join(' | '));
+  console.log('srrt ui: ' + n + ' checks passed');
+} finally { await b.close(); srv.close(); }

@@ -1,10 +1,11 @@
 <header>
-  <h1>Schedule Recovery and Revision Tool</h1><span class="ver" id="verTag">v2.6</span>
+  <h1>Schedule Recovery and Revision Tool</h1><span class="ver" id="verTag"></span>
   <span class="sp"></span>
   <button class="sec small noprint" id="projSave" title="Settings, targets, decisions, scope list and logic review answers in one file">Save project file</button>
   <button class="sec small noprint" id="projOpen">Open project file</button><input type="file" id="projFile" accept=".json" class="hidden">
-  <small>Prepared by Engr. Mohamed Hamdi &middot; runs in your browser, works offline; the XER never leaves this device (AI only if you enable it)</small>
+  <small>Prepared by Engr. Mohamed Hamdi &middot; runs in your browser; the XER never leaves this device (AI only if you enable it)</small>
 </header>
+<div id="brtUse" class="brtuse hidden"></div>
 <main>
 
 <!-- 1. LOAD -->
@@ -216,12 +217,8 @@
   </details>
 
   <details id="aiBox"><summary>AI assistance (optional - Claude API)</summary>
-    <div class="grid g4" style="margin-top:8px">
-      <div><div class="chk"><input type="checkbox" id="aiOn"><span>Enable AI</span></div></div>
-      <div><label>API key</label><input type="password" id="aiKey" placeholder="sk-ant-..."><div class="chk"><input type="checkbox" id="aiRemember"><span>Remember key in this browser</span></div></div>
-      <div><label>Model</label><input type="text" id="aiModel"></div>
-      <div><label>Endpoint</label><input type="text" id="aiUrl"></div>
-    </div>
+    <div class="row" style="margin-top:8px"><div class="chk"><input type="checkbox" id="aiOn"><span>Use AI in this section</span></div><span class="muted" id="aiState"></span></div>
+    <div class="help">Uses the tool's AI settings (Setup → AI: the server proxy or your key, the consent box, and the model for “Schedule recovery and revision”). AI is for the admin only.</div>
     <div class="help">The AI only receives activity IDs, names and the change list - never the XER file. Uses: (1) screen longest-path / near-critical activities for crash feasibility (authority, procurement lead time, etc.) before the run; (2) write professional justifications for each change; (3) draft a recovery narrative for the log.</div>
     <div class="row" style="margin-top:8px">
       <label style="margin:0">Screen activities with float up to (days)</label><input type="number" id="aiFloat" value="10" style="width:80px">
@@ -343,4 +340,4 @@
   <div class="help">Import the XER into P6 as a new project, then schedule (F9) with the same options. Changed activities carry their references in the UDF "Recovery &lt;version&gt; Change Ref".</div>
 </section>
 </main>
-<footer>Schedule Recovery and Revision Tool <span id="verFoot">v2.6</span> - prepared by Engr. Mohamed Hamdi - engine reproduces P6 early dates and longest path from the XER; always review results in P6 before issue.</footer>
+<footer>Schedule Recovery and Revision Tool <span id="verFoot"></span> - prepared by Engr. Mohamed Hamdi - engine reproduces P6 early dates and longest path from the XER; always review results in P6 before issue.</footer>

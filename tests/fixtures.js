@@ -1,12 +1,14 @@
 /* Small synthetic XER files for the UI tests: one calendar, a WBS, a finish milestone fed by three chains.
    mk({dd, tasks:[{code, name, wbs, status, es, ef, dur, tf}], links:[[from, to, type, lagDays]]}) -> XER text */
 const H = d => d + ' 08:00', E8 = d => d + ' 16:00';
+/* a real P6 calendar block (7 days, 08:00–16:00), for tools that read the working time from the XER */
+const P6CAL = '(0||CalendarData()(  (0||DaysOfWeek()(' + [1, 2, 3, 4, 5, 6, 7].map(d => '    (0||' + d + '()(      (0||0(s|08:00|f|16:00)())))').join('') + '  ))  (0||VIEW(ShowTotal|Y)())  (0||Exceptions()()))';
 function mk(o) {
   const L = [];
   const tbl = (name, f, rows) => { L.push('%T\t' + name); L.push('%F\t' + f.join('\t')); rows.forEach(r => L.push('%R\t' + f.map(k => r[k] == null ? '' : r[k]).join('\t'))); };
   L.push('ERMHDR\t20.12\t' + o.dd + '\tProject\tadmin\tadmin\tdbxDatabaseNoName\tProject Management\tSAR');
   tbl('PROJECT', ['proj_id', 'proj_short_name', 'last_recalc_date', 'plan_start_date', 'scd_end_date', 'clndr_id'], [{ proj_id: 1, proj_short_name: o.name || 'TEST', last_recalc_date: H(o.dd), plan_start_date: H('2026-01-05'), scd_end_date: E8('2026-12-31'), clndr_id: 1 }]);
-  tbl('CALENDAR', ['clndr_id', 'default_flag', 'clndr_name', 'proj_id', 'clndr_type', 'day_hr_cnt', 'week_hr_cnt', 'clndr_data'], [{ clndr_id: 1, default_flag: 'Y', clndr_name: '7D - 8h', proj_id: 1, clndr_type: 'CA_Project', day_hr_cnt: 8, week_hr_cnt: 56, clndr_data: '' }]);
+  tbl('CALENDAR', ['clndr_id', 'default_flag', 'clndr_name', 'proj_id', 'clndr_type', 'day_hr_cnt', 'week_hr_cnt', 'clndr_data'], [{ clndr_id: 1, default_flag: 'Y', clndr_name: '7D - 8h', proj_id: 1, clndr_type: 'CA_Project', day_hr_cnt: 8, week_hr_cnt: 56, clndr_data: o.p6cal ? P6CAL : '' }]);
   const wbs = [{ wbs_id: 10, proj_id: 1, proj_node_flag: 'Y', parent_wbs_id: '', wbs_short_name: 'TEST', wbs_name: (o.name || 'Test') + ' project', seq_num: 0 }];
   const W = {}; let wid = 11; (o.tasks || []).forEach(t => { const k = t.wbs || 'Works'; if (!W[k]) { W[k] = wid++; wbs.push({ wbs_id: W[k], proj_id: 1, proj_node_flag: 'N', parent_wbs_id: 10, wbs_short_name: 'W' + W[k], wbs_name: k, seq_num: W[k] }); } });
   tbl('PROJWBS', ['wbs_id', 'proj_id', 'proj_node_flag', 'parent_wbs_id', 'wbs_short_name', 'wbs_name', 'seq_num'], wbs);
@@ -37,6 +39,6 @@ function project(o) {
   const last = T.reduce((m, t) => t.ef > m ? t.ef : m, s0);
   T.push({ code: px + 'FIN', name: 'Project Completion', wbs: wx + 'Milestones', type: 'TT_FinMile', es: day(last, 1), ef: day(last, 1), dur: 0 });
   T.forEach(t => { if (t.code === px + 'FIN') return; if (t.ef < dd) t.status = 'TK_Complete'; else if (t.es < dd) { t.status = 'TK_Active'; t.rem = Math.max(1, Math.round((Date.parse(t.ef) - Date.parse(dd)) / 864e5)); } });
-  return mk({ dd, name: o.name, tasks: T, links: Lk, res: o.res });
+  return mk({ dd, name: o.name, tasks: T, links: Lk, res: o.res, p6cal: o.p6cal });
 }
 module.exports = { mk, project };
