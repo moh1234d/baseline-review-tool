@@ -5,7 +5,7 @@
 const SRRT = { host: null, root: null, api: null, err: null };
 /* what the module borrows from the tool */
 const SRRT_BRT = {
-  ver: E.VERSION, engineSrc: SRRT_ENGINE,
+  ver: E.VERSION, engineSrc: (typeof ENGINE_SRC === 'string' ? ENGINE_SRC : '') + '\n;self.onmessage = function (ev) { var post = function (m, tr) { self.postMessage(m, tr || []); }; if (ev.data.cmd === \'readXlsx\') E.rr.handleXlsx(ev.data, post); else E.rr.handle(ev.data, post); };',
   /* v9.50: the section's settings are project settings (S.cfg.rr): saved with the project, the full project export and Drive */
   cfgGet: () => S.cfg.rr ? JSON.parse(JSON.stringify(S.cfg.rr)) : null,
   cfgSet: v => { S.cfg.rr = v ? JSON.parse(JSON.stringify(v)) : { noCaps: true }; autosave(); },

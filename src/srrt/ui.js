@@ -1,5 +1,5 @@
 'use strict';
-var TOOL_VERSION = '3.0', TOOL_NAME = 'Schedule Recovery and Revision Tool';
+var TOOL_VERSION = '3.1', TOOL_NAME = 'Schedule Recovery and Revision Tool';
 /* v2.7: runs as a section of the Baseline Review Tool. `root` is the section's shadow root (its markup and styles are sealed off
    from the rest of the tool); `BRT` gives the few things it borrows from the tool: downloads, AI, messages, printing. */
 var alert = function (m) { BRT.toast(String(m)); };
@@ -10,8 +10,9 @@ var lastRes = null;
 var W = null, fallback = null, info = null, changes = [], aiRules = {}, texts = {}, fileBase = 'schedule';
 
 /* ---------- engine: web worker (fallback: main thread) ---------- */
+/* v3.1: the engine is part of the tool (engine part 17, E.rr); the worker runs the tool's engine source with a small message router */
 var SRC = BRT.engineSrc;
-var ENG = (new Function(SRC + '\nreturn { defaultSettings: defaultSettings, handle: handle, handleXlsx: handleXlsx, zipDeflate: zipDeflate };'))();
+var ENG = E.rr;
 var DEFAULTS = ENG.defaultSettings();
 function send(msg, transfer) {
   if (W) { W.postMessage(msg, transfer || []); return; }

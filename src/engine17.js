@@ -1,4 +1,10 @@
-/*    P6 Recovery Engine  (runs in a Web Worker, or in Node for testing)
+/* ===== ENGINE PART 17 (v9.51): schedule recovery and revision (module v3.1) =====
+   P6-exact engine of the section "Schedule recovery and revision": XER read / write (windows-1252), hour-calendar CPM with
+   progress override / retained logic, longest path with parallel driving branches, min-cut crashing, path protection, pruning,
+   logic clean-up, planned = actual, XER + change-log output. Lives in E.rr; the section runs it in a Web Worker built from the
+   tool's engine source (ENGINE_SRC), or on the main thread when workers are not available. */
+E.rr = (function () {
+/*    P6 Recovery Engine  (history: standalone Schedule Recovery and Revision Tool v1.0–v2.6)
    - XER read/write (windows-1252), P6-style CPM (hour calendars, progress
      override / retained logic, lag on predecessor calendar), longest path with
      parallel driving branches, min-cut crashing, path protection, pruning,
@@ -2745,7 +2751,7 @@ function handleXlsx(d, post) {
 }
 function stripChange(c) { var o = Object.assign({}, c); return o; }
 
-if (typeof self !== 'undefined' && typeof self.postMessage === 'function' && typeof window === 'undefined') {
-  self.onmessage = function (ev) { var post = function (m, tr) { self.postMessage(m, tr || []); }; if (ev.data.cmd === 'readXlsx') handleXlsx(ev.data, post); else handle(ev.data, post); };
-}
-if (typeof module !== 'undefined') module.exports = { handleXlsx: handleXlsx, readXLSX: readXLSX, prepare: prepare, Graph: Graph, validateXR: validateXR, applyScope: applyScope, makeModel: makeModel, buildReviewXLSX: buildReviewXLSX, buildScopeTemplateXLSX: buildScopeTemplateXLSX, scopeFromSheets: scopeFromSheets, reviewFromSheets: reviewFromSheets, getState: function () { return STATE; }, parseHolidays: parseHolidays, calendarDataWithExceptions: calendarDataWithExceptions, parseXER: parseXER, writeXER: writeXER, Model: Model, Recovery: Recovery, defaultSettings: defaultSettings, buildChanges: buildChanges, buildXER: buildXER, buildLogXLSX: buildLogXLSX, handle: handle, m2t: m2t, t2m: t2m, countPaths: countPaths, lpSummary: lpSummary };
+var API = { handleXlsx: handleXlsx, readXLSX: readXLSX, prepare: prepare, Graph: Graph, validateXR: validateXR, applyScope: applyScope, makeModel: makeModel, buildReviewXLSX: buildReviewXLSX, buildScopeTemplateXLSX: buildScopeTemplateXLSX, scopeFromSheets: scopeFromSheets, reviewFromSheets: reviewFromSheets, getState: function () { return STATE; }, parseHolidays: parseHolidays, calendarDataWithExceptions: calendarDataWithExceptions, parseXER: parseXER, writeXER: writeXER, Model: Model, Recovery: Recovery, defaultSettings: defaultSettings, buildChanges: buildChanges, buildXER: buildXER, buildLogXLSX: buildLogXLSX, handle: handle, m2t: m2t, t2m: t2m, countPaths: countPaths, lpSummary: lpSummary, defaultSettings: defaultSettings, handle: handle, zipDeflate: zipDeflate };
+if (typeof module !== 'undefined' && typeof E === 'undefined') module.exports = API;
+return API;
+})();
