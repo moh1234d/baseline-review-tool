@@ -1,5 +1,5 @@
 'use strict';
-var TOOL_VERSION = '3.4', TOOL_NAME = 'Schedule Recovery and Revision Tool';
+var TOOL_VERSION = '3.5', TOOL_NAME = 'Schedule Recovery and Revision Tool';
 /* v3.1: a native section of the Baseline Review Tool. `root` is the section's element (#srrt; its element IDs carry the prefix "rr-",
    so $('file') is #rr-file); `BRT` gives what it takes from the tool: project settings, downloads, AI, messages, printing. */
 var alert = function (m) { BRT.toast(String(m)); };
@@ -53,6 +53,8 @@ function fillSettings(s) {
   });
 }
 fillSettings(loadSettings());
+/* v3.5: a setting shown in two places (option D in step 4 and step 6) stays the same in both; runs before the save */
+root.addEventListener('change', function (e) { var k = e.target && e.target.getAttribute && e.target.getAttribute('data-s'); if (!k) return; root.querySelectorAll('[data-s="' + k + '"]').forEach(function (x) { if (x === e.target) return; if (x.type === 'checkbox') x.checked = e.target.checked; else x.value = e.target.value; }); }, true);
 root.querySelectorAll('[data-s]').forEach(function (el) { el.addEventListener('change', saveSettings); });
 $('resetSet').onclick = function () { BRT.cfgSet(null); try { localStorage.removeItem(LS_SET); } catch (e) {} fillSettings(DEFAULTS); syncCaps(); };
 $('expSet').onclick = function () {

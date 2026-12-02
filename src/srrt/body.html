@@ -173,13 +173,14 @@
       <div><div class="rr-chk"><input type="checkbox" data-s="allowShift"><span>Allow a 2nd (night) shift</span></div><label>2nd shift efficiency (%)</label><input type="number" data-s="shiftEff" min="10" max="100"></div>
       <div style="grid-column:span 2"><label>No night shift for activities whose name contains</label><input type="text" data-s="noShiftKeywords"><div class="help">A cut is never larger than these crews and shifts can deliver, whatever the % limit above.</div></div>
     </div>
-    <div class="sect">In-progress activities as recovery levers (to gain time). The planned = actual alignment (A, D - split at the data date, B, C) is set in step 6.</div>
+    <div class="sect">In-progress activities: A, B and C are recovery levers (they gain time); D splits an activity at the data date so planned % = actual % (no time gained). The full planned = actual settings are in step 6.</div>
     <div class="grid g4">
       <div><div class="rr-chk"><input type="checkbox" data-s="ipA"><span>A - reduce remaining duration</span></div><label>Max days (0 = no cap)</label><input type="number" data-s="ipAMaxDays" data-cap="1" min="0"></div>
       <div><div class="rr-chk"><input type="checkbox" data-s="ipB"><span>B - re-assess progress %</span></div><label>Max % points</label><input type="number" data-s="ipBMaxPts" data-cap="1" min="0" max="100"><div class="help">Only where joint site measurement supports it.</div></div>
       <div><div class="rr-chk"><input type="checkbox" data-s="ipC"><span>C - correct actual start (SS lags from actual start)</span></div><label>Max shift days (0 = no max)</label><input type="number" data-s="ipCMaxShiftDays" min="0"><div class="help">Original actual start kept in a UDF.</div></div>
-      <div><label>Priority order</label><input type="text" data-s="ipOrder" placeholder="A,B,C"></div>
+      <div><div class="rr-chk"><input type="checkbox" data-s="dOn"><span>D - split at the data date (Part 1 completed, Part 2 not started)</span></div><label>Apply D to</label><select data-s="dApply"><option value="fallback">Activities A / B / C leave unchanged (or all, when A / B / C are off)</option><option value="all">Every in-progress activity (A / B / C skip them)</option><option value="list">Only the activity IDs listed (A / B / C handle the rest)</option><option value="gap">Activities that still restart after the data date (guide step 4 hint; A / B / C handle the rest)</option></select><div class="help">Applied when the files are built (step 6, where its other settings are). Same setting as option D in step 6.</div></div>
     </div>
+    <div class="grid g4"><div><label>Priority order (A, B, C)</label><input type="text" data-s="ipOrder" placeholder="A,B,C"></div></div>
     <div class="sect">Path protection (maintain mode)</div>
     <div class="grid g4">
       <div><label>Max duration reduction on near-critical activities (%)</label><input type="number" data-s="protDurPct" data-cap="1" min="0" max="100"></div>

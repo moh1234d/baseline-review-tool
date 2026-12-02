@@ -21,3 +21,4 @@
 | v9.52 OFFLINE R01 | 2026-12-02 | Schedule recovery and revision: option D placed directly under option A in step 6 (module v3.2) |
 | v9.53 OFFLINE R01 | 2026-12-02 | Schedule recovery and revision: out-of-sequence case 4 – invalid link deleted, open ends to the logic review first with a recommendation (module v3.3) |
 | v9.54 OFFLINE R01 | 2026-12-02 | Schedule recovery and revision: guide steps 4 (restart at the data date), 5 (cost loading of added scope), 6 (whole-day remaining); option D for activities still restarting late (module v3.4) |
+| v9.55 OFFLINE R01 | 2026-12-02 | Schedule recovery and revision: option D beside A, B, C in step 4 (module v3.5) |
