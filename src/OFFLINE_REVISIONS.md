@@ -18,3 +18,4 @@
 | v9.49 OFFLINE R01 | 2026-12-01 | Schedule recovery and revision optimised for phones and tablets (module v2.9) |
 | v9.50 OFFLINE R01 | 2026-12-01 | Schedule recovery and revision: no lever limits by default, reasons when the target cannot be met, settings saved with the project (module v3.0) |
 | v9.51 OFFLINE R01 | 2026-12-01 | Schedule recovery and revision as a native section (module v3.1): engine in the tool, Recovery planner levers as pinned changes, Word recovery report; fixes from the independent quality check |
+| v9.52 OFFLINE R01 | 2026-12-02 | Schedule recovery and revision: option D placed directly under option A in step 6 (module v3.2) |

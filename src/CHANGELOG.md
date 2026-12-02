@@ -1,3 +1,7 @@
+## v9.52 (2026-12-02) — Schedule recovery and revision: option D placed under option A (module v3.2)
+- Step 6, Planned = actual: option D (split the activity at the data date into Part 1 completed and Part 2 not started) now comes directly under option A, before B and C. Its settings and behaviour are unchanged.
+- Step 4: the in-progress heading now says that the planned = actual options A, D, B and C are set in step 6.
+
 ## v9.51 (2026-12-01) — Schedule recovery and revision is a native section (module v3.1)
 - The section is now part of the tool itself instead of a sealed-off copy of the separate tool: its engine is part of the tool's engine (engine part 17) and runs in the background the same way as the other sections; its screen uses the page directly (own element names, styles limited to the section). The results are the same as v9.50, checked file for file on the Hilton update and Cluster D2 (identical XER).
 - From the Recovery planner: the levers you switch on go with “Build the recovery schedule →” as pinned changes (step 4 → Pinned changes). They are applied first and kept as they are; the section finds the rest. Lines you typed yourself are kept; sending again replaces only the planner's lines. A lever that adds a second link (for example SS and FF) is noted as a line to add in P6.

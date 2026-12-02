@@ -173,7 +173,7 @@
       <div><div class="rr-chk"><input type="checkbox" data-s="allowShift"><span>Allow a 2nd (night) shift</span></div><label>2nd shift efficiency (%)</label><input type="number" data-s="shiftEff" min="10" max="100"></div>
       <div style="grid-column:span 2"><label>No night shift for activities whose name contains</label><input type="text" data-s="noShiftKeywords"><div class="help">A cut is never larger than these crews and shifts can deliver, whatever the % limit above.</div></div>
     </div>
-    <div class="sect">In-progress activities as recovery levers (to gain time). The planned = actual alignment is set in step 6.</div>
+    <div class="sect">In-progress activities as recovery levers (to gain time). The planned = actual alignment (A, D - split at the data date, B, C) is set in step 6.</div>
     <div class="grid g4">
       <div><div class="rr-chk"><input type="checkbox" data-s="ipA"><span>A - reduce remaining duration</span></div><label>Max days (0 = no cap)</label><input type="number" data-s="ipAMaxDays" data-cap="1" min="0"></div>
       <div><div class="rr-chk"><input type="checkbox" data-s="ipB"><span>B - re-assess progress %</span></div><label>Max % points</label><input type="number" data-s="ipBMaxPts" data-cap="1" min="0" max="100"><div class="help">Only where joint site measurement supports it.</div></div>
@@ -295,19 +295,6 @@
       <div><div class="rr-chk"><input type="checkbox" data-s="alAReqFloat"><span>An increase needs positive float and must fit inside it</span></div></div>
       <div><div class="rr-chk"><input type="checkbox" data-s="alAShorten"><span>May shorten remaining durations</span></div></div>
     </div>
-    <div class="sect">B - set physical % to the planned %</div>
-    <div class="grid g4">
-      <div><div class="rr-chk"><input type="checkbox" data-s="alB"><span>Use method B (never lowers a %)</span></div></div>
-      <div><label>Max gap (% points)</label><input type="number" data-s="alBMaxGap" min="0"></div>
-    </div>
-    <div class="sect">C - shift the actual start (original kept in a P6 user field and in the log)</div>
-    <div class="grid g4">
-      <div><div class="rr-chk"><input type="checkbox" data-s="alC"><span>Use method C</span></div></div>
-      <div><div class="rr-chk"><input type="checkbox" data-s="alCCap"><span>Limit the shift</span></div><label>Max shift (working days)</label><input type="number" data-s="alCMaxShift" min="0"></div>
-      <div><div class="rr-chk"><input type="checkbox" data-s="alCGuard"><span>An earlier start may not go before predecessor logic; a later one may not pass started successors</span></div></div>
-      <div><label>Flag shifts above (working days)</label><input type="number" data-s="alBigShift" min="1"></div>
-    </div>
-    <div class="rr-chk"><input type="checkbox" data-s="alUseBuffer"><span>A and C may use the time between the forecast finish and the must-finish date (otherwise they may not delay the forecast finish)</span></div>
     <div class="sect">D - split the activity at the data date (separate option)</div>
     <div class="help" style="margin-bottom:6px">Purpose: planned % = actual % without changing earned value. Part 1 = completed (actual start to the last working time before the data date). Part 2 = not started (the remaining duration from the data date). FS+0 from Part 1 to Part 2, same name with "Part 1 / Part 2".</div>
     <div class="grid g4">
@@ -325,6 +312,19 @@
       <div style="grid-column:span 2"><label>Relationships</label><select data-s="dLinks"><option value="auto">Keep every P6 date: each link goes to the part whose date P6 used (recommended)</option><option value="simple">All predecessors to Part 1, all successors to Part 2 (can move dates)</option></select>
         <div class="help">Keep dates: FS / SS predecessors stay on Part 1, FF / SF predecessors (and FS from unfinished work under retained logic) go to Part 2; FS / FF successors go to Part 2, SS / SF successors follow the start P6 measures the lag from. Part 1 left without a predecessor is tied from the project start; Part 2 left without a successor gets an FF+0 or project-finish tie where no date moves.</div></div>
     </div>
+    <div class="sect">B - set physical % to the planned %</div>
+    <div class="grid g4">
+      <div><div class="rr-chk"><input type="checkbox" data-s="alB"><span>Use method B (never lowers a %)</span></div></div>
+      <div><label>Max gap (% points)</label><input type="number" data-s="alBMaxGap" min="0"></div>
+    </div>
+    <div class="sect">C - shift the actual start (original kept in a P6 user field and in the log)</div>
+    <div class="grid g4">
+      <div><div class="rr-chk"><input type="checkbox" data-s="alC"><span>Use method C</span></div></div>
+      <div><div class="rr-chk"><input type="checkbox" data-s="alCCap"><span>Limit the shift</span></div><label>Max shift (working days)</label><input type="number" data-s="alCMaxShift" min="0"></div>
+      <div><div class="rr-chk"><input type="checkbox" data-s="alCGuard"><span>An earlier start may not go before predecessor logic; a later one may not pass started successors</span></div></div>
+      <div><label>Flag shifts above (working days)</label><input type="number" data-s="alBigShift" min="1"></div>
+    </div>
+    <div class="rr-chk"><input type="checkbox" data-s="alUseBuffer"><span>A and C may use the time between the forecast finish and the must-finish date (otherwise they may not delay the forecast finish)</span></div>
     <div class="help">A: target remaining = elapsed x (1 - actual %) / actual %. B: actual % = elapsed / (elapsed + remaining). C: new elapsed = remaining x actual % / (1 - actual %). One method per activity. Activities changed by a recovery lever are not changed again.</div>
   </details>
   <div class="row" style="margin-top:12px">

@@ -1,5 +1,5 @@
 'use strict';
-var TOOL_VERSION = '3.1', TOOL_NAME = 'Schedule Recovery and Revision Tool';
+var TOOL_VERSION = '3.2', TOOL_NAME = 'Schedule Recovery and Revision Tool';
 /* v3.1: a native section of the Baseline Review Tool. `root` is the section's element (#srrt; its element IDs carry the prefix "rr-",
    so $('file') is #rr-file); `BRT` gives what it takes from the tool: project settings, downloads, AI, messages, printing. */
 var alert = function (m) { BRT.toast(String(m)); };
