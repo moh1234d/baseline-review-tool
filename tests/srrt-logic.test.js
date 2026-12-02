@@ -38,4 +38,47 @@ const fx = P => P.fixes.map(f => f.pred + '>' + f.succ + ' ' + f.nw);
   ok(rB && rB[5] === 'S' && rB[6] === 'B', 'case 4: B gets a recommended predecessor (project start)');
   ok(!P.fixes.some(f => f.succ === 'B' && f.group === 'Open end'), 'case 4: the completed activity is not tied automatically - the user decides');
 }
-console.log('srrt logic: ' + n + ' out-of-sequence checks passed');
+
+/* v9.54 (module v3.4): guide step 4 (restart at the data date) and step 6 (whole-day remaining) in the planned = actual step */
+function align(tasks, links, set) {
+  const xer = mk({ dd: '2026-03-02', p6cal: true, tasks, links }), msgs = [];
+  E.rr.handle({ cmd: 'load', buffer: new TextEncoder().encode(xer).buffer, fileName: 't.xer' }, m => msgs.push(m));
+  const M = E.rr.getState().M0, end = M.byCode.get('F');
+  const S = Object.assign(E.rr.alignDefaults(), E.rr.dDefaults(), { alA: false, alB: false, alC: false }, set || {});
+  const A = E.rr.alignRun({ M, end, targets: [] }, S, null);
+  return { M, A, gap: c => { const k = M.byCode.get(c), cl = M.cals[M.calCur[k]]; return (cl.cum(M.ES[k]) - cl.cum(M.dd)) / (cl.dayHrs * 60); } };
+}
+const A1 = { code: 'A', status: 'TK_Active', es: '2026-02-02', ef: '2026-03-31', dur: 58 };
+{ // FS from work in progress (retained logic): B waits for A's finish -> SS+0
+  const B = { code: 'B', status: 'TK_Active', es: '2026-02-16', ef: '2026-03-06', dur: 18 };
+  const r = align([S, A1, B, F], [['S', 'A', 'FS', 0], ['A', 'B', 'FS', 0], ['B', 'F', 'FS', 0], ['A', 'F', 'FS', 0]]);
+  ok(r.A.rStat && r.A.rStat.found >= 1 && r.A.rStat.fixed >= 1, 'step 4: in-progress activity held by FS from work in progress is found and fixed (' + JSON.stringify(r.A.rStat) + ')');
+  ok(r.gap('B') < 0.01, 'step 4: B restarts at the data date (gap ' + r.gap('B') + ' d)');
+  ok(r.A.rRows.some(x => x[0] === 'B' && x[3] === 'A' && /^FS/.test(x[4]) && /^SS\+0/.test(x[5])), 'step 4: the change is listed (FS -> SS+0)');
+}
+{ // FF from unfinished work holds the finish -> not changed, listed for relink or option D
+  const B = { code: 'B', status: 'TK_Active', es: '2026-02-16', ef: '2026-03-06', dur: 18 };
+  const r = align([S, A1, B, F], [['S', 'A', 'FS', 0], ['A', 'B', 'FF', 0], ['S', 'B', 'FS', 0], ['B', 'F', 'FS', 0], ['A', 'F', 'FS', 0]]);
+  ok(r.gap('B') > 1 && r.A.rStat.still >= 1 && r.A.rRows.some(x => x[0] === 'B' && /holds the finish/.test(x[7]) && /option D/.test(x[7])), 'step 4: a finish-driven gap is listed with the recommendation');
+  const r2 = align([S, A1, B, F], [['S', 'A', 'FS', 0], ['A', 'B', 'FF', 0], ['S', 'B', 'FS', 0], ['B', 'F', 'FS', 0], ['A', 'F', 'FS', 0]], { dOn: true, dApply: 'gap' });
+  ok(r2.A.dCodes.includes('B'), 'step 4 hint: option D "still restart after the data date" picks it up for the split');
+}
+{ // step 6: remaining in whole days
+  const B = { code: 'B', status: 'TK_Active', es: '2026-02-23', ef: '2026-03-04', dur: 10, rem: 2.5 };
+  const r = align([S, A1, B, F], [['S', 'A', 'FS', 0], ['S', 'B', 'FS', 0], ['B', 'F', 'FS', 0], ['A', 'F', 'FS', 0]]);
+  const k = r.M.byCode.get('B'), d = r.M.cals[r.M.calCur[k]].dayHrs * 60;
+  ok(Number.isInteger(Math.round(r.M.rem[k] / d * 1000) / 1000) && r.A.rounded.some(x => x[0] === 'B'), 'step 6: remaining rounded to whole days (' + r.M.rem[k] / d + ')');
+}
+{ // guide step 5: cost loading of added scope (resource ID, units, budget)
+  const xer = mk({ dd: '2026-03-02', p6cal: true, res: true, tasks: [S, A1, F], links: [['S', 'A', 'FS', 0], ['A', 'F', 'FS', 0]] }), xr = E.rr.parseXER(new TextEncoder().encode(xer).buffer), M = new E.rr.Model(xr), log = [];
+  const out = E.rr.applyScope(xr, M, { added: [
+    { code: 'N1', name: 'Added 1', wbs: '', dur: 10, preds: [{ code: 'A', type: 'FS', lag: 0 }], succs: [{ code: 'F', type: 'FS', lag: 0 }], cost: 0, rsrc: 'WGT', units: 50 },
+    { code: 'N2', name: 'Added 2', wbs: '', dur: 10, preds: [{ code: 'A', type: 'FS', lag: 0 }], succs: [{ code: 'F', type: 'FS', lag: 0 }], cost: 9000, rsrc: 'MP', units: 200 },
+    { code: 'N3', name: 'Added 3', wbs: '', dur: 5, preds: [{ code: 'A', type: 'FS', lag: 0 }], succs: [{ code: 'F', type: 'FS', lag: 0 }], cost: 1200, rsrc: 'NOPE', units: 0 }], removed: [] }, log);
+  const X = (out.xr || out), T = X.tables, TS = T.TASKRSRC, si = TS.idx, tid = c => T.TASK.rows.find(r => r[T.TASK.idx.task_code] === c)[T.TASK.idx.task_id], asg = c => TS.rows.filter(r => r[si.task_id] === tid(c));
+  const a1 = asg('N1')[0], a2 = asg('N2')[0], a3 = asg('N3')[0];
+  ok(a1 && a1[si.rsrc_id] === '1' && +a1[si.target_qty] === 50 && +a1[si.target_cost] === 50, 'step 5: resource + units -> budget = units x price (' + (a1 && [a1[si.rsrc_id], a1[si.target_qty], a1[si.target_cost]]) + ')');
+  ok(a2 && a2[si.rsrc_id] === '3' && +a2[si.target_qty] === 200 && +a2[si.target_cost] === 9000 && +a2[si.cost_per_qty] === 45, 'step 5: resource + units + budget -> price = budget / units');
+  ok(a3 && +a3[si.target_cost] === 1200 && log.some(l => l[1] === 'N3' && /not found/.test(l[3])), 'step 5: unknown resource -> budget kept on a similar assignment, flagged in the log');
+}
+console.log('srrt logic: ' + n + ' checks passed (out-of-sequence, restart at the data date, whole days, cost loading)');

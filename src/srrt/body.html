@@ -288,6 +288,11 @@
       <div><label>Already aligned within (% points)</label><input type="number" data-s="alTol" min="0" step="0.1"></div>
       <div><div class="rr-chk"><input type="checkbox" data-s="alCompleted"><span>Completed: original duration and planned dates = actual</span></div></div>
     </div>
+    <div class="sect">Before the methods (guide steps 4 and 6)</div>
+    <div class="grid g2">
+      <div><div class="rr-chk"><input type="checkbox" data-s="alR"><span><b>Restart every in-progress activity at the data date</b> (guide step 4)</span></div><div class="help">Where an in-progress activity waits after the data date, the link that holds it is relaxed: FS from work in progress becomes SS+0 (FF+0 added when it moves no date), FS from work not started becomes FF+0 (out of sequence, case 2). A gap held by a predecessor's finish (FF) or a constraint is listed, to relink in P6 or to split with option D. Never moves the forecast finish.</div></div>
+      <div><div class="rr-chk"><input type="checkbox" data-s="alRound"><span><b>Remaining durations in whole days</b> (guide step 6)</span></div><div class="help">In-progress remaining durations are rounded: below 1 day becomes 1, a value that would reach the original duration becomes original - 1. If rounding up would move the finish, those are rounded down instead.</div></div>
+    </div>
     <div class="sect">A - change the remaining duration</div>
     <div class="grid g4">
       <div><div class="rr-chk"><input type="checkbox" data-s="alA"><span>Use method A</span></div></div>
@@ -299,7 +304,7 @@
     <div class="help" style="margin-bottom:6px">Purpose: planned % = actual % without changing earned value. Part 1 = completed (actual start to the last working time before the data date). Part 2 = not started (the remaining duration from the data date). FS+0 from Part 1 to Part 2, same name with "Part 1 / Part 2".</div>
     <div class="grid g4">
       <div><div class="rr-chk"><input type="checkbox" data-s="dOn"><span><b>Use option D</b></span></div></div>
-      <div><label>Apply D to</label><select data-s="dApply"><option value="fallback">Activities A / B / C leave unchanged (or all, when A / B / C are off)</option><option value="all">Every in-progress activity (A / B / C skip them)</option><option value="list">Only the activity IDs listed (A / B / C handle the rest)</option></select></div>
+      <div><label>Apply D to</label><select data-s="dApply"><option value="fallback">Activities A / B / C leave unchanged (or all, when A / B / C are off)</option><option value="all">Every in-progress activity (A / B / C skip them)</option><option value="list">Only the activity IDs listed (A / B / C handle the rest)</option><option value="gap">Activities that still restart after the data date (guide step 4 hint; A / B / C handle the rest)</option></select></div>
       <div style="grid-column:span 2"><label>Activity IDs for D (when "only listed")</label><textarea data-s="dList" rows="2" placeholder="A1000, A1010"></textarea></div>
       <div><label>Only when planned and actual % differ by more than (points, 0 = always)</label><input type="number" data-s="dMinGap" min="0" step="0.5"></div>
       <div><label>Min worked before the data date (d)</label><input type="number" data-s="dMinElapsed" min="0" step="0.5"></div>
@@ -337,6 +342,7 @@
     <span id="rr-expMsg" class="muted"></span>
   </div>
   <div id="rr-expAl" class="hidden" style="margin-top:10px"><div class="sect">Planned = actual result</div><div class="grid g4" id="rr-alKpis"></div><div id="rr-alNotes"></div>
+    <details id="rr-alRestartBox" class="hidden"><summary>Restart at the data date - guide step 4 (first 300; the Excel log holds all)</summary><div class="scroll" style="max-height:320px"><table class="tbl" id="rr-alRestartTbl"></table></div></details>
     <details id="rr-alSplitBox" class="hidden"><summary>Split activities - option D (first 300; the Excel log holds all)</summary><div class="scroll" style="max-height:320px"><table class="tbl" id="rr-alSplitTbl"></table></div></details>
     <details><summary>In-progress activities changed (first 300; the Excel log holds all)</summary><div class="scroll" style="max-height:320px"><table class="tbl" id="rr-alTbl"></table></div></details></div>
   <div id="rr-expVal" class="hidden" style="margin-top:10px"><div class="sect">Validation of the written XER (re-read from the file)</div><div class="scroll" style="max-height:320px"><table class="tbl" id="rr-expValTbl"></table></div></div>

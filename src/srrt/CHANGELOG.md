@@ -3,6 +3,7 @@
 From v2.7 the module is developed inside the Baseline Review Tool (section “Schedule recovery and revision”). Earlier versions were a standalone HTML file.
 
 ```
+  v3.4 (2026-12-02) Guide steps 4 (restart at the data date), 5 (cost loading of added scope) and 6 (whole-day remaining durations); option D for activities that still restart after the data date.
   v3.3 (2026-12-02) Out-of-sequence case 4 (predecessor not started, successor complete): link always deleted; open ends it leaves go first to the logic review with a recommendation, highlighted; no automatic tie.
   v3.2 (2026-12-02) Option D placed directly under option A in step 6 (Planned = actual); step 4 heading points to it.
   v3.1 (2026-12-01) Native section of the Baseline Review Tool v9.51: engine in the tool's engine (E.rr), no shadow root (IDs rr-*, styles scoped to #srrt), Recovery planner levers as pinned changes, Word recovery report in the tool's layout. Same results as v3.0.

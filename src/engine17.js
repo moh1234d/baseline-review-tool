@@ -627,7 +627,7 @@ function defaultSettings() {
     // v2.0 logic clean-up before recovery
     oosMode: 'ssff', asBuilt: true, tieStart: true, logicMode: 'file', autoReval: true,
     // v2.1 planned = actual (guide step 7)
-    alOn: true, alOrder: 'A,B,C', alTol: 0.5, alA: true, alAMaxDays: 30, alAReqFloat: true, alAShorten: true, alB: false, alBMaxGap: 15, alC: false, alCCap: true, alCMaxShift: 20, alCGuard: true, alBigShift: 10, alUseBuffer: false, alCompleted: true,
+    alOn: true, alOrder: 'A,B,C', alTol: 0.5, alA: true, alAMaxDays: 30, alAReqFloat: true, alAShorten: true, alB: false, alBMaxGap: 15, alC: false, alCCap: true, alCMaxShift: 20, alCGuard: true, alBigShift: 10, alUseBuffer: false, alCompleted: true, alR: true, alRound: true,
     // v2.2 option D - split at the data date
     dOn: false, dApply: 'fallback', dList: '', dMinGap: 0, dMinElapsed: 0, dMinRem: 0, dKeepId: 'p1', dIdSuffix: '-P2', dIdSuffix1: '-P1', dName1: ' - Part 1', dName2: ' - Part 2', dStart: 'dd', dLinks: 'auto', dRes: 'pct'
   };
@@ -1685,7 +1685,9 @@ function buildLogXLSX(info, changes, lpRows, notes, toolVersion, asFiles) {
   if (info.align) {
     var AS = info.align, f2 = function (x) { return (Math.round(x * 100) / 100).toFixed(2) + '%'; };
     sum.push([]); sum.push([{ v: 'Planned = actual (guide step 7)', s: 4 }]);
-    [['In-progress activities by method (order ' + AS.order + ')', Object.keys(AS.cnt).map(function (k) { return k + ': ' + AS.cnt[k]; }).join(', ') || 'none'], ['Actual starts shifted by method C', AS.shifted.length + (AS.nBig ? ' (' + AS.nBig + ' large - review)' : '')],
+    [['Restart at the data date (guide step 4)', !AS.rOn ? 'off' : !AS.rStat || !AS.rStat.found ? 'Every in-progress activity restarts at the data date' : AS.rStat.found + ' in-progress activities restarted after the data date: ' + AS.rStat.fixed + ' fixed by changing ' + AS.rStat.links + ' link(s)' + (AS.rStat.ties ? ' (' + AS.rStat.ties + ' FF+0 added)' : '') + '; ' + AS.rStat.still + ' still after the data date - see the sheet "Restart at data date"'],
+     ['Remaining durations rounded to whole days (guide step 6)', !AS.roundOn ? 'off' : AS.rounded.length + ' in-progress activities' + (AS.roundedDown ? ' (' + AS.roundedDown + ' rounded down so the finish does not move)' : '')],
+     ['In-progress activities by method (order ' + AS.order + ')', Object.keys(AS.cnt).map(function (k) { return k + ': ' + AS.cnt[k]; }).join(', ') || 'none'], ['Actual starts shifted by method C', AS.shifted.length + (AS.nBig ? ' (' + AS.nBig + ' large - review)' : '')],
       ['Completed activities', AS.completed ? 'Original duration and planned dates set to the actual ones' : 'Left as they are'], ['Programme planned % - before / after', f2(AS.prog0.pv) + ' / ' + f2(AS.prog1.pv)], ['Programme actual % - before / after', f2(AS.prog0.ev) + ' / ' + f2(AS.prog1.ev)],
       ['Planned minus actual (points) - before / after', (Math.abs(AS.prog0.pv - AS.prog0.ev) < 0.005 ? 0 : AS.prog0.pv - AS.prog0.ev).toFixed(2) + ' / ' + (Math.abs(AS.prog1.pv - AS.prog1.ev) < 0.005 ? 0 : AS.prog1.pv - AS.prog1.ev).toFixed(2) + (AS.prog1.weighted ? '' : '  (no budget in the file: activities weighted equally)')],
       ['Option D (split at the data date)', !AS.dOn ? 'off' : info.split ? info.split.n + ' activities split into Part 1 (completed) and Part 2 (not started)' + (info.split.skipped.length ? '; ' + info.split.skipped.length + ' not split (see sheet)' : '') + '; budget split by ' + ({ dur: 'duration', pct: "each activity's % complete type (earned value kept)", units: 'actual units' }[AS.dRes] || AS.dRes) + '; activities whose earned value changed: ' + info.split.evBad + '; links ' + (AS.dLinks === 'simple' ? 'all predecessors to Part 1, all successors to Part 2' : 'placed so that P6 dates do not change') + '; dates moved by the split: ' + info.split.moved : 'on - no activity qualified'],
@@ -1725,6 +1727,8 @@ function buildLogXLSX(info, changes, lpRows, notes, toolVersion, asFiles) {
   if (info.align) {
     var AG = info.align;
     sheets.push({ name: 'In-progress alignment', cols: [22, 40, 9, 10, 10, 9, 9, 9, 9, 9, 9, 8, 17, 17, 20, 50, 70], rows: tbl(ALIGN_HEAD, AG.rows), freeze: 'C2', filter: true });
+    if (AG.rRows && AG.rRows.length) sheets.push({ name: 'Restart at data date', cols: [22, 40, 12, 22, 18, 26, 12, 90], rows: tbl(['Activity', 'Name', 'Gap before (d)', 'Predecessor', 'Link before', 'Link after', 'Gap after (d)', 'Result'], AG.rRows), freeze: 'C2', filter: true });
+    if (AG.rounded && AG.rounded.length) sheets.push({ name: 'Remaining rounded', cols: [22, 44, 16, 16], rows: tbl(['Activity', 'Name', 'Remaining before (d)', 'Remaining after (d)'], AG.rounded), freeze: 'C2', filter: true });
     if (info.split) sheets.push({ name: 'Split activities (D)', cols: [22, 40, 24, 17, 17, 10, 24, 17, 17, 10, 12, 10, 14, 14, 60], rows: tbl(SPLIT_HEAD, splitRows(info.split)), freeze: 'C2', filter: true });
     sheets.push({ name: 'Original actual starts', cols: [22, 44, 18, 18, 14, 40], rows: tbl(['Activity', 'Name', 'Original actual start', 'New actual start', 'Shift (working days, + = later)', 'Flag'], AG.shifted.length ? AG.shifted.map(function (x) { return [x.code, x.name, x.from, x.to, x.mv, x.big ? 'Review - large shift of an as-built date' : '']; }) : [['none', '', '', '', '', '']]), freeze: 'A2' });
   }
@@ -2139,13 +2143,19 @@ function applyScope(xr0, M, scope, log) {
       target_drtn_hr_cnt: hrs, remain_drtn_hr_cnt: hrs, target_work_qty: '0', remain_work_qty: '0', act_work_qty: '0', target_equip_qty: '0', remain_equip_qty: '0', act_equip_qty: '0', act_this_per_work_qty: '0', act_this_per_equip_qty: '0' };
     Object.keys(vals).forEach(function (f) { if (ti[f] !== undefined) r[ti[f]] = vals[f]; });
     TT.rows.push(r); rowOf.set(ad.code, r); var note = '';
-    if (TS && +ad.cost > 0) {
-      var tplR = tpl && TS.rows.find(function (x) { return x[si.task_id] === tpl[ti.task_id]; }), tr = tplR ? tplR.slice() : TS.fields.map(function () { return ''; });
+    if (TS && (+ad.cost > 0 || +ad.units > 0 || ad.rsrc)) {   // v3.4 guide step 5: cost loading of added scope (resource, units and / or budget)
+      var RS = T.RSRC, rid = null, rsName = String(ad.rsrc || '').trim();
+      if (rsName && RS) { var rsr = RS.rows.find(function (x) { return String(x[RS.idx.rsrc_short_name] || '').trim() === rsName || String(x[RS.idx.rsrc_name] || '').trim() === rsName; }); if (rsr) rid = rsr[RS.idx.rsrc_id]; }
+      var tplR = (rid && TS.rows.find(function (x) { return x[si.rsrc_id] === rid; })) || (tpl && TS.rows.find(function (x) { return x[si.task_id] === tpl[ti.task_id]; })), tr = tplR ? tplR.slice() : TS.fields.map(function () { return ''; });
       ['act_reg_cost', 'act_ot_cost', 'act_reg_qty', 'act_ot_qty', 'act_start_date', 'act_end_date', 'restart_date', 'reend_date', 'target_start_date', 'target_end_date', 'rem_late_start_date', 'rem_late_end_date', 'guid', 'act_this_per_cost', 'act_this_per_qty'].forEach(function (f) { if (si[f] !== undefined) tr[si[f]] = ''; });
-      var tv = { taskrsrc_id: String(++trId), task_id: id, proj_id: M.projId, target_cost: numStr(+ad.cost), remain_cost: numStr(+ad.cost), target_qty: hrs, remain_qty: hrs, cost_qty_link_flag: 'N' };
-      if (!tplR && TS.rows[0]) tv.rsrc_id = TS.rows[0][si.rsrc_id];
+      var cpq = tplR && si.cost_per_qty !== undefined ? parseFloat(tplR[si.cost_per_qty]) || 0 : 0, qty = +ad.units > 0 ? +ad.units : parseFloat(hrs) || 0, cost = +ad.cost > 0 ? +ad.cost : (+ad.units > 0 && cpq > 0 ? +ad.units * cpq : 0);
+      var tv = { taskrsrc_id: String(++trId), task_id: id, proj_id: M.projId, target_cost: numStr(cost), remain_cost: numStr(cost), target_qty: numStr(qty), remain_qty: numStr(qty), cost_qty_link_flag: +ad.units > 0 && !(+ad.cost > 0) ? 'Y' : 'N' };
+      if (+ad.units > 0 && +ad.cost > 0) tv.cost_per_qty = numStr(+ad.cost / +ad.units);
+      var hN = parseFloat(hrs) || 0; if (hN > 0) { tv.target_qty_per_hr = numStr(qty / hN); tv.remain_qty_per_hr = numStr(qty / hN); }
+      if (rid) tv.rsrc_id = rid; else if (!tplR && TS.rows[0]) tv.rsrc_id = TS.rows[0][si.rsrc_id];
       Object.keys(tv).forEach(function (f) { if (si[f] !== undefined) tr[si[f]] = tv[f]; }); TS.rows.push(tr);
-      note = tplR ? " (budget on a copy of the template activity's resource assignment - check it in P6)" : ' (budget on the first resource in the file - check it in P6)';
+      ad.costUsed = cost;
+      note = (rsName && !rid ? " (resource '" + rsName + "' not found in the file: " : ' (') + (rid ? "on resource '" + rsName + "'" : tplR ? "on a copy of the template activity's resource assignment" : 'on the first resource in the file') + (+ad.units > 0 ? ', ' + fmtNum(+ad.units) + ' units' : '') + (cost ? ', budget ' + Math.round(cost).toLocaleString('en-US') : '') + ' - check it in P6)';
     }
     added.push({ ad: ad, id: id, cal: cal, noWbs: !wb, note: note });
   });
@@ -2156,7 +2166,7 @@ function applyScope(xr0, M, scope, log) {
       var oid = o[ti.task_id], pc = pr[1] === 'p' ? (M.cals[o[ti.clndr_id]] || x.cal) : x.cal;
       if (pr[1] === 'p') newRel(oid, x.id, l.type, l.lag * pc.dayHrs); else newRel(x.id, oid, l.type, l.lag * pc.dayHrs); nl++;
     }); });
-    log.push(['Added', ad.code, ad.name, fmtNum(+ad.dur) + ' d on ' + x.cal.name + (+ad.cost > 0 ? ', budget ' + Math.round(+ad.cost).toLocaleString('en-US') + x.note : '') + ', ' + nl + ' relationship(s) created' + (x.noWbs ? "; WBS '" + (ad.wbs || '') + "' not found - placed under the template activity's WBS" : '') + (nl === 0 ? '; WARNING: no logic' : ''), '']);
+    log.push(['Added', ad.code, ad.name, fmtNum(+ad.dur) + ' d on ' + x.cal.name + (x.note ? ', cost loaded' + x.note : '') + ', ' + nl + ' relationship(s) created' + (x.noWbs ? "; WBS '" + (ad.wbs || '') + "' not found - placed under the template activity's WBS" : '') + (nl === 0 ? '; WARNING: no logic' : ''), '']);
   });
   return xr;
 }
@@ -2227,9 +2237,9 @@ function buildReviewXLSX(P, toolVersion) {
 function buildScopeTemplateXLSX() {
   var H = function (a) { return a.map(function (h) { return { v: h, s: 1 }; }); };
   return buildXLSX([
-    { name: 'Added', cols: [22, 50, 22, 22, 36, 36, 16], rows: [H(['Activity ID', 'Name', 'WBS (short name)', 'Duration (working days)', 'Predecessors', 'Successors', 'Budget']), ['NEW-010', 'Example added activity (replace or delete this row)', 'STR', 20, 'A1000 FS+0; A1010 SS+5', 'A2000 FS+0', 250000]], freeze: 'A2' },
+    { name: 'Added', cols: [22, 50, 22, 22, 36, 36, 16, 22, 16], rows: [H(['Activity ID', 'Name', 'WBS (short name)', 'Duration (working days)', 'Predecessors', 'Successors', 'Budget (cost)', 'Resource ID (optional)', 'Budgeted units (optional)']), ['NEW-010', 'Example added activity (replace or delete this row)', 'STR', 20, 'A1000 FS+0; A1010 SS+5', 'A2000 FS+0', 250000, 'LAB-MASON', 1600]], freeze: 'A2' },
     { name: 'Removed', cols: [22, 70], rows: [H(['Activity ID', 'Reason']), ['A3000', 'Example removed activity (replace or delete this row)']], freeze: 'A2' },
-    { name: 'Instructions', cols: [150], rows: [['Added: one row per new activity. Predecessors and successors are activity IDs with an optional type and lag in days, separated by semicolons, for example: A1000 FS+0; A1010 SS+5.'], ['Removed: not-started activities are deleted and the logic around them is reconnected. Completed and in-progress activities cannot be removed and are kept.'], ['Duration is in working days. Budget is in the project currency. WBS is the short name of an existing WBS element.']] }]);
+    { name: 'Instructions', cols: [150], rows: [['Added: one row per new activity. Predecessors and successors are activity IDs with an optional type and lag in days, separated by semicolons, for example: A1000 FS+0; A1010 SS+5.'], ['Removed: not-started activities are deleted and the logic around them is reconnected. Completed and in-progress activities cannot be removed and are kept.'], ['Duration is in working days. Budget is in the project currency. WBS is the short name of an existing WBS element.'], ['Cost loading (guide step 5), all optional: Resource ID is the resource ID (or name) as in P6; Budgeted units are its units for this activity. With units and no budget, the budget is units x the price of that resource in the file. With a budget and no resource, the budget goes on a copy of a similar activity\'s assignment. Check the assignments in P6 after import.']] }]);
 }
 
 /* ---------- minimal XLSX reader (no library): returns { sheetName: [[cell,...],...] } ---------- */
@@ -2283,7 +2293,7 @@ function readXLSX(buf) {
 function scopeFromSheets(sh) {
   var a = sh.Added, r = sh.Removed, out = { added: [], removed: [] }, g = function (row, i) { return row[i] === undefined || row[i] === null ? '' : row[i]; };
   if (!a && !r) throw new Error('The workbook needs a sheet named "Added" and/or "Removed".');
-  (a || []).slice(1).forEach(function (row) { var c = String(g(row, 0)).trim(); if (!c) return; out.added.push({ code: c, name: String(g(row, 1)), wbs: String(g(row, 2)).trim(), dur: parseFloat(g(row, 3)) || 0, preds: parseRelList(g(row, 4)), succs: parseRelList(g(row, 5)), cost: parseFloat(g(row, 6)) || 0 }); });
+  (a || []).slice(1).forEach(function (row) { var c = String(g(row, 0)).trim(); if (!c) return; out.added.push({ code: c, name: String(g(row, 1)), wbs: String(g(row, 2)).trim(), dur: parseFloat(g(row, 3)) || 0, preds: parseRelList(g(row, 4)), succs: parseRelList(g(row, 5)), cost: parseFloat(g(row, 6)) || 0, rsrc: String(g(row, 7)).trim(), units: parseFloat(g(row, 8)) || 0 }); });
   (r || []).slice(1).forEach(function (row) { var c = String(g(row, 0)).trim(); if (c) out.removed.push({ code: c, reason: String(g(row, 1)) }); });
   return out;
 }
@@ -2309,11 +2319,11 @@ function p6Pct(M, k) {
 }
 var PCT_TYPE = { CP_Phys: 'Physical', CP_Drtn: 'Duration', CP_Units: 'Units' };
 function rhe(x) { var f = Math.floor(x), d = x - f; if (Math.abs(d - 0.5) < 1e-9) return f % 2 === 0 ? f : f + 1; return Math.round(x); }
-function alignDefaults() { return { alOn: true, alOrder: 'A,B,C', alTol: 0.5, alA: true, alAMaxDays: 30, alAReqFloat: true, alAShorten: true, alB: false, alBMaxGap: 15, alC: false, alCCap: true, alCMaxShift: 20, alCGuard: true, alBigShift: 10, alUseBuffer: false, alCompleted: true }; }
+function alignDefaults() { return { alOn: true, alOrder: 'A,B,C', alTol: 0.5, alA: true, alAMaxDays: 30, alAReqFloat: true, alAShorten: true, alB: false, alBMaxGap: 15, alC: false, alCCap: true, alCMaxShift: 20, alCGuard: true, alBigShift: 10, alUseBuffer: false, alCompleted: true, alR: true, alRound: true }; }
 function alignRun(rec, S, post) {
   var M = rec.M, n = M.n, dd = M.dd, ends = [rec.end]; (rec.targets || []).forEach(function (t) { if (ends.indexOf(t.end) < 0) ends.push(t.end); });
   var order = String(S.alOrder || 'A,B,C').toUpperCase().split(/[^ABC]+/).filter(Boolean), abc = S.alOn !== false, on = { A: abc && !!S.alA, B: abc && !!S.alB, C: abc && !!S.alC };
-  var A = { recs: [], cnt: {}, pct: new Float64Array(n).fill(NaN), touched: new Uint8Array(n), shifted: [], snapRem: M.rem.slice(), snapAS: M.actStart.slice(), dSet: new Uint8Array(n), dCodes: [], dShare: new Float64Array(n), dEv: new Float64Array(n) };
+  var A = { recs: [], cnt: {}, pct: new Float64Array(n).fill(NaN), touched: new Uint8Array(n), shifted: [], snapRem: M.rem.slice(), snapAS: M.actStart.slice(), snapType: M.rType.slice(), snapLag: M.rLag.slice(), rRows: [], rTies: [], rStat: null, gapMin: new Float64Array(n), rounded: [], dSet: new Uint8Array(n), dCodes: [], dShare: new Float64Array(n), dEv: new Float64Array(n) };
   M.run(); var fin0 = M.EF[rec.end];
   var limit = S.alUseBuffer && M.mustFinish ? Math.max(M.mustFinish, fin0) : fin0; M.backward(limit);
   var snap = function () { return ends.map(function (e) { return M.EF[e]; }); };
@@ -2324,7 +2334,7 @@ function alignRun(rec, S, post) {
   var batch = false, risky = false;
   var check = function (undo) { if (batch) { risky = true; return true; } var sn = snap(); M.run(); if (delayed(sn)) { undo(); M.run(); return false; } return true; };
   var mA = function (k, ed, rd, p) {
-    if (M.rem[k] !== M.rem0[k]) return [false, 'remaining set by a recovery measure'];
+    if (A.snapRem[k] !== M.rem0[k]) return [false, 'remaining set by a recovery measure'];
     if (!(p > 0 && p < 1)) return [false, '0% or 100% - cannot compute'];
     var R = rhe(ed * (1 - p) / p); if (R < 1) return [false, 'target remaining below 1 d'];
     var dl = Math.round((R - rd) * 100) / 100, tf = M.TF[k] / dm(k);
@@ -2369,6 +2379,7 @@ function alignRun(rec, S, post) {
     if (!dOn || M.actStart[k] === null) return false; var c = cal(k), el = c.cum(dd) - c.cum(M.actStart[k]);
     if (el < Math.max(1, (S.dMinElapsed || 0) * dm(k)) || M.rem[k] < Math.max(1, (S.dMinRem || 0) * dm(k))) return false;
     if (dMode === 'list') return dList.has(M.code[k]);
+    if (dMode === 'gap') return A.gapMin[k] > 1;   // v3.4: still restarts after the data date (guide step 4 hint)
     if (S.dMinGap > 0) { var ed = el / dm(k), rd = M.rem[k] / dm(k), pl = (ed + rd) > 0 ? ed / (ed + rd) : 0; if (Math.abs(pl * 100 - M.pct0[k]) <= S.dMinGap) return false; }
     return true;
   };
@@ -2393,10 +2404,69 @@ function alignRun(rec, S, post) {
       for (var i = 0; i < order.length; i++) { var m = order[i]; if (!on[m]) continue; var res = METH[m](k, ed, rd, p, pl, gap); if (res[0]) { r.method = m; r.note = res[1]; break; } r.tried.push(m + ': ' + res[1]); }
       if (!r.method) r.method = 'None - left unchanged';
     }
-    var ed2 = ED(k), rd2 = M.rem[k] / dm(k), pl2 = (ed2 + rd2) > 0 ? ed2 / (ed2 + rd2) : 0, p2 = isNaN(A.pct[k]) ? pc : A.pct[k];
+    var ed2 = ED(k), rd2 = M.rem[k] / dm(k), g2 = A.gapMin[k] / dm(k), pl2 = (ed2 + g2 + rd2) > 0 ? ed2 / (ed2 + g2 + rd2) : 0, p2 = isNaN(A.pct[k]) ? pc : A.pct[k];   // v3.4: a restart after the data date lowers the planned % P6 reports
     r.RD1 = rd2; r.pct1 = p2; r.pl1 = pl2 * 100; r.gap1 = (pl2 - p2 / 100) * 100; r.ai1 = m2t(M.actStart[k]); return r;
   };
   var list = []; for (var oi = 0; oi < n; oi++) { var k0 = M.order[oi]; if (M.status[k0] === ACT && isTask(M.type[k0])) list.push(k0); }
+  /* v3.4 guide step 4: every in-progress activity should restart at the data date (no gap between the data date and its remaining early start).
+     The link that holds it is relaxed where the logic allows (under retained logic only FS from unfinished work and FF / SF hold started work): FS from work
+     in progress becomes SS+0 (FF+0 added in the XER when it does not move the dates), FS / SS from work not started becomes FF+0 (case 2).
+     A finish-driven gap (FF / SF) or a constraint is not changed: it is listed, to relink in P6 or to split with option D. */
+  var gapOf = function (k) { var c = cal(k); return M.actStart[k] === null ? 0 : Math.max(0, c.cum(M.ES[k]) - c.cum(dd)); };
+  var lnk = function (j) { return M.code[M.rPred[j]] + ' ' + lnkT(j); }, lnkT = function (j) { return TYPE_NAME[M.rType[j]].replace('PR_', '') + (M.rLag[j] ? (M.rLag[j] > 0 ? '+' : '') + fmtNum(Math.round(M.rLag[j] / ((M.lagCal(j) || cal(M.rPred[j])).dayHrs * 60) * 100) / 100) : '+0'); };
+  if (S.alR !== false && list.length) {
+    var sn0 = snap(), rr = new Map(), changedJ = new Map(), gap0 = new Map(), ssOf = [];
+    list.forEach(function (k) { var g = gapOf(k); if (g > 1) gap0.set(k, g); });
+    for (var pass = 0; pass < 3; pass++) {
+      var did = 0;
+      gap0.forEach(function (g0, k) {
+        var g = gapOf(k); if (g <= 1) return; var c = cal(k), esC = c.cum(M.ES[k]), P = M.preds[k], why = [];
+        for (var ii = 0; ii < P.length; ii++) {
+          var j = P[ii], p = M.rPred[j], t = M.rType[j], pS = M.actStart[p], pF = M.status[p] === CMP ? M.actEnd[p] : null;
+          if (t === SS || t === FS) {
+            var anc = t === SS ? (pS !== null ? pS : M.ES[p]) : (pF !== null ? pF : M.EF[p]), cons = addLag(anc, j);
+            if (c.cum(cons) < esC - 1 || c.cum(cons) <= c.cum(dd)) continue;   // not the link that holds it
+            var old = lnkT(j);
+            if (t === SS || pF !== null) continue;                              // the engine (as P6) does not hold started work by SS or by finished predecessors
+            if (t === FS && pS !== null) {                               // FS from work in progress (retained logic): SS+0, FF+0 in the XER
+              M.rType[j] = SS; M.rLag[j] = 0; changedJ.set(j, { k: k, old: changedJ.has(j) ? changedJ.get(j).old : old, kind: 'ss' }); ssOf.push(j); did++;
+            } else if (pS === null) {                                           // predecessor not started: out of sequence, case 2 -> FF+0
+              M.rType[j] = FF; M.rLag[j] = 0; changedJ.set(j, { k: k, old: changedJ.has(j) ? changedJ.get(j).old : old, kind: 'ff' }); did++;
+            }
+          } else why.push(lnk(j) + ' holds the finish');
+        }
+        if (why.length) rr.set(k, why);
+      });
+      if (!did) break; M.run();
+    }
+    M.run();
+    /* a link change that does not bring its activity back to the data date is undone (no logic change without a result) */
+    var back = 0; changedJ.forEach(function (x, j) { var k = M.rSucc[j]; if (gapOf(k) > 1) { M.rType[j] = A.snapType[j]; M.rLag[j] = A.snapLag[j]; changedJ.delete(j); back++; } });
+    if (back) { M.run(); ssOf = ssOf.filter(function (j) { return changedJ.has(j); }); }
+    if (delayed(sn0)) {   // never expected (every change relaxes the logic): undo all
+      M.rType.set(A.snapType); M.rLag.set(A.snapLag); M.run(); changedJ.clear(); ssOf = []; A.rUndone = true;
+    }
+    ssOf.forEach(function (j) { var p = M.rPred[j], q = M.rSucc[j]; if (M.rType[j] !== SS) return; var x = changedJ.get(j);
+      if (M.EF[q] >= M.EF[p] && !M.succs[p].some(function (y) { return y !== j && M.rSucc[y] === q && M.rType[y] === FF; })) { A.rTies.push({ p: p, s: q }); x.tie = true; } else x.tie = false; });
+    var fixedK = new Set(), nFixed = 0, nStill = 0;
+    gap0.forEach(function (g0, k) { var c = cal(k), g1 = gapOf(k), mine = []; changedJ.forEach(function (x, j) { if (M.rSucc[j] === k) mine.push(j); });
+      if (g1 <= 1) nFixed++; else nStill++;
+      var hold = []; M.preds[k].forEach(function (j) { var t = M.rType[j], p = M.rPred[j]; if (t === SS || (t === FS && (M.status[p] === CMP || !M.retainedLogic))) return; var x = M.relX(j); if ((t === FS && c.cum(x) >= c.cum(M.ES[k]) - 1) || ((t === FF || t === SF) && c.cum(x) >= c.cum(M.EF[k]) - 1)) hold.push(lnk(j) + (t === FS || t === SS ? '' : ' holds the finish') + (M.actStart[p] === null ? ' (predecessor not started)' : M.status[p] === ACT ? ' (predecessor in progress)' : '')); });
+      var res = g1 <= 1 ? 'Restarts at the data date' : 'Still restarts ' + (Math.round(g1 / dm(k) * 10) / 10) + ' d after the data date - ' + (hold.concat(M.cstrType && M.cstrType[k] ? ['constraint ' + M.cstrType[k]] : []).join('; ') || 'held by a calendar or a constraint') + '. No link change brings it back without changing the logic: relink in P6 to a completed or in-progress activity (guide step 4), or split it with option D';
+      if (!mine.length) A.rRows.push([M.code[k], M.name[k], Math.round(g0 / dm(k) * 100) / 100, '', '', '', Math.round(g1 / dm(k) * 100) / 100, res]);
+      mine.forEach(function (j) { var x = changedJ.get(j); A.rRows.push([M.code[k], M.name[k], Math.round(g0 / dm(k) * 100) / 100, M.code[M.rPred[j]], x.old, lnkT(j) + (x.kind === 'ss' ? (x.tie ? ' and FF+0' : ' (no FF: the predecessor finishes later)') : ''), Math.round(g1 / dm(k) * 100) / 100, res]); });
+    });
+    A.rStat = { found: gap0.size, fixed: nFixed, still: nStill, links: changedJ.size, ties: A.rTies.length, undone: !!A.rUndone };
+  }
+  list.forEach(function (k) { A.gapMin[k] = gapOf(k); });
+  /* v3.4 guide step 6: remaining durations of work in progress in whole days (below 1 -> 1; a remaining that would reach the original duration -> original - 1) */
+  if (S.alRound !== false && list.length) {
+    var TTr = M.xr.tables.TASK, tir = TTr.idx, upK = [], sn1 = snap();
+    list.forEach(function (k) { var d = dm(k), rd = M.rem[k] / d, R = Math.round(rd); if (Math.abs(rd - R) < 0.001 && R >= 1) return;
+      if (R < 1) R = 1; var od = (parseFloat(TTr.rows[k][tir.target_drtn_hr_cnt]) || 0) * 60 / d; if (rd < od && R >= od && od >= 2) R = Math.floor(od) - 1; if (R < 1) R = 1;
+      A.rounded.push([M.code[k], M.name[k], Math.round(rd * 100) / 100, R]); if (R > rd) upK.push([k, Math.max(1, Math.floor(rd))]); M.rem[k] = R * d; });
+    if (A.rounded.length) { M.run(); if (delayed(sn1)) { upK.forEach(function (x) { M.rem[x[0]] = x[1] * dm(x[0]); var r0 = A.rounded.find(function (y) { return y[0] === M.code[x[0]]; }); if (r0) r0[3] = x[1]; }); M.run(); A.roundedDown = upK.length; } M.backward(limit); list.forEach(function (k) { A.gapMin[k] = gapOf(k); }); }
+  }
   var recs = new Array(list.length), i = 0, B = 30;
   while (i < list.length) {
     var j0 = i, sn = snap(), sv = [], nr = 0; batch = true;
@@ -2413,7 +2483,7 @@ function alignRun(rec, S, post) {
   A.elapsed = new Float64Array(n); list.forEach(function (k) { if (M.actStart[k] !== null) A.elapsed[k] = ED(k) * dm(k); });
   return A;
 }
-function alignRestore(rec, A) { var M = rec.M; M.rem.set(A.snapRem); M.actStart = A.snapAS.slice(); M.run(); }
+function alignRestore(rec, A) { var M = rec.M; M.rem.set(A.snapRem); M.actStart = A.snapAS.slice(); if (A.snapType) { M.rType.set(A.snapType); M.rLag.set(A.snapLag); } M.run(); }
 /* cost-weighted programme planned % and actual % at the data date (budget from the resource assignments; equal weights if none) */
 function progressPct(M, A) {
   var T = M.xr.tables, TS = T.TASKRSRC, TT = T.TASK, ti = TT.idx, n = M.n, cost = new Float64Array(n), tot = 0, k;
@@ -2426,7 +2496,7 @@ function progressPct(M, A) {
     if (st === CMP) { if (A) pv += cost[k]; ev += cost[k]; }
     else if (st === ACT && A && A.dSet[k]) { pv += cost[k] * A.dShare[k]; ev += cost[k] * A.dShare[k]; }
     else if (st === ACT) {
-      var pc = A && !isNaN(A.pct[k]) ? A.pct[k] : M.pct0[k], el = M.actStart[k] !== null ? Math.max(0, c.cum(dd) - c.cum(M.actStart[k])) : 0, pl = (el + M.rem[k]) > 0 ? el / (el + M.rem[k]) : 0;
+      var pc = A && !isNaN(A.pct[k]) ? A.pct[k] : M.pct0[k], el = M.actStart[k] !== null ? Math.max(0, c.cum(dd) - c.cum(M.actStart[k])) : 0, gm = A && A.gapMin ? A.gapMin[k] : 0, pl = (el + gm + M.rem[k]) > 0 ? el / (el + gm + M.rem[k]) : 0;
       var evp = M.pctType[k] === 'CP_Phys' || !M.pctType[k] ? pc / 100 : (A && A.touched[k] && M.pctType[k] === 'CP_Drtn' ? pl : p6Pct(M, k));   // a duration-% activity aligned by "original = elapsed + remaining" reports the planned %
       ev += cost[k] * evp; if (A) pv += cost[k] * pl;
     }
@@ -2710,7 +2780,7 @@ function handle(msg, post) {
       var label = d.runType === 'revised' ? 'REVISED' : 'RECOVERY';
       var S5 = Object.assign(alignDefaults(), dDefaults(), d.settings || {}), AL = null, prog0 = progressPct(STATE.M0, null), prog1 = null;
       if (S5.alOn || S5.dOn || S5.alCompleted !== false) { post({ type: 'progress', text: 'Planned = actual: aligning in-progress activities...' }); AL = alignRun(rec3, S5, post); prog1 = progressPct(M5, AL); }
-      var ties = finishTies(rec3, STATE.changes);
+      var ties = finishTies(rec3, STATE.changes); if (AL && AL.rTies.length) ties = ties.concat(AL.rTies.filter(function (t) { return !ties.some(function (x) { return x.p === t.p && x.s === t.s; }); }));   // v3.4: FF+0 for links relaxed to SS by the restart step
       var xer = buildXER(rec3, STATE.changes, { idSuffix: d.idSuffix, versionTag: d.versionTag, label: label, ties: ties, align: AL, alignCompleted: S5.alCompleted !== false, alignInProgress: S5.alOn, revisedFinish: d.runType === 'revised' ? d.revisedFinish : '' });
       var SP = null;
       if (AL && AL.dCodes.length) { post({ type: 'progress', text: 'Option D: splitting ' + AL.dCodes.length + ' in-progress activities at the data date...' }); var shr = { ev: new Map() }; AL.dCodes.forEach(function (c) { var kk = M5.byCode.get(c); shr.ev.set(c, AL.dEv[kk]); });
@@ -2741,9 +2811,9 @@ function handle(msg, post) {
       info.validation = vx.rows; info.prep = STATE.prep; info.label = label; info.revisedFinish = d.runType === 'revised' ? d.revisedFinish : '';
       var alOut = null;
       if (AL) {
-        info.align = { rows: alignRows(AL), cnt: AL.cnt, shifted: AL.shifted, nBig: AL.nBig, prog0: prog0, prog1: prog1, finish: SP ? SP.finish : AL.finish, finishBefore: AL.finishBefore, completed: S5.alCompleted !== false, order: S5.alOn ? S5.alOrder : 'A/B/C off', dOn: !!S5.dOn, dApply: S5.dApply, dRes: S5.dRes, dLinks: S5.dLinks };
+        info.align = { rows: alignRows(AL), cnt: AL.cnt, shifted: AL.shifted, nBig: AL.nBig, prog0: prog0, prog1: prog1, finish: SP ? SP.finish : AL.finish, finishBefore: AL.finishBefore, completed: S5.alCompleted !== false, order: S5.alOn ? S5.alOrder : 'A/B/C off', dOn: !!S5.dOn, dApply: S5.dApply, dRes: S5.dRes, dLinks: S5.dLinks, rStat: AL.rStat, rRows: AL.rRows, rounded: AL.rounded, roundedDown: AL.roundedDown || 0, rOn: S5.alR !== false, roundOn: S5.alRound !== false };
         alOut = { cnt: AL.cnt, nShift: AL.shifted.length, nBig: AL.nBig, prog0: prog0, prog1: prog1, finish: info.align.finish, finishBefore: AL.finishBefore, rows: info.align.rows.filter(function (r) { return r[14].length === 1; }).slice(0, 300),
-          split: SP ? { n: SP.n, evBad: SP.evBad, skipped: SP.skipped.length, skippedEx: SP.skipped.slice(0, 5), moved: SP.moved, movedEx: SP.movedEx, rows: splitRows(SP).slice(0, 300) } : null, abc: !!S5.alOn };
+          restart: AL.rStat, dGap: !!S5.dOn && S5.dApply === 'gap', restartRows: AL.rRows.slice(0, 300), rounded: AL.rounded.length, roundedDown: AL.roundedDown || 0, rOn: S5.alR !== false, roundOn: S5.alRound !== false, split: SP ? { n: SP.n, evBad: SP.evBad, skipped: SP.skipped.length, skippedEx: SP.skipped.slice(0, 5), moved: SP.moved, movedEx: SP.movedEx, rows: splitRows(SP).slice(0, 300) } : null, abc: !!S5.alOn };
       }
       var chOut = STATE.changes.map(stripChange);
       zipDeflate(buildLogXLSX(info, STATE.changes, lpRows, notes, d.toolVersion, true)).then(function (xlsx) {
@@ -2762,7 +2832,7 @@ function handleXlsx(d, post) {
 }
 function stripChange(c) { var o = Object.assign({}, c); return o; }
 
-var API = { handleXlsx: handleXlsx, readXLSX: readXLSX, prepare: prepare, Graph: Graph, validateXR: validateXR, applyScope: applyScope, makeModel: makeModel, buildReviewXLSX: buildReviewXLSX, buildScopeTemplateXLSX: buildScopeTemplateXLSX, scopeFromSheets: scopeFromSheets, reviewFromSheets: reviewFromSheets, getState: function () { return STATE; }, parseHolidays: parseHolidays, calendarDataWithExceptions: calendarDataWithExceptions, parseXER: parseXER, writeXER: writeXER, Model: Model, Recovery: Recovery, defaultSettings: defaultSettings, buildChanges: buildChanges, buildXER: buildXER, buildLogXLSX: buildLogXLSX, handle: handle, m2t: m2t, t2m: t2m, countPaths: countPaths, lpSummary: lpSummary, zipDeflate: zipDeflate };
+var API = { handleXlsx: handleXlsx, readXLSX: readXLSX, prepare: prepare, Graph: Graph, validateXR: validateXR, applyScope: applyScope, makeModel: makeModel, buildReviewXLSX: buildReviewXLSX, buildScopeTemplateXLSX: buildScopeTemplateXLSX, scopeFromSheets: scopeFromSheets, reviewFromSheets: reviewFromSheets, getState: function () { return STATE; }, parseHolidays: parseHolidays, calendarDataWithExceptions: calendarDataWithExceptions, parseXER: parseXER, writeXER: writeXER, Model: Model, Recovery: Recovery, defaultSettings: defaultSettings, buildChanges: buildChanges, buildXER: buildXER, buildLogXLSX: buildLogXLSX, handle: handle, m2t: m2t, t2m: t2m, countPaths: countPaths, lpSummary: lpSummary, zipDeflate: zipDeflate, alignRun: alignRun, alignDefaults: alignDefaults, dDefaults: dDefaults };
 if (typeof module !== 'undefined' && typeof E === 'undefined') module.exports = API;
 return API;
 })();
