@@ -123,3 +123,5 @@
 
 /* v3.1: an open step on a phone stays inside the screen width */
 @media (max-width:760px){#srrt #rr-dash{grid-template-columns:minmax(0,1fr)}#srrt .dnav{min-width:0}#srrt .dpills{min-width:0;width:100%}}
+/* v3.3: open ends left by a deleted invalid link, highlighted in the logic review */
+#srrt tr.rr-hl td{background:#fff4e5}#srrt tr.rr-hl td:nth-child(2){font-weight:700;color:#9a3412}

@@ -1,3 +1,8 @@
+## v9.53 (2026-12-02) — Schedule recovery and revision: out-of-sequence case 4 (module v3.3)
+- Out-of-sequence clean-up follows the four cases of "How to deal with out-of-sequence activities": (1) both in progress: FS becomes SS+0 and FF+0 (kept as the default, as decided); (2) predecessor not started, successor in progress: FF+0 only; (3) predecessor in progress, successor complete: SS only; (4) predecessor not started, successor complete: no relationship type can describe it.
+- Case 4: the link is now always deleted (before, it was kept when it was the predecessor's only successor). Any open end it leaves (the predecessor without a successor, or the completed successor without a predecessor) is no longer tied automatically: it is listed first and highlighted in the logic review, with the deleted link and a recommended link, for you to Accept, Edit or Reject. Step 2 shows how many invalid links were deleted and how many open ends wait for your decision. The change log says to check the progress or the relationship.
+- New engine checks for the four cases (tests/srrt-logic.test.js). Recovery results on the Hilton update and Cluster D2 are unchanged; the forecast finish after the clean-up is unchanged on both.
+
 ## v9.52 (2026-12-02) — Schedule recovery and revision: option D placed under option A (module v3.2)
 - Step 6, Planned = actual: option D (split the activity at the data date into Part 1 completed and Part 2 not started) now comes directly under option A, before B and C. Its settings and behaviour are unchanged.
 - Step 4: the in-progress heading now says that the planned = actual options A, D, B and C are set in step 6.

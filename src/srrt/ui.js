@@ -1,5 +1,5 @@
 'use strict';
-var TOOL_VERSION = '3.2', TOOL_NAME = 'Schedule Recovery and Revision Tool';
+var TOOL_VERSION = '3.3', TOOL_NAME = 'Schedule Recovery and Revision Tool';
 /* v3.1: a native section of the Baseline Review Tool. `root` is the section's element (#srrt; its element IDs carry the prefix "rr-",
    so $('file') is #rr-file); `BRT` gives what it takes from the tool: project settings, downloads, AI, messages, printing. */
 var alert = function (m) { BRT.toast(String(m)); };
@@ -311,12 +311,14 @@ function onPrepared(m) {
   if (p.finishAfter !== p.finishBefore) notes.push('<div class="note warn">The clean-up moved the finish from ' + fmtD(p.finishBefore) + ' to ' + fmtD(p.finishAfter) + '. Check the logic changes below before recovering.</div>');
   else notes.push('<div class="note ok">The clean-up did not move the forecast finish.</div>');
   if (p.reviewApplied) notes.push('<div class="note ' + (p.reviewApplied.invalid.length ? 'warn' : 'ok') + '">Your review decisions: ' + p.reviewApplied.added + ' added, ' + p.reviewApplied.existing + ' already in place, ' + p.reviewApplied.rejected + ' rejected' + (p.reviewApplied.invalid.length ? ', ' + p.reviewApplied.invalid.length + ' could not be applied (' + esc(p.reviewApplied.invalid.slice(0, 5).map(function (x) { return 'item ' + x.item + ': ' + x.why; }).join('; ')) + ')' : '') + '.</div>');
+  if (p.goneLinks) notes.push('<div class="note ' + (p.goneOpen ? 'bad' : 'ok') + '"><b>' + p.goneLinks + ' invalid link(s) deleted</b> (no relationship type fits the actual dates, e.g. the predecessor has not started but the successor is complete: check the progress). ' + (p.goneOpen ? '<b>' + p.goneOpen + ' open end(s) they left are listed first in the logic review below with a recommended link - choose the link for each (Accept, Edit or Reject) in the review workbook.</b>' : 'None of them left an open end.') + '</div>');
   if (p.oosAfterCount) notes.push('<div class="note warn">' + p.oosAfterCount + ' out-of-sequence link(s) remain. They do not move any date; each is listed with the action needed in the Excel log.</div>');
   $('prepNotes').innerHTML = notes.join('');
   $('prepVal').innerHTML = valHtml(p.validation);
   $('prepRevBox').classList.toggle('hidden', !p.reviewCount);
   $('revCount').textContent = p.reviewCount + ' item(s). ' + (p.reviewCount > 400 ? 'The first 400 are shown; the workbook holds all of them.' : '');
   $('prepRev').innerHTML = tblHtml(['#', 'Issue', 'Activity', 'Name', 'Status', 'Recommended predecessor', 'Recommended successor', 'Type', 'Lag', 'Why'], p.reviewRows.map(function (r) { return r.slice(0, 10); }));
+  root.querySelectorAll('#rr-prepRev tr').forEach(function (tr) { var c = tr.children[1]; if (c && c.tagName === 'TD' && /^Invalid link deleted/.test(c.textContent)) tr.classList.add('rr-hl'); });   // v3.3: the deleted-link open ends stand out
   $('prepFixNote').textContent = p.fixCount + ' change(s)' + (p.fixCount > 400 ? '; the first 400 are shown, the Excel log holds all of them.' : '.');
   $('prepFix').innerHTML = tblHtml(['Predecessor', 'Successor', 'Old', 'New', 'Reason'], p.fixes.map(function (f) { return [f.pred, f.succ, f.old, f.nw, f.why]; }));
   var sc = (p.compare || []).map(function (x) { return ['Previous XER: ' + x[0], x[1], x[2], x[3], '']; }).concat(p.scopeLog.map(function (x) { return ['Excel list: ' + x[0], x[1], x[2], x[3], x[4]]; }));

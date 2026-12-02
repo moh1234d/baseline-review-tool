@@ -3,6 +3,7 @@
 From v2.7 the module is developed inside the Baseline Review Tool (section “Schedule recovery and revision”). Earlier versions were a standalone HTML file.
 
 ```
+  v3.3 (2026-12-02) Out-of-sequence case 4 (predecessor not started, successor complete): link always deleted; open ends it leaves go first to the logic review with a recommendation, highlighted; no automatic tie.
   v3.2 (2026-12-02) Option D placed directly under option A in step 6 (Planned = actual); step 4 heading points to it.
   v3.1 (2026-12-01) Native section of the Baseline Review Tool v9.51: engine in the tool's engine (E.rr), no shadow root (IDs rr-*, styles scoped to #srrt), Recovery planner levers as pinned changes, Word recovery report in the tool's layout. Same results as v3.0.
   v3.0 (2026-12-01) No limits on the levers by default (run until the target is met; only physical floors and the exclusion list remain; crews worked out without a maximum); reasons shown when the target cannot be met; settings saved with the project instead of the browser.

@@ -1890,7 +1890,7 @@ Graph.prototype.relinkInProgress = function (mode, log) {
 };
 /* history: links into completed activities are rewritten to what happened, or deleted when the order was reversed */
 Graph.prototype.asBuilt = function (log) {
-  var M = this.M, G = this, out = { fixed: 0, deleted: 0, kept: [] }, grp = 'Out of sequence - completed work (history)';
+  var M = this.M, G = this, out = { fixed: 0, deleted: 0, kept: [], gone: [] }, grp = 'Out of sequence - completed work (history)';
   this.oosScan().forEach(function (o) {
     var r = o.r, p = o.p, a = o.a; if (M.status[a] !== CMP || r.del) return;
     var ps = M.actStart[p], pf = M.status[p] === CMP ? M.actEnd[p] : null, as = M.actStart[a], af = M.actEnd[a]; if (as === null || af === null) return;
@@ -1906,8 +1906,11 @@ Graph.prototype.asBuilt = function (log) {
       var dm = G.dayMin(r); r.t = nw[0]; r.lag = Math.round(nw[1] * dm); var txt = TY[nw[0]] + '+' + fmtNum(nw[1]);
       if (extra !== null) { G.add(p, a, FF, Math.round(extra * dm)); txt += ' and FF+' + fmtNum(extra); }
       out.fixed++; G.fix(log, r, o.type0, txt, o.issue + ' - rewritten to the actual sequence', grp);
-    } else if (G.succs[p].length <= 1) out.kept.push(o);   // would leave the predecessor without a successor: goes to the logic review
-    else { G.remove(r); out.deleted++; G.fix(log, r, o.type0, 'deleted', o.issue + ' - the successor finished before the predecessor; no relationship type can describe it', grp); }
+    } else {   // v3.3: no relationship type can describe it (e.g. predecessor not started, successor completed) - an update error or an invalid link: deleted;
+               // an open end it leaves goes to the logic review with a recommendation, for the user to decide (no automatic tie)
+      G.remove(r); out.deleted++; out.gone.push({ p: M.code[p], a: M.code[a], txt: M.code[p] + ' -> ' + M.code[a] + ' ' + o.type0 });
+      G.fix(log, r, o.type0, 'deleted', o.issue + ' - no relationship type can describe it (check the progress or the relationship); an open end left by this goes to the logic review', grp);
+    }
   });
   return out;
 };
@@ -1932,8 +1935,11 @@ Graph.prototype.projEnds = function () {
   return { start: start, finish: finish };
 };
 /* open ends and dangling logic: completed open starts are tied from the project start; the rest goes to the logic review */
-Graph.prototype.openEnds = function (cfg, log, kept) {
+Graph.prototype.openEnds = function (cfg, log, kept, gone) {
   var M = this.M, G = this, pe = this.projEnds(), start = pe.start, finish = pe.finish, review = [], n = M.n, k, b, best;
+  /* v3.3: open ends left by a deleted invalid link (no relationship type fits the actual dates) are listed first, for the user to decide */
+  var goneP = new Map(), goneS = new Map(); (gone || []).forEach(function (g) { goneP.set(g.p, (goneP.get(g.p) ? goneP.get(g.p) + '; ' : '') + g.txt); goneS.set(g.a, (goneS.get(g.a) ? goneS.get(g.a) + '; ' : '') + g.txt); });
+  var DEL = 'Invalid link deleted - ';
   var area = function (k) { var w = M.wbs[k]; return G.parent.has(w) ? G.parent.get(w) : w; };
   var same = function (x, y) { return M.wbs[x] === M.wbs[y] || area(x) === area(y); };
   var byArea = new Map(); for (k = 0; k < n; k++) if (G.sched[k]) { var ak = area(k); if (!byArea.has(ak)) byArea.set(ak, []); byArea.get(ak).push(k); }
@@ -1943,19 +1949,24 @@ Graph.prototype.openEnds = function (cfg, log, kept) {
   for (k = 0; k < n; k++) {
     if (!G.sched[k] || k === start || k === finish) continue;
     var noP = !G.preds[k].length, noS = !G.succs[k].length;
-    if (noP && M.status[k] === CMP && start >= 0 && cfg.tieStart !== false) {
+    var gS = goneS.get(M.code[k]), gP = goneP.get(M.code[k]), ty4 = -1;
+    if (noP && M.status[k] === CMP && start >= 0 && (cfg.tieStart !== false || gS)) {
       var sf = M.actEnd[start] !== null ? M.actEnd[start] : M.EF[start], ss = M.actStart[start] !== null ? M.actStart[start] : M.ES[start], ai = M.actStart[k], fi = M.actEnd[k];
       var ty = ai !== null && ai >= sf ? FS : ai !== null && ai >= ss ? SS : fi !== null && fi >= sf ? FF : -1;
-      if (ty >= 0) { var nr = G.add(start, k, ty, 0); G.fix(log, nr, 'none', TY[ty] + '+0 (new)', 'completed activity without predecessor - tied from the project start', 'Open end'); continue; }
+      if (ty >= 0 && !gS) { var nr = G.add(start, k, ty, 0); G.fix(log, nr, 'none', TY[ty] + '+0 (new)', 'completed activity without predecessor - tied from the project start', 'Open end'); continue; }
+      ty4 = ty;
     }
     if (noP) {
       best = -1; cand(k).forEach(function (b) { if (b === k || !same(k, b) || M.EF[b] > M.ES[k]) return; if (best < 0 || M.EF[b] > M.EF[best]) best = b; });
       if (best >= 0 && G.reaches(k, best)) best = -1;
-      review.push({ kind: 'No predecessor', a: k, rec: best >= 0 ? rec(best, k, FS, 'latest-finishing activity in the same WBS area before this activity starts') : (start >= 0 ? rec(start, k, FS, 'no suitable activity in the same WBS area; tie from the project start') : null), alt: start >= 0 && best >= 0 ? 'FS+0 from ' + M.code[start] + ' (project start)' : '' });
+      if (gS && ty4 >= 0) review.push({ kind: DEL + 'no predecessor', a: k, first: 1, rec: rec(start, k, ty4, 'deleted: ' + gS + ' (the predecessor has not started but this activity is complete). This completed activity now has no predecessor; recommended: tie it from the project start with the type its actual dates allow'), alt: best >= 0 ? 'FS+0 from ' + M.code[best] + ' (same WBS area)' : '' });
+      else if (gS) review.push({ kind: DEL + 'no predecessor', a: k, first: 1, rec: best >= 0 ? rec(best, k, FS, 'deleted: ' + gS + '. Recommended: the latest-finishing activity in the same WBS area before this activity starts') : (start >= 0 ? rec(start, k, FS, 'deleted: ' + gS + '. Recommended: tie from the project start') : null), alt: '' });
+      else review.push({ kind: 'No predecessor', a: k, rec: best >= 0 ? rec(best, k, FS, 'latest-finishing activity in the same WBS area before this activity starts') : (start >= 0 ? rec(start, k, FS, 'no suitable activity in the same WBS area; tie from the project start') : null), alt: start >= 0 && best >= 0 ? 'FS+0 from ' + M.code[start] + ' (project start)' : '' });
     }
     if (noS) {
       best = nextNS(k);
-      review.push({ kind: 'No successor', a: k, rec: best >= 0 ? rec(k, best, FS, 'earliest-starting activity in the same WBS area after this activity finishes') : (finish >= 0 ? rec(k, finish, FS, 'no suitable activity in the same WBS area; tie to the project finish') : null), alt: finish >= 0 && best >= 0 ? 'FS+0 to ' + M.code[finish] + ' (project finish)' : '' });
+      if (gP) review.push({ kind: DEL + 'no successor', a: k, first: 1, rec: best >= 0 ? rec(k, best, FS, 'deleted: ' + gP + ' (this activity has not started but its successor is complete). Recommended: the earliest-starting activity in the same WBS area after this activity finishes') : (finish >= 0 ? rec(k, finish, FS, 'deleted: ' + gP + '. No suitable activity in the same WBS area; recommended: tie to the project finish') : null), alt: finish >= 0 && best >= 0 ? 'FS+0 to ' + M.code[finish] + ' (project finish)' : '' });
+      else review.push({ kind: 'No successor', a: k, rec: best >= 0 ? rec(k, best, FS, 'earliest-starting activity in the same WBS area after this activity finishes') : (finish >= 0 ? rec(k, finish, FS, 'no suitable activity in the same WBS area; tie to the project finish') : null), alt: finish >= 0 && best >= 0 ? 'FS+0 to ' + M.code[finish] + ' (project finish)' : '' });
     }
   }
   (kept || []).forEach(function (o) {
@@ -1975,7 +1986,7 @@ Graph.prototype.openEnds = function (cfg, log, kept) {
       else { best = nextNS(k); var tg = best >= 0 ? best : finish; if (tg >= 0) review.push({ kind: 'Dangling finish', a: k, rec: rec(k, tg, FS, 'the finish drives nothing and its SS successors are already complete; link the finish to the next not-started activity in the same WBS area' + (best >= 0 ? '' : ' (none found: project finish)')), alt: finish >= 0 && best >= 0 ? 'FS+0 to ' + M.code[finish] + ' (project finish)' : '' }); }
     }
   }
-  return review;
+  return review.filter(function (x) { return x.first; }).concat(review.filter(function (x) { return !x.first; }));   // v3.3: the deleted-link open ends first
 };
 var REVIEW_HEAD = ['Item #', 'Issue', 'Activity ID', 'Activity name', 'Status', 'Recommended predecessor', 'Recommended successor', 'Type', 'Lag (d)', 'Why', 'Alternative', 'Link removed if accepted', 'Decision (Accept / Reject / Edit)', 'Your predecessor (if Edit)', 'Your successor (if Edit)', 'Your type (if Edit)', 'Your lag d (if Edit)', 'Comment'];
 function reviewRows(M, review) {
@@ -2178,22 +2189,22 @@ function prepare(xr0, M0, opts, mo, post) {
   say('Checking out-of-sequence logic...');
   var G = new Graph(M); P.oosBefore = G.oosScan().length;
   P.relinked = G.relinkInProgress(cfg.oosMode, P.fixes);
-  P.asb = cfg.asBuilt === false ? { fixed: 0, deleted: 0, kept: [] } : G.asBuilt(P.fixes);
+  P.asb = cfg.asBuilt === false ? { fixed: 0, deleted: 0, kept: [], gone: [] } : G.asBuilt(P.fixes);
   P.merged = G.dedupe(P.fixes);
   var keptKeys = P.asb.kept.map(function (o) { return [M.code[o.p], M.code[o.a], o.r.t]; });
   var w = G.toXER();
   if (w.changed) { xr = w.xr; M = makeModel(xr, mo, M0); G = new Graph(M); }
   say('Checking open ends...');
   var kept = keptKeys.map(function (x) { var p = M.byCode.get(x[0]), a = M.byCode.get(x[1]), r = G.preds[a].find(function (q) { return q.p === p && q.t === x[2]; }); return r ? { r: r, p: p, a: a, type0: G.txt(r.t, r.lag, r), issue: 'reversed order' } : null; }).filter(Boolean);
-  var review = G.openEnds(cfg, P.fixes, kept);
+  var review = G.openEnds(cfg, P.fixes, kept, P.asb.gone);
   if (opts.review && opts.review.length) {
     P.reviewApplied = G.applyReview(opts.review, P.fixes);
     var badItems = new Set(P.reviewApplied.invalid.map(function (x) { return String(x.item); })), done = new Set(opts.review.filter(function (d) { return d.decision && !badItems.has(String(d.item)); }).map(function (d) { return d.act + '|' + d.issue; }));
-    review = G.openEnds(cfg, P.fixes, kept.filter(function (o) { return !o.r.del; })).filter(function (x) { return !done.has(M.code[x.a] + '|' + x.kind); });
+    review = G.openEnds(cfg, P.fixes, kept.filter(function (o) { return !o.r.del; }), P.asb.gone).filter(function (x) { return !done.has(M.code[x.a] + '|' + x.kind); });
   }
   w = G.toXER(); if (w.changed) { xr = w.xr; M = makeModel(xr, mo, M0); }
   P.tied = P.fixes.filter(function (f) { return f.group === 'Open end'; }).length;
-  P.reviewRows = reviewRows(G.M, review); P.reviewCount = review.length;
+  P.reviewRows = reviewRows(G.M, review); P.reviewCount = review.length; P.goneOpen = review.filter(function (x) { return x.first; }).length; P.goneLinks = P.asb.gone.length;
   say('Validating the cleaned logic...');
   var e1 = M.defaultEnd(); P.finishAfter = m2t(M.EF[e1]);
   var v = validateXR(xr, mo, null, M.code[e1]); P.validation = v.rows; P.oosAfter = oosRemaining(v.G); P.oosAfterCount = P.oosAfter.length;
@@ -2207,7 +2218,7 @@ function buildReviewXLSX(P, toolVersion) {
   var how = [[{ v: 'How to decide  (Schedule Recovery and Revision Tool v' + toolVersion + ')', s: 5 }], [],
     ['For each row choose Accept (add the recommended link), Reject (no change) or Edit (fill your own predecessor, successor, type and lag). Save the file, load it back in step 2 and run the clean-up again.'],
     ['No predecessor / No successor: the activity is an open end. The recommendation links it to the nearest activity in the same WBS area, or to the project start / finish.'],
-    ["Reversed link kept: the successor finished before the predecessor, so the existing link is out of sequence; it was kept only because it is the predecessor's only successor. Accepting replaces it with the recommended link (the old link is removed)."],
+    ['Invalid link deleted - no predecessor / no successor (listed first): no relationship type fits the actual dates (for example the predecessor has not started but the successor is complete), which points to an update error or an invalid link. The link was deleted; the activity it leaves without a predecessor or successor is not tied automatically - choose the link here (the recommendation is filled in; check the progress too).'],
     ['Dangling start: a not-started activity whose start is only tied by FF links. Recommended: SS+0 from the same predecessor.'],
     ['Dangling finish: an unfinished activity whose finish drives nothing (only SS successors). Recommended: FF+0 to the same successor.'],
     ['Every link you accept is checked again (missing activity, duplicate, loop, actual dates) and listed in the log.']];
@@ -2613,7 +2624,7 @@ function handle(msg, post) {
       var pr = prepare(STATE.xr0, STATE.M0, d.opts || {}, STATE.mo, post);
       STATE.xr = pr.xr; STATE.M = pr.M; STATE.prep = pr.P; STATE.moRun = pr.mo; STATE.end = pr.M.defaultEnd(); STATE.rec = null; STATE.changes = null;
       var pm = loadedMsg(pr.M, 'prepared', STATE.val0), P0 = pr.P;
-      pm.prep = { cfg: P0.cfg, oosBefore: P0.oosBefore, relinked: P0.relinked, fixed: P0.asb.fixed, deleted: P0.asb.deleted, keptCount: P0.asb.kept.length, merged: P0.merged, tied: P0.tied, fixes: P0.fixes.slice(0, 400), fixCount: P0.fixes.length,
+      pm.prep = { cfg: P0.cfg, oosBefore: P0.oosBefore, relinked: P0.relinked, fixed: P0.asb.fixed, deleted: P0.asb.deleted, keptCount: P0.asb.kept.length, goneOpen: P0.goneOpen || 0, goneLinks: P0.goneLinks || 0, merged: P0.merged, tied: P0.tied, fixes: P0.fixes.slice(0, 400), fixCount: P0.fixes.length,
         reviewRows: P0.reviewRows.slice(0, 400), reviewCount: P0.reviewCount, reviewApplied: P0.reviewApplied || null, validation: P0.validation, oosAfterCount: P0.oosAfterCount, scopeLog: P0.scopeLog, compare: P0.compare ? P0.compare.slice(0, 500) : null, compareCount: P0.compare ? P0.compare.length : 0,
         finishFile: P0.finishFile, finishBefore: P0.finishBefore, finishAfter: P0.finishAfter, scoped: !!P0.scoped };
       post(pm);
