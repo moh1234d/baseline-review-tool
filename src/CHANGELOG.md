@@ -1,3 +1,9 @@
+## v9.61 (2026-12-03) — By month board: budget on the bars (mock-up B)
+- Week chart: each bar shows the activity's budget (inside the bar, or beside it when the bar is short), and a new "Share of budget" column shows a small bar and the % of the activities shown – the costly ones stand out. Each trade line shows its budget and share, and the chart title the total.
+- The budget is the activity's budgeted cost from its resource assignments, counted the same way as the Cash flow page (each resource as cost, units or left out – change it there). Files with no budget show a note and no budget.
+- New "Budget" tick box and "Sort: by start / by budget" (by budget puts the costliest trade and activities first). Both saved with the project.
+- The month's Excel export has two more columns when the file has a budget: Budget (SAR) and the part of it in the month (by calendar days).
+
 ## v9.60 (2026-12-03) — By month board: new layout (mock-up B)
 - Month board re-arranged as mock-up B: one toolbar (Look-ahead list | Month board switch, and the Show buttons, which are also the colour legend and show how many of each type are in the month); plot tabs with their activity counts (they scroll sideways when there are many); a full-width strip of trades × floors (trades down, floors across, totals per trade and per floor); then the week chart full width in its own card with its title ("Building 134 · 1st floor · all trades · September 2027 · 25 activities") and its own Names width slider and Dates tick box.
 - The board opens on the floor with the most activities in the month. Each trade in the chart has its colour mark; a little more space between rows and before the dates.

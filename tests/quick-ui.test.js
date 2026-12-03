@@ -59,7 +59,7 @@ const DIST = path.join(__dirname, '..', 'dist', 'index.html'), f = (name, txt) =
   ok(sq && sq.rowCount >= 5 && [...Array(sq.rowCount).keys()].some(r => sq.getRow(r + 1).getCell(7).value === 'Yes'), 'Excel has a Sequence checks sheet with the ticked place marked');
   /* v9.56: waterproofing → screed only in wet areas, matched by area; facade sequence (block → waterproofing → brackets → fire stopping → ACP) */
   const T = (code, name, wbs, es, ef) => ({ code, name, wbs, es, ef, dur: Math.max(1, Math.round((new Date(ef) - new Date(es)) / 864e5)) });
-  await p.setInputFiles('#q-xer', f('wet.xer', require('./fixtures').mk({ dd: '2026-01-10', name: 'WET', tasks: [
+  await p.setInputFiles('#q-xer', f('wet.xer', require('./fixtures').mk({ dd: '2026-01-10', name: 'WET', res: true, tasks: [
     T('W1', 'Waterproofing toilets 3rd floor', 'Level 03', '2026-03-01', '2026-03-20'), T('W2', 'Waterproofing kitchen 3rd floor', 'Level 03', '2026-04-01', '2026-04-20'),
     T('S1', 'Screed toilets 3rd floor', 'Level 03', '2026-03-10', '2026-03-30'), T('S2', 'Screed kitchen 3rd floor', 'Level 03', '2026-04-25', '2026-05-10'), T('S3', 'Screed corridor 3rd floor', 'Level 03', '2026-02-01', '2026-02-20'),
     T('B1', 'External block work 4th floor', 'Level 04', '2026-02-01', '2026-03-01'), T('P1', 'Facade waterproofing 4th floor', 'Level 04', '2026-02-15', '2026-03-05'),
@@ -91,6 +91,8 @@ const DIST = path.join(__dirname, '..', 'dist', 'index.html'), f = (name, txt) =
   ok(await p.evaluate(() => S.cfg.qm.nameW === 420 && parseFloat(document.querySelector('.qm-drag').style.left) === 420 && /\d{2} \w{3} – \d{2} \w{3}/.test(document.querySelector('.qm-wk').textContent)), 'month board: the name column width is adjustable and saved; start – finish dates on the chart');
   await p.evaluate(() => { const el = document.querySelector('[data-qmdates]'); el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(200);
   ok(await p.evaluate(() => S.cfg.qm.dates === false && !/Start – finish/.test(document.querySelector('.qm-wk').textContent)), 'the dates can be switched off');
+  const bud = await p.evaluate(() => { const B = qmBudget(); return { res: S.qk.q.res.map(r => r.name + ':' + r.measure + ':' + r.cost), any: B.any, box: !!document.querySelector('[data-qmbud]'), share: /Share of budget/.test(document.querySelector('.qm-wk').textContent) }; });
+  ok(bud.any && bud.box && bud.share, 'month board: budget on the bars and share of budget when the file has a budget (' + JSON.stringify(bud) + ')');
   const [md] = await Promise.all([p.waitForEvent('download'), p.click('[data-qmx="xlsx"]')]); ok(/_Activities_Mar_2026_v\d+\.\d+\.xlsx$/.test(md.suggestedFilename()), 'the month exports to Excel: ' + md.suggestedFilename());
   ok(!errs.length, 'no page errors: ' + errs.join(' | '));
   await b.close(); console.log('quick ui: ' + n + ' checks passed');
