@@ -1,6 +1,6 @@
 /* ===== APP PART 8: quick review (XER only) ===== */
 S.qk = { tab: 'over', measure: {}, q: null, rules: null, calView: 'cat', detail: null, codeFilter: '' };
-const QTABS = [['over', 'Overview'], ['cash', 'Cash flow'], ['rel', 'Relationships'], ['float', 'Float & durations'], ['man', 'Manpower'], ['codes', 'Activity codes'], ['cal', 'Calendars'], ['seq', 'Build sequence']];
+const QTABS = [['over', 'Overview'], ['cash', 'Cash flow'], ['rel', 'Relationships'], ['float', 'Float & durations'], ['man', 'Manpower'], ['codes', 'Activity codes'], ['cal', 'Calendars'], ['seq', 'Build sequence'], ['month', 'By month']];
 const fmtM = ym => { const [y, m] = ym.split('-'); return ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][+m - 1] + ' ' + y.slice(2); };
 const qchip = (txt, kind) => `<span class="chip ${kind || ''}">${esc(txt)}</span>`;
 const qtbl = (head, rows, opt) => { opt = opt || {}; return `<div class="scroll" style="max-height:${opt.h || 420}px"><table class="tbl"><thead><tr>${head.map((h, i) => `<th class="${(opt.num || []).includes(i) ? 'n' : ''}">${h}</th>`).join('')}</tr></thead><tbody>${rows.join('')}</tbody></table></div>`; };
@@ -44,7 +44,7 @@ function viewQuick() {
 }
 function qRenderTab() {
   const q = S.qk.q; if (!q) return; document.querySelectorAll('[data-qtab]').forEach(b => b.classList.toggle('on', b.dataset.qtab === S.qk.tab));
-  const f = { over: qOver, cash: qCash, rel: qRel, float: qFloat, man: qMan, codes: qCodes, cal: qCal, seq: qSeq }[S.qk.tab]; $('#q-body').innerHTML = f(q);
+  const f = { over: qOver, cash: qCash, rel: qRel, float: qFloat, man: qMan, codes: qCodes, cal: qCal, seq: qSeq, month: qMonth }[S.qk.tab]; $('#q-body').innerHTML = f(q);
   if (['rel', 'float', 'over'].includes(S.qk.tab) && !S.qk.rules) setTimeout(() => { qRules(); if (['rel', 'float', 'over'].includes(S.qk.tab)) qRenderTab(); }, 30);
 }
 

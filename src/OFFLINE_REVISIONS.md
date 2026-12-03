@@ -24,3 +24,4 @@
 | v9.55 OFFLINE R01 | 2026-12-02 | Schedule recovery and revision: option D beside A, B, C in step 4 (module v3.5) |
 | v9.56 OFFLINE R01 | 2026-12-03 | Quick review build sequence: waterproofing → screed in wet areas only; external facade steps and rules F0–F9 |
 | v9.57 OFFLINE R01 | 2026-12-03 | Quick review build sequence: network view – expected chain per place (A) and trace logic (C); includes v9.56 |
+| v9.58 OFFLINE R01 | 2026-12-03 | Quick review: By month – look-ahead list and month board; includes v9.56–v9.57 |

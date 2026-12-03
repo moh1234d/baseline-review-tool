@@ -79,6 +79,14 @@ const DIST = path.join(__dirname, '..', 'dist', 'index.html'), f = (name, txt) =
   ok(await p.evaluate(() => !!document.querySelector('.qn-trace .qn-me') && document.querySelectorAll('.qn-trace .qn-box').length >= 1), 'trace logic opens for the picked activity with its predecessors / successors');
   await p.click('[data-sqview="list"]'); await p.waitForTimeout(200);
   ok(await p.evaluate(() => !!document.querySelector('.qsc-rule')), 'back to the checklist view');
+  /* v9.58: By month – look-ahead list and month board, with the month's Excel */
+  await p.click('[data-qtab="month"]'); await p.waitForTimeout(300);
+  await p.evaluate(() => { S.qk.qmMonth = 2026 * 12 + 2; qRenderTab(); }); await p.waitForTimeout(200);
+  const mo = await p.evaluate(() => ({ bars: document.querySelectorAll('[data-qmm]').length, rows: document.querySelectorAll('.qm-tbl tr:not(.qm-grp)').length - 1, tiles: document.querySelector('.qsc-tiles').innerText }));
+  ok(mo.bars >= 3 && mo.rows >= 5 && /March 2026/.test(mo.tiles), 'By month: a bar per month and the March 2026 activities listed: ' + JSON.stringify(mo));
+  await p.click('[data-qmview="board"]'); await p.waitForTimeout(200);
+  ok(await p.evaluate(() => document.querySelectorAll('.qm-c').length >= 1 && !!document.querySelector('.qm-wk')), 'month board: floors x trades and the weeks of the month');
+  const [md] = await Promise.all([p.waitForEvent('download'), p.click('[data-qmx="xlsx"]')]); ok(/_Activities_Mar_2026_v\d+\.\d+\.xlsx$/.test(md.suggestedFilename()), 'the month exports to Excel: ' + md.suggestedFilename());
   ok(!errs.length, 'no page errors: ' + errs.join(' | '));
   await b.close(); console.log('quick ui: ' + n + ' checks passed');
 })().catch(e => { console.error(e); process.exit(1); });

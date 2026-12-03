@@ -1,3 +1,10 @@
+## v9.58 (2026-12-03) — Quick review: By month (look-ahead list and month board)
+- New Quick review tab "By month": what is planned in each month. A bar per month shows how many activities are in progress (data date marked); click a month or use ◂ ▸.
+- Tiles for the month: activities worked on, starting, finishing (and starting and finishing in the month), running through the whole month.
+- Look-ahead list (mock-up 1): the month's activities by plot → floor → zone, each marked Starts / Finishes / Starts & finishes / Continues, with dates and a bar of the part of the month it takes; filters for plot, floor, trade and type; 10 per group with "show all".
+- Month board (mock-up 2): for one plot, a heat map of floors × trades (the five largest trades, the rest as "Others"); click a cell, or a floor for all its trades, to see its activities week by week (W1–W5), by trade; ◂ started before the month, ▸ carries on after it.
+- Exports: the month to Excel (plot, floor, zone, trade, ID, name, dates, this month, days in the month; filter and frozen header) and a Word monthly look-ahead (landscape, grouped by plot, floor and zone). Both use the month and the filters shown.
+
 ## v9.57 (2026-12-03) — Quick review, build sequence: network view (options A and C)
 - New "View: Checklist | Network – one place at a time" switch on the Build sequence page.
 - A – the expected chain of one place (floor and zone): the sequence steps found there, as boxes in their normal order (inside the floor, and the facade), with the number of activities and the dates. Each arrow carries the rule and is coloured by what the baseline does there: in order, no link (dashed red), starts too early, unusual link; grey where no rule applies. Rules between steps further apart are drawn as curves when they have a warning. The findings of the place are listed underneath. Pick the place from the list or step with Previous / Next; it opens on the place with the most to check. Every place line in the checklist has a "network ▸" link to open it here.
