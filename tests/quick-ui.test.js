@@ -57,6 +57,20 @@ const DIST = path.join(__dirname, '..', 'dist', 'index.html'), f = (name, txt) =
   ok(/_Build_Sequence_Comments_v\d+\.\d+\.docx$/.test(wd.suggestedFilename()), 'Word comment sheet exported, with the version in the name');
   const [xd] = await Promise.all([p.waitForEvent('download'), p.click('[data-qx="xlsx"]')]); const wb2 = new (require('exceljs').Workbook)(); await wb2.xlsx.readFile(await xd.path()); const sq = wb2.getWorksheet('Sequence checks');
   ok(sq && sq.rowCount >= 5 && [...Array(sq.rowCount).keys()].some(r => sq.getRow(r + 1).getCell(7).value === 'Yes'), 'Excel has a Sequence checks sheet with the ticked place marked');
+  /* v9.56: waterproofing → screed only in wet areas, matched by area; facade sequence (block → waterproofing → brackets → fire stopping → ACP) */
+  const T = (code, name, wbs, es, ef) => ({ code, name, wbs, es, ef, dur: Math.max(1, Math.round((new Date(ef) - new Date(es)) / 864e5)) });
+  await p.setInputFiles('#q-xer', f('wet.xer', require('./fixtures').mk({ dd: '2026-01-10', name: 'WET', tasks: [
+    T('W1', 'Waterproofing toilets 3rd floor', 'Level 03', '2026-03-01', '2026-03-20'), T('W2', 'Waterproofing kitchen 3rd floor', 'Level 03', '2026-04-01', '2026-04-20'),
+    T('S1', 'Screed toilets 3rd floor', 'Level 03', '2026-03-10', '2026-03-30'), T('S2', 'Screed kitchen 3rd floor', 'Level 03', '2026-04-25', '2026-05-10'), T('S3', 'Screed corridor 3rd floor', 'Level 03', '2026-02-01', '2026-02-20'),
+    T('B1', 'External block work 4th floor', 'Level 04', '2026-02-01', '2026-03-01'), T('P1', 'Facade waterproofing 4th floor', 'Level 04', '2026-02-15', '2026-03-05'),
+    T('K1', 'Cladding brackets and subframe 4th floor', 'Level 04', '2026-03-10', '2026-03-30'), T('A1', 'ACP cladding panels 4th floor', 'Level 04', '2026-03-20', '2026-04-20'),
+    { code: 'FIN', name: 'Completion', wbs: 'Milestones', type: 'TT_FinMile', es: '2026-06-11', ef: '2026-06-11', dur: 0 }],
+    links: [['W1', 'S1', 'SS', 0], ['W2', 'S2', 'FS', 0], ['B1', 'P1', 'SS', 5], ['P1', 'K1', 'FS', 0], ['K1', 'A1', 'SS', 5], ['S1', 'FIN', 'FS', 0], ['S2', 'FIN', 'FS', 0], ['S3', 'FIN', 'FS', 0], ['A1', 'FIN', 'FS', 0]] })));
+  await p.waitForFunction(() => S.xerName === 'wet.xer', null, { timeout: 60000 }); await p.click('[data-qtab="seq"]'); await p.waitForTimeout(300);
+  const wet = await p.evaluate(() => { const all = qscAll(), st = qStruct(); return { B5: all.filter(i => i.rid === 'B5').map(i => [i.place, i.type]), F0b: all.filter(i => i.rid === 'F0b').length, F4: all.filter(i => i.rid === 'F4').map(i => i.type), steps: Object.fromEntries(st.rows.map(o => [o.t.code || o.t.name, o.step])) }; });
+  ok(wet.B5.some(x => /toilet/.test(x[0]) && x[1] === 'overlap') && !wet.B5.some(x => /kitchen/.test(x[0])) && !wet.B5.some(x => /corridor/.test(x[0])), 'B5: toilet screed before its waterproofing is reported; kitchen (in order) and corridor (dry area) are not: ' + JSON.stringify(wet.B5));
+  ok(wet.steps.P1 === 'facadewp' && wet.steps.B1 === 'extblock' && wet.steps.K1 === 'cladbrkt' && wet.steps.A1 === 'acp', 'facade steps detected: ' + JSON.stringify(wet.steps));
+  ok(wet.F0b === 1 && wet.F4.includes('relation'), 'facade: no fire stopping activity is reported (F0b); panels linked to the brackets start-to-start only are reported (F4): ' + JSON.stringify([wet.F0b, wet.F4]));
   ok(!errs.length, 'no page errors: ' + errs.join(' | '));
   await b.close(); console.log('quick ui: ' + n + ' checks passed');
 })().catch(e => { console.error(e); process.exit(1); });
