@@ -57,6 +57,24 @@ const DIST = path.join(__dirname, '..', 'dist', 'index.html'), f = (name, txt) =
   ok(/_Build_Sequence_Comments_v\d+\.\d+\.docx$/.test(wd.suggestedFilename()), 'Word comment sheet exported, with the version in the name');
   const [xd] = await Promise.all([p.waitForEvent('download'), p.click('[data-qx="xlsx"]')]); const wb2 = new (require('exceljs').Workbook)(); await wb2.xlsx.readFile(await xd.path()); const sq = wb2.getWorksheet('Sequence checks');
   ok(sq && sq.rowCount >= 5 && [...Array(sq.rowCount).keys()].some(r => sq.getRow(r + 1).getCell(7).value === 'Yes'), 'Excel has a Sequence checks sheet with the ticked place marked');
+  /* v9.62: standard vs programme – cards and matrix, the library (standard per rule), check against the standard or the programme */
+  const c5 = () => p.evaluate(() => { const x = qSeqRes().rules.find(r => r.rule.id === 'C5'); return { w: x.w, notes: x.notes || 0, cmp: x.cmp, m: E.seqMatch(x.rule, x.cmp), std: E.seqStd(x.rule) }; });
+  let k5 = await c5();
+  ok(k5.std.rel === 'FS' && k5.std.lag === 18 && k5.w.lag === 1 && k5.cmp.places === 2 && k5.cmp.FS === 1 && k5.cmp.SS === 1, 'library: screed → tiling standard FS + 18 wd; the FS + 0 link on the 6th floor is "lag short"; links counted per type (' + JSON.stringify(k5.w) + ')');
+  await p.click('[data-sqview="cards"]'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => document.querySelectorAll('.ql-card').length >= 1 && /Screed → Floor tiling/i.test(document.querySelector('.ql-grid').innerText) && !!document.querySelector('[data-qlbasis="std"].on')), 'cards view: one card per trade pair, standard drawn above the programme, check against = Standard');
+  await p.click('[data-qledit="C5"]'); await p.waitForTimeout(200); await p.fill('.ql-ed [data-qle="lag"]', '0'); await p.click('[data-qlsave="C5"]'); await p.waitForTimeout(300);
+  k5 = await c5(); ok(k5.std.lag === 0 && !k5.w.lag && /"lag":0/.test(await p.evaluate(() => JSON.stringify(S.cfg.structure.seq.rules.find(r => r.id === 'C5').std))), 'editing the standard (lag 0) is saved to the rule set and the lag warning goes');
+  await p.click('[data-qlrb="C5|prog"]'); await p.waitForTimeout(300); k5 = await c5();
+  ok(!k5.w.overlap && k5.notes >= 1 && k5.w.missing === undefined, 'check against "Programme" for one pair: the SS-linked overlap becomes a note (' + JSON.stringify(k5) + ')');
+  await p.click('[data-qlrb="C5|std"]'); await p.waitForTimeout(300); k5 = await c5(); ok(k5.w.overlap === 1, 'back to "Standard": the overlap is a warning again');
+  await p.click('[data-sqview="matrix"]'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => document.querySelectorAll('.ql-cell').length >= 1 && !!document.querySelector('.ql-side [data-qlsave]')), 'matrix view: trade cells and the side panel with the editor');
+  await p.selectOption('[data-qlset="wpSystem"]', 'onscreed'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => { const R = qSeqRes(); return !R.rules.find(x => x.rule.id === 'B5').on && R.rules.find(x => x.rule.id === 'B5b').on && S.cfg.structure.seq.wpSystem === 'onscreed'; }), 'waterproofing system setting: membrane on the screed switches B5 off and B5b on, saved');
+  await p.selectOption('[data-qlset="wpSystem"]', 'under'); const [qx] = await Promise.all([p.waitForEvent('download'), p.click('[data-qlx]')]);
+  ok(/_Sequence_Standard_vs_Programme_v\d+\.\d+\.xlsx$/.test(qx.suggestedFilename()), 'standard vs programme exported to Excel');
+  await p.click('[data-sqview="list"]'); await p.waitForTimeout(200);
   /* v9.56: waterproofing → screed only in wet areas, matched by area; facade sequence (block → waterproofing → brackets → fire stopping → ACP) */
   const T = (code, name, wbs, es, ef) => ({ code, name, wbs, es, ef, dur: Math.max(1, Math.round((new Date(ef) - new Date(es)) / 864e5)) });
   await p.setInputFiles('#q-xer', f('wet.xer', require('./fixtures').mk({ dd: '2026-01-10', name: 'WET', res: true, tasks: [

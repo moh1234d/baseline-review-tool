@@ -34,6 +34,7 @@ E.SEQ_STEPS = [
   ['roofwp', 'Roof waterproofing', 'roof.*waterproof|waterproof.*roof'],
   ['roofin', 'Roof finishes', 'roof (?:finish|insulation|tile|screed|paving)'],
   ['roofstruct', 'Roof structure', 'roof.*(?:slab|concrete|structure|beam)|(?:slab|concrete).*roof'],
+  ['floodtest', 'Flood / ponding test', 'flood ?test|ponding ?test|water ?(?:ponding|retention|tightness) test'],   /* v9.62 */
   ['waterproof', 'Waterproofing', 'waterproof'],
   ['screed', 'Screed', 'screed'],
   ['walltile', 'Wall tiling', 'wall (?:tile|tiling|ceramic|cladding)|(?:tile|tiling|ceramic).*wall'],
@@ -58,8 +59,13 @@ E.SEQ_RULES = [
   { id: 'B1', on: true, title: 'Excavation → foundations', pred: ['excav'], succ: ['found'], scope: 'building', mode: 'overlap' },
   { id: 'B2', on: true, title: 'Foundations → structure', pred: ['found'], succ: ['struct'], scope: 'building', mode: 'overlap' },
   { id: 'B3', on: true, title: 'Structure floor by floor: a floor must not start before the floor below', pred: ['struct'], succ: ['struct'], scope: 'floorcycle', mode: 'overlap' },
-  { id: 'B5', on: true, v: 956, title: 'Wet-area waterproofing → screed (wet areas only)', pred: ['waterproof'], succ: ['screed'], scope: 'floorzone', mode: 'fs', wet: true },
-  { id: 'B7', on: true, v: 956, title: 'Block work on all floors → facade and glazing start (safety)', pred: ['block', 'extblock'], succ: ['facade', 'cw', 'acp', 'cladbrkt'], scope: 'building', mode: 'fs' },
+  { id: 'B5', on: true, v: 956, title: 'Wet-area waterproofing → screed (wet areas only; membrane under the screed)', pred: ['waterproof'], succ: ['screed'], scope: 'floorzone', mode: 'fs', wet: true, when: ['wpSystem', 'under'] },
+  { id: 'B5b', on: true, v: 962, title: 'Screed → wet-area waterproofing (wet areas only; membrane on the screed, under the tiles)', pred: ['screed'], succ: ['waterproof'], scope: 'floorzone', mode: 'fs', wet: true, when: ['wpSystem', 'onscreed'] },
+  { id: 'B7', on: false, v: 962, resetOn: true, title: 'Block work on all floors → facade and glazing start (off: the facade follows the structure floor by floor – rules F1–F4 and F10)', pred: ['block', 'extblock'], succ: ['facade', 'cw', 'acp', 'cladbrkt'], scope: 'building', mode: 'fs', soft: true },
+  { id: 'B9', on: true, v: 962, title: 'Structure → block work (per floor)', pred: ['struct'], succ: ['block'], scope: 'floorzone', mode: 'overlap' },
+  { id: 'B10', on: true, v: 962, title: 'Roof screed to falls → roof waterproofing', pred: ['roofsf'], succ: ['roofwp'], scope: 'building', mode: 'fs' },
+  { id: 'B11', on: true, v: 962, title: 'Waterproofing → flood test', pred: ['waterproof', 'roofwp'], succ: ['floodtest'], scope: 'auto', mode: 'fs' },
+  { id: 'B12', on: true, v: 962, title: 'Flood test → the screed, tiles or roof finishes that cover the membrane', pred: ['floodtest'], succ: ['screed', 'floortile', 'walltile', 'roofin'], scope: 'auto', mode: 'fs' },
   { id: 'B8', on: true, title: 'Roof structure → roof waterproofing → roof finishes', pred: ['roofstruct', 'roofwp'], succ: ['roofwp', 'roofin'], scope: 'building', mode: 'fs' },
   { id: 'C1', on: true, v: 956, title: 'Block work → MEP first fix', pred: ['block', 'extblock'], succ: ['firstfix'], scope: 'floorzone', mode: 'overlap' },
   { id: 'C2', on: true, title: 'MEP first fix → plaster', pred: ['firstfix'], succ: ['plaster'], scope: 'floorzone', mode: 'overlap' },
@@ -72,16 +78,24 @@ E.SEQ_RULES = [
   { id: 'C8b', on: true, title: 'Putty → first-coat paint', pred: ['putty'], succ: ['paintFirst'], scope: 'floorzone', mode: 'overlap' },
   { id: 'C8c', on: true, title: 'Plaster → first-coat paint (when the baseline has no putty activity)', pred: ['plaster'], succ: ['paintFirst'], scope: 'floorzone', mode: 'overlap', noStep: 'putty' },
   { id: 'C9', on: true, title: 'Plaster, or paint up to first coat → MEP second fix (cable pulling and similar)', pred: ['plaster', 'paintFirst'], succ: ['secondfix'], scope: 'floorzone', mode: 'overlap' },
-  { id: 'C10', on: true, v: 956, title: 'Facade and glazing (weather-tight) → plaster', pred: ['facade', 'cw', 'acp'], succ: ['plaster'], scope: 'building', mode: 'fs' },
+  { id: 'C10', on: true, v: 962, resetOn: true, title: 'Facade on the floor (dried-in) → weather-sensitive finishes: gypsum ceiling, paint, joinery, floor finishes', pred: ['facade', 'cw', 'acp'], succ: ['ceil', 'paintFirst', 'doorjoin', 'floortile'], scope: 'auto', mode: 'overlap' },
   { id: 'C13', on: true, title: 'Wall tiling in wet areas → ceiling closing', pred: ['walltile'], succ: ['ceil'], scope: 'floorzone', mode: 'overlap' },
   { id: 'C14', on: true, title: 'Ceiling and first-coat paint → floor tiling (a floor tiled earlier is a warning)', pred: ['ceil', 'paintFirst'], succ: ['floortile'], scope: 'floorzone', mode: 'overlap' },
   { id: 'C15', on: true, title: 'Floor tiling → tile / stone skirting', pred: ['floortile'], succ: ['skirtT'], scope: 'floorzone', mode: 'overlap' },
   { id: 'C16', on: true, title: 'Ceiling, floor tiling, tile skirting and MEP second fix → final-coat paint', pred: ['ceil', 'floortile', 'skirtT', 'secondfix'], succ: ['paintFinal'], scope: 'floorzone', mode: 'overlap' },
   { id: 'C17', on: true, title: 'Floor finish (including carpet) → timber / MDF skirting (no warning on the order with carpet)', pred: ['floortile'], succ: ['skirtW'], scope: 'floorzone', mode: 'overlap', logicOnly: true },
-  { id: 'C19', on: true, title: 'Final-coat paint → door leaves and joinery (before the final coat is shown as "check", not wrong)', pred: ['paintFinal'], succ: ['doorjoin'], scope: 'floorzone', mode: 'overlap', soft: true },
+  { id: 'C19', on: true, title: 'Final-coat paint → door leaves and joinery (before the final coat is shown as "check", not wrong)', pred: ['paintFinal'], succ: ['doorjoin'], scope: 'floorzone', mode: 'overlap', soft: true, when: ['doorFinish', 'factory'] },
+  { id: 'C19b', on: true, v: 962, title: 'Door leaves and joinery → final-coat paint (site-painted doors are painted with the walls)', pred: ['doorjoin'], succ: ['paintFinal'], scope: 'floorzone', mode: 'overlap', soft: true, when: ['doorFinish', 'site'] },
   { id: 'C20', on: true, title: 'Final-coat paint → final fixtures and devices', pred: ['paintFinal'], succ: ['finalfix'], scope: 'floorzone', mode: 'overlap' },
   { id: 'C12', on: true, title: 'Final-coat paint, joinery and fixtures → cleaning', pred: ['paintFinal', 'doorjoin', 'finalfix'], succ: ['clean'], scope: 'floorzone', mode: 'fs' },
-  { id: 'C21', on: false, title: 'Door frames → plaster (suggested, not yet confirmed)', pred: ['doorframe'], succ: ['plaster'], scope: 'floorzone', mode: 'overlap' },
+  { id: 'C21', on: true, v: 962, resetOn: true, title: 'Built-in door frames → plaster (shown as "check")', pred: ['doorframe'], succ: ['plaster'], scope: 'floorzone', mode: 'overlap', soft: true },
+  /* v9.62: standard relations added from the best-practice review (Build_Sequence_Rules_vs_Standard) */
+  { id: 'C22', on: true, v: 962, title: 'Block work → plaster', pred: ['block'], succ: ['plaster'], scope: 'floorzone', mode: 'overlap' },
+  { id: 'C23', on: true, v: 962, title: 'Wet-area waterproofing → wall tiling', pred: ['waterproof'], succ: ['walltile'], scope: 'floorzone', mode: 'fs' },
+  { id: 'C24', on: true, v: 962, title: 'Plaster → wall tiling', pred: ['plaster'], succ: ['walltile'], scope: 'floorzone', mode: 'overlap' },
+  { id: 'C25', on: true, v: 962, title: 'Plaster → floor screed (shown as "check")', pred: ['plaster'], succ: ['screed'], scope: 'floorzone', mode: 'overlap', soft: true },
+  { id: 'C26', on: true, v: 962, title: 'Door frames → door leaves', pred: ['doorframe'], succ: ['doorjoin'], scope: 'floorzone', mode: 'fs' },
+  { id: 'C27', on: true, v: 962, title: 'Floor finish → door leaves (doors undercut to the finished floor; shown as "check")', pred: ['floortile'], succ: ['doorjoin'], scope: 'floorzone', mode: 'overlap', soft: true },
   /* v9.56: external facade (aluminium, glass and ACP): where there is block behind the cladding it is waterproofed; then brackets / subframe,
      insulation and fire stopping, then the ACP panels and the weather sealant; curtain wall needs no waterproofing before it */
   { id: 'F0', on: true, title: 'External block work behind the cladding must be waterproofed: the baseline needs a facade waterproofing activity', pred: ['extblock'], succ: ['facadewp'], scope: 'building', mode: 'need', need: ['acp', 'cladbrkt', 'facade'] },
@@ -97,17 +111,36 @@ E.SEQ_RULES = [
   { id: 'F7', on: true, title: 'Curtain wall / glazing → slab-edge fire stopping and fire sealant (no waterproofing needed before the glass)', pred: ['cw'], succ: ['fcfire'], scope: 'auto', mode: 'overlap' },
   { id: 'F8', on: true, title: 'Opening waterproofing (sill membrane) → windows and window wall', pred: ['openwp'], succ: ['cw'], scope: 'auto', mode: 'overlap' },
   { id: 'F9', on: true, title: 'Curtain wall anchors / embeds → curtain wall', pred: ['cwanchor'], succ: ['cw'], scope: 'auto', mode: 'fs' },
+  { id: 'F10', on: true, v: 962, title: 'Structure of the floor → curtain wall on that floor', pred: ['struct'], succ: ['cw'], scope: 'auto', mode: 'overlap' },
   { id: 'D1', on: true, title: 'Lift installation → lift testing', pred: ['liftinst'], succ: ['lifttest'], scope: 'building', mode: 'fs' },
   { id: 'D2', on: true, title: 'Permanent power → testing and commissioning', pred: ['power'], succ: ['tc'], scope: 'building', mode: 'fs' },
   { id: 'D3', on: true, title: 'HVAC installation → testing and balancing', pred: ['tr:HVAC'], succ: ['tab'], scope: 'building', mode: 'fs' },
   { id: 'D4', on: true, title: 'Fire fighting and alarm installation → authority inspection', pred: ['tr:Plumbing, drainage & fire fighting'], succ: ['inspect'], scope: 'building', mode: 'fs' },
   { id: 'D5a', on: true, title: 'Testing and commissioning → integrated systems test', pred: ['tc'], succ: ['integ'], scope: 'building', mode: 'fs' },
-  { id: 'D5b', on: true, title: 'Integrated systems test → handover', pred: ['integ'], succ: ['handover'], scope: 'building', mode: 'fs' }
+  { id: 'D5b', on: true, title: 'Integrated systems test → handover', pred: ['integ'], succ: ['handover'], scope: 'building', mode: 'fs' },
+  { id: 'D6', on: true, v: 962, title: 'Ceilings closed and diffusers fitted → testing and balancing', pred: ['ceil', 'finalfix'], succ: ['tab'], scope: 'building', mode: 'fs' },
+  { id: 'D7', on: true, v: 962, title: 'Structure (lift shaft) → lift installation (shown as "check")', pred: ['struct'], succ: ['liftinst'], scope: 'building', mode: 'overlap', soft: true },
+  { id: 'D8', on: true, v: 962, title: 'Permanent power → lift testing', pred: ['power'], succ: ['lifttest'], scope: 'building', mode: 'fs' },
+  { id: 'D9', on: true, v: 962, title: 'Final cleaning → handover', pred: ['clean'], succ: ['handover'], scope: 'building', mode: 'fs' }
 ];
+/* v9.62: the standard relation of each rule (the "library"): rel FS / SS / FF, lag and the paired FF lag in working days, why.
+   Saved per rule in the rule set (std); the default comes from here. Used to compare with how the programme links the two trades. */
+E.SEQ_STD = { A1: ['FS', 0], A2: ['FS', 0], A3: ['FF', 0], A4: ['FS', 0], B1: ['SS', 5, 5], B2: ['SS', 5, 5], B3: ['FS', 0], B5: ['FS', 0], B5b: ['FS', 0], B7: ['SS', 0, 0], B8: ['FS', 0], B9: ['FS', 0], B10: ['FS', 0], B11: ['FS', 0], B12: ['FS', 1],
+  C1: ['SS', 3, 3], C2: ['FS', 0], C3: ['FS', 0], C4: ['FS', 0], C5: ['FS', 18], C6: ['FS', 0], C7: ['SS', 3, 3], C8a: ['SS', 5, 5], C8b: ['SS', 3, 3], C8c: ['SS', 5, 5], C9: ['SS', 3, 3], C10: ['SS', 0, 0], C13: ['FS', 0], C14: ['SS', 5, 5], C15: ['SS', 2, 2], C16: ['SS', 3, 3], C17: ['FS', 0], C19: ['FS', 0], C19b: ['FS', 0], C20: ['SS', 3, 3], C12: ['FS', 0], C21: ['FS', 0], C22: ['SS', 5, 5], C23: ['FS', 0], C24: ['FS', 0], C25: ['FS', 0], C26: ['FS', 0], C27: ['FS', 0],
+  F1: ['FS', 0], F2: ['FS', 0], F3: ['FS', 0], F3b: ['FS', 0], F4: ['SS', 3, 3], F5: ['FS', 0], F6: ['SS', 3, 3], F6b: ['FS', 0], F7: ['FS', 0], F8: ['FS', 0], F9: ['FS', 0], F10: ['SS', 0, 0],
+  D1: ['FS', 0], D2: ['FS', 0], D3: ['FS', 0], D4: ['FS', 0], D5a: ['FS', 0], D5b: ['FS', 0], D6: ['FS', 0], D7: ['FS', 0], D8: ['FS', 0], D9: ['FS', 0] };
+E.seqStd = r => { if (r.std && r.std.rel) return r.std; const d = E.SEQ_STD[r.id]; return d ? { rel: d[0], lag: d[1], ff: d[2] == null ? null : d[2] } : { rel: r.mode === 'ff' ? 'FF' : r.mode === 'fs' ? 'FS' : 'SS', lag: 0, ff: r.mode === 'overlap' ? 0 : null }; };
+/* how the programme links the two trades compared with the standard: same, stricter (FS where overlap is allowed), looser, lag short, partly linked, no link */
+E.seqMatch = (r, c) => { if (!c || !c.places) return 'na'; if (!c.links) return 'none'; if (c.linked < c.places * 0.6) return 'partial';
+  const std = E.seqStd(r), n = { FS: c.FS, SS: c.SS, FF: c.FF, SF: c.SF }, dom = Object.keys(n).sort((a, b) => n[b] - n[a])[0], med = a => { if (!a || !a.length) return 0; const b = a.slice().sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+  if (std.rel === 'FS') { if (dom !== 'FS') return 'looser'; return +std.lag > 0 && med(c.lags.FS) < +std.lag ? 'lag' : 'same'; }
+  if (std.rel === 'FF') return dom === 'FF' ? 'same' : dom === 'FS' ? 'stricter' : 'looser';
+  return dom === 'FS' ? 'stricter' : dom === 'SF' ? 'looser' : 'same'; };
 E.SEQ_DEFAULTS = { thresholdWd: 10, tolDays: 0, paintGeneric: 'final', dirTau: 0.7, rules: null, steps: null, maxItems: 1000,
   /* v9.56: waterproofing → screed is checked only in wet areas (words in the activity name or its WBS); screed in a dry area is not checked;
      screed with no area word (a whole-floor screed): 'check' against the wet-area waterproofing of the same floor, or 'ignore' */
   wetWords: 'toilet, wc, bath, bathroom, shower, washroom, wet area, kitchen, kitc, pantry, laundry, balcony, terrace, planter, pool, plant room, ablution, wudu, janitor, utility, bbq',
+  basis: 'std', wpSystem: 'under', doorFinish: 'factory',
   dryWords: 'corridor, lobby, bedroom, living, office, majlis, stair, store, storage, parking, retail, shop, hall, electrical room, elec room, room', screedNoArea: 'check' };
 /* a saved (edited) step list keeps its own entries; new default steps are added in their default place (before the next default step it has) */
 E.seqStepList = (cfg) => { const sv = cfg.structure && cfg.structure.seq && cfg.structure.seq.steps; if (!sv) return E.SEQ_STEPS; const out = sv.slice(), have = new Set(out.map(x => x[0]));
@@ -115,7 +148,7 @@ E.seqStepList = (cfg) => { const sv = cfg.structure && cfg.structure.seq && cfg.
 E.seqSteps = (cfg) => E.seqStepList(cfg).map(r => [r[0], r[1], new RegExp(r[2], 'i')]);
 /* a saved rule set keeps its rules (on / off and mode); rules changed in v9.56 take the new definition, new rules are added */
 E.seqRules = (cfg) => { const sv = cfg.structure && cfg.structure.seq && cfg.structure.seq.rules; if (!sv) return E.SEQ_RULES; const ids = new Set(sv.map(r => r.id)), def = new Map(E.SEQ_RULES.map(r => [r.id, r]));
-  return sv.map(r => { const d = def.get(r.id); return d && d.v && (r.v || 0) < d.v ? Object.assign({}, d, { on: r.on, mode: r.mode }) : r; }).concat(E.SEQ_RULES.filter(d => !ids.has(d.id))); };
+  return sv.map(r => { const d = def.get(r.id); return d && d.v && (r.v || 0) < d.v ? Object.assign({}, d, d.resetOn ? {} : { on: r.on, mode: r.mode }, r.std ? { std: r.std } : {}, r.basis ? { basis: r.basis } : {}) : r; }).concat(E.SEQ_RULES.filter(d => !ids.has(d.id))); };
 E.seqCheck = function (st, cfg) {
   const sc = Object.assign({}, E.SEQ_DEFAULTS, (cfg.structure && cfg.structure.seq) || {}), steps = E.seqSteps(cfg), rules = E.seqRules(cfg), M = st.M, rows = st.rows;
   const lastSeg = o => { const w = M.wbs[o.t.wbs]; return w && w.path ? w.path[w.path.length - 1] || '' : ''; };
@@ -141,17 +174,20 @@ E.seqCheck = function (st, cfg) {
   const date = E.fmtDate;
   const evalPair = (r, g, P, S, res, label) => {
     const sp = span(P), ss = span(S); if (!sp || !ss) return; res.groups++;
-    const Sset = new Set(S.map(o => o.t.id)), direct = []; for (const o of P) for (const l of o.t.succ) if (Sset.has(l.to.id)) direct.push(l);
-    const add = (type, text) => { res.w[type] = (res.w[type] || 0) + 1; if (res.items.length < (+sc.maxItems || 1000)) res.items.push({ g: label, type, text, pa: sp.a, pe: sp.e, sa: ss.a, se: ss.e }); };
+    const Sset = new Set(S.map(o => o.t.id)), direct = []; for (const o of P) for (const l of o.t.succ) if (Sset.has(l.to.id) && l.to !== o.t) direct.push(l);
+    const c = res.cmp; c.places++; if (direct.length) c.linked++; for (const l of direct) { c.links++; c[l.type] = (c[l.type] || 0) + 1; (c.lags[l.type] = c.lags[l.type] || []).push(Math.round(l.lagWd * 10) / 10); if (c.ex.length < 3) c.ex.push({ g: label, from: l.from.code, to: l.to.code, type: l.type, lag: l.lagWd }); }
+    const std = E.seqStd(r), basis = r.basis || sc.basis || 'std';
+    const add = (type, text) => { if (basis === 'prog' && (type === 'relation' || type === 'lag' || (type === 'overlap' && direct.length))) { res.notes = (res.notes || 0) + 1; return; } res.w[type] = (res.w[type] || 0) + 1; if (res.items.length < (+sc.maxItems || 1000)) res.items.push({ g: label, type, text, pa: sp.a, pe: sp.e, sa: ss.a, se: ss.e }); };
     const fmt = x => date(x.a) + ' → ' + date(x.e), pd = fmt(sp), sd = fmt(ss);
     if (!direct.length && !reach(P, Sset)) { add('missing', 'No logic path from the predecessor (' + pd + ') to the successor (' + sd + ').'); }
     if (r.mode === 'ff') { if (ss.e < sp.e - sc.tolDays) add('overlap', 'Finishes (' + date(ss.e) + ') before the work it covers (' + date(sp.e) + ').'); return; }
     if (r.mode === 'fs') { if (ss.a < sp.e - sc.tolDays) add('overlap', 'Successor starts ' + date(ss.a) + ', ' + Math.round(sp.e - ss.a) + ' d before the predecessor finishes (' + date(sp.e) + ').'); }
     else if (!r.logicOnly) { if (ss.a < sp.e - sc.tolDays) { if (sp.e - sp.a < thrDays) add('overlap', 'Overlap with a short predecessor (' + Math.round(sp.e - sp.a) + ' d, below the ' + sc.thresholdWd + ' working-day limit): finish-to-start expected. Successor ' + sd + ', predecessor ' + pd + '.'); else if (ss.e < sp.e) add('overlap', 'Successor finishes (' + date(ss.e) + ') before the predecessor (' + date(sp.e) + ').'); } }
+    if (std.rel === 'FS' && +std.lag > 0) { const fsl = direct.filter(l => l.type === 'FS'); if (fsl.length) { const lo = Math.min(...fsl.map(l => l.lagWd)); if (lo < +std.lag - 0.05) add('lag', 'Finish-to-start lag ' + (Math.round(lo * 10) / 10) + ' wd, shorter than the standard ' + std.lag + ' wd.'); } }   // v9.62
     if (direct.length) { const T = x => direct.filter(l => l.type === x); const fs = T('FS'), s = T('SS'), f = T('FF'); if (s.length && !f.length && !fs.length) add('relation', 'Start-to-start without finish-to-finish: the successor could finish before the predecessor.'); else if (s.length && f.length && !fs.length && s.every(l => l.lagWd <= 0) && f.every(l => l.lagWd <= 0)) add('relation', 'Start-to-start and finish-to-finish both with zero lag.'); if (fs.length && fs.every(l => l.lagWd < 0)) add('relation', 'Finish-to-start with a negative lag (' + fs[0].lagWd.toFixed(1) + ' wd).'); }
   };
   for (const r of rules) {
-    const res = { rule: r, groups: 0, w: {}, items: [], on: r.on !== false }; out.rules.push(res); if (!res.on) continue;
+    const res = { rule: r, groups: 0, w: {}, items: [], on: r.on !== false && (!r.when || (sc[r.when[0]] || E.SEQ_DEFAULTS[r.when[0]]) === r.when[1]), cmp: { places: 0, linked: 0, links: 0, FS: 0, SS: 0, FF: 0, SF: 0, lags: {}, ex: [] } }; if (r.when && r.on !== false && !res.on) res.offBy = r.when; out.rules.push(res); if (!res.on) continue;
     const inP = o => r.pred.some(s => mem(o, s)), inS = o => r.succ.some(s => mem(o, s));
     if (r.scope === 'floorcycle') {
       const bl = new Map(); for (const o of rows) { if (!o.f || o.step !== 'struct' || o.f.ord > 97) continue; const k = o.b || o.u || '(project)'; let m = bl.get(k); if (!m) bl.set(k, m = new Map()); let a = m.get(o.f.ord); if (!a) m.set(o.f.ord, a = []); a.push(o); }
@@ -170,9 +206,10 @@ E.seqCheck = function (st, cfg) {
     const groups = new Map(); for (const o of involved) { const k = collapse ? '(whole project)' : kf(o); if (!k || (!collapse && scope === 'building' && k === '(project)' && keys.size > 1)) continue; let g = groups.get(k); if (!g) groups.set(k, g = { P: [], S: [] }); if (inP(o)) g.P.push(o); if (inS(o)) g.S.push(o); }
     for (const [k, g] of groups) { if (!g.P.length || !g.S.length) continue; if (r.noStep && rows.some(o => o.step === r.noStep && (collapse || kf(o) === k))) continue;
       if (r.wet) {   // v9.56: only screed in a wet area needs waterproofing first; paired with the waterproofing of the same area when there is one
-        const Pw = g.P.filter(o => wetOf(o)), Pany = Pw.length ? Pw : g.P.filter(o => !dryOf(o));   // the wet-area waterproofing of this floor
-        const sub = new Map(); for (const o of g.S) { let w = wetOf(o); if (!w) { if (dryOf(o) || sc.screedNoArea === 'ignore') continue; w = ''; } let a = sub.get(w); if (!a) sub.set(w, a = []); a.push(o); }
-        for (const [w, S2] of sub) { const P2 = w ? Pw.filter(o => wetOf(o) === w) : []; const PP = P2.length ? P2 : Pany; if (PP.length) evalPair(r, k, PP, S2, res, w ? k + ' | ' + w : k); }
+        const scrP = r.pred.includes('screed'), WP = scrP ? g.S : g.P, SC = scrP ? g.P : g.S;   // v9.62: B5b has the screed first (membrane on the screed)
+        const Pw = WP.filter(o => wetOf(o)), Pany = Pw.length ? Pw : WP.filter(o => !dryOf(o));   // the wet-area waterproofing of this floor
+        const sub = new Map(); for (const o of SC) { let w = wetOf(o); if (!w) { if (dryOf(o) || sc.screedNoArea === 'ignore') continue; w = ''; } let a = sub.get(w); if (!a) sub.set(w, a = []); a.push(o); }
+        for (const [w, S2] of sub) { const P2 = w ? Pw.filter(o => wetOf(o) === w) : []; const PP = P2.length ? P2 : Pany; if (PP.length) { if (scrP) evalPair(r, k, S2, PP, res, w ? k + ' | ' + w : k); else evalPair(r, k, PP, S2, res, w ? k + ' | ' + w : k); } }
         continue;
       }
       evalPair(r, k, g.P, g.S, res, k); }

@@ -359,6 +359,23 @@ details{margin-top:10px}summary{cursor:pointer;color:var(--accent);font-weight:6
 .qsc-lay{display:grid;grid-template-columns:minmax(0,1fr) 320px;gap:16px;align-items:start;margin-bottom:16px}
 .qsc-fs{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:12px}.qsc-f{all:unset;cursor:pointer;border:1px solid var(--line);border-radius:99px;padding:5px 12px;background:var(--surface);font-weight:600;font-size:12.5px}.qsc-f.on{background:var(--ink);color:var(--surface);border-color:var(--ink)}
 .qsc-fl{display:flex;gap:6px;align-items:center;font-size:12.5px;margin-left:auto}.qsc-fl select{width:auto;max-width:220px}
+/* v9.62 standard vs programme (cards B, matrix C) */
+.ql-top{display:flex;justify-content:space-between;align-items:center;gap:10px 18px;flex-wrap:wrap}.ql-ctl{display:flex;align-items:center;gap:8px 14px;flex-wrap:wrap}.ql-ctl label{display:flex;align-items:center;gap:6px;font-size:12.5px}.ql-ctl select{width:auto;max-width:260px}
+.ql-seg{display:inline-flex;border:1px solid var(--line);border-radius:9px;overflow:hidden;vertical-align:middle}.ql-seg button{all:unset;cursor:pointer;padding:6px 12px;font-weight:600;font-size:12.5px}.ql-seg.sm button{padding:4px 9px;font-size:12px}.ql-seg button.on{background:var(--ink);color:var(--surface)}
+.ql-bd{display:inline-block;padding:2px 9px;border-radius:99px;font-size:11.5px;font-weight:700;border:1px solid;white-space:nowrap}
+.ql-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,560px),1fr));gap:12px}
+.ql-card{background:var(--surface);border:1px solid var(--line);border-radius:12px;padding:12px 14px;min-width:0}.ql-ch{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}
+.ql-rw{display:grid;grid-template-columns:84px 1fr;gap:6px 8px;align-items:center;margin-top:10px}.ql-ln{display:flex;align-items:center;min-width:0}.ql-ar{flex:none;max-width:40%}
+.ql-bx{flex:1 1 0;min-width:0;border:1px solid var(--line);border-radius:7px;padding:5px 8px;font-size:12px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+@media (max-width:600px){.ql-rw{grid-template-columns:1fr;gap:2px}.ql-ar{width:92px}.ql-top .ql-ctl label{flex-wrap:wrap}}
+.ql-cnt{font-size:12px;margin-top:6px}.ql-ft{display:flex;justify-content:space-between;align-items:center;gap:8px 12px;flex-wrap:wrap;margin-top:8px;font-size:12.5px}.ql-act{display:flex;align-items:center;gap:8px}
+.ql-ed{margin-top:10px;padding:10px 12px;border-radius:9px;background:var(--chip);display:grid;gap:8px}.ql-edr{display:flex;flex-wrap:wrap;gap:8px 14px;align-items:center}.ql-ed label{display:flex;align-items:center;gap:6px;font-size:12.5px}.ql-ed input[type=number]{width:70px}.ql-ed select{width:auto}.ql-why input{flex:1;min-width:0}
+.ql-lay{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:14px;align-items:start}@media (max-width:1000px){.ql-lay{grid-template-columns:1fr}}
+.ql-mx{overflow-x:auto}.ql-mx table{border-collapse:separate;border-spacing:3px}.ql-corner{font-size:10.5px;color:var(--mut);text-align:right;vertical-align:bottom;font-weight:600}
+.ql-vh{vertical-align:bottom;height:130px;padding:0 0 4px}.ql-vh span{writing-mode:vertical-rl;transform:rotate(180deg);font-size:11.5px;white-space:nowrap;font-weight:600}
+.ql-rh{text-align:right;font-size:12px;padding-right:8px;white-space:nowrap;font-weight:600}.ql-e{background:var(--chip);min-width:58px;height:44px;border-radius:6px}
+.ql-cell{all:unset;cursor:pointer;display:flex;flex-direction:column;justify-content:center;align-items:center;min-width:58px;height:40px;border:2px solid;border-radius:6px;font-size:10.5px;line-height:1.25;text-align:center;padding:0 3px;box-sizing:border-box}.ql-cell i{font-style:normal;font-weight:700}.ql-cell.on{box-shadow:0 0 0 2px var(--ink)}
+.ql-side h3{margin:4px 0 6px;font-size:16px}.ql-sb{margin-top:12px;display:grid;gap:4px;font-size:13px}.ql-pill{display:inline-block;padding:3px 9px;border-radius:7px;background:#0b7a7514;color:#0b6e69;font-weight:700}.ql-ex{font-size:11.5px}
 .qsc-rule{background:var(--surface);border:1px solid var(--line);border-radius:12px;margin-bottom:10px}.qsc-rule.dim{opacity:.5}
 .qsc-rh{all:unset;box-sizing:border-box;cursor:pointer;display:flex;gap:14px;align-items:center;width:100%;padding:12px 16px}.qsc-rh:hover{background:var(--chip);border-radius:12px}
 .qsc-n{width:46px;height:46px;border-radius:10px;background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--warn);font-weight:800;font-size:17px;display:grid;place-items:center;flex:none}

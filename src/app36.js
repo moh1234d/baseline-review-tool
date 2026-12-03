@@ -111,7 +111,7 @@ function qsFlow(st) {
 /* 6 · sequence checks as a list with lights, and the direction through the floors as small pictures */
 function qsChecks(R) {
   const T = { missing: 'No link', overlap: 'Starts too early', relation: 'Unusual link' }, C = { missing: '#c0392b', overlap: '#d98a1c', relation: '#4a6fa5' };
-  const tested = R.rules.filter(x => x.on && x.groups > 0), tot = x => (x.w.missing || 0) + (x.w.overlap || 0) + (x.w.relation || 0), warn = tested.filter(x => tot(x)), clean = tested.length - warn.length, na = R.rules.filter(x => x.on && !x.groups), off = R.rules.filter(x => !x.on);
+  const tested = R.rules.filter(x => x.on && x.groups > 0), tot = x => (x.w.missing || 0) + (x.w.overlap || 0) + (x.w.relation || 0) + (x.w.lag || 0), warn = tested.filter(x => tot(x)), clean = tested.length - warn.length, na = R.rules.filter(x => x.on && !x.groups), off = R.rules.filter(x => !x.on);
   const sum = k => R.rules.reduce((a, x) => a + (x.w[k] || 0), 0), mx = Math.max(1, ...tested.map(tot));
   const row = x => { const n = tot(x), bar = ['missing', 'overlap', 'relation'].map(k => x.w[k] ? `<u style="width:${(x.w[k] / mx * 100).toFixed(1)}%;background:${C[k]}" title="${T[k]}: ${x.w[k]}"></u>` : '').join('');
     const head = `<span class="qk-dot ${n ? 'a' : 'g'}"></span><span class="qs-rt"><b>${esc(x.rule.id)}</b> ${esc(x.rule.title)}</span><i>${bar}</i><strong class="${n ? 'a' : 'g'}">${n ? fmtN(n) + ' to check' : 'OK'}</strong><small>${fmtN(x.groups)} place${x.groups === 1 ? '' : 's'} tested</small>`;
@@ -145,7 +145,7 @@ function qSeqCharts(embedded) {
   const st = qStruct(), R = qSeqRes(), D = qsStepData(st, R), sp = st.span, lob = qsLob(st, D);
   const stg = st.stages.filter(s => s.a < Infinity && s.v !== 'general').sort((a, b) => a.a - b.a), con = st.stages.find(s => s.v === 'construction');
   const trs = st.vals.trade.filter(t => t.a < Infinity), sc = st.scope, lt = Object.values(sc).reduce((a, b) => a + b, 0) || 1;
-  const wtot = R.rules.reduce((a, x) => a + (x.w.missing || 0) + (x.w.overlap || 0) + (x.w.relation || 0), 0), wr = R.rules.filter(x => (x.w.missing || 0) + (x.w.overlap || 0) + (x.w.relation || 0)).length;
+  const wtot = R.rules.reduce((a, x) => a + (x.w.missing || 0) + (x.w.overlap || 0) + (x.w.relation || 0) + (x.w.lag || 0), 0), wr = R.rules.filter(x => (x.w.missing || 0) + (x.w.overlap || 0) + (x.w.relation || 0) + (x.w.lag || 0)).length;
   const up = R.e1.filter(x => x.dir === 'upward').length, jump = R.e1.filter(x => x.warn).length;
   const eng = st.stages.find(s => s.v === 'engineering'), proc = st.stages.find(s => s.v === 'procurement'), okS = x => x && x.a < Infinity && x.e > -Infinity, share = x => Math.round((Math.min(x.e, con.e) - con.a) / Math.max(1, con.e - con.a) * 100);
   let n = 0; const card = (q, o, chart) => o ? `<section class="card qs-card"><h2><span class="qs-num">${++n}</span>${q}${o.sel || ''}</h2><div class="qs-ans"><span class="qk-lbl">What the baseline shows</span><p>${o.ans}</p></div>${o.chart ? `<div class="qk-chart">${o.chart}</div>` : ''}${o.body || ''}${o.more || ''}<p class="qs-how"><b>How to read this chart.</b> ${o.how}</p></section>` : '';
