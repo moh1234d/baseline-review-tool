@@ -39,7 +39,7 @@ function qscComment(i, P, Sx) {
 /* every warning as one flat list, with plain sentences and comments */
 function qscAll() {
   const R = qSeqRes(), out = [];
-  R.rules.forEach(x => { if (!x.on) return; const P = qscName(x.rule.pred, R, 'and'), Sx = qscName(x.rule.succ, R, 'or'); x.items.forEach(i => out.push({ rid: x.rule.id, title: x.rule.title, type: i.type, place: qscPlace(i.g), text: qscSentence(i, P, Sx), comment: qscComment(i, P, Sx), key: qscKey(x.rule.id, i) })); });
+  R.rules.forEach(x => { if (!x.on) return; const P = qscName(x.rule.pred, R, 'and'), Sx = qscName(x.rule.succ, R, 'or'); x.items.forEach(i => out.push({ rid: x.rule.id, g: i.g, title: x.rule.title, type: i.type, place: qscPlace(i.g), text: qscSentence(i, P, Sx), comment: qscComment(i, P, Sx), key: qscKey(x.rule.id, i) })); });
   return out;
 }
 const qscSel = () => { S.cfg.structure = S.cfg.structure || {}; if (!Array.isArray(S.cfg.structure.seqSel)) S.cfg.structure.seqSel = []; return S.cfg.structure.seqSel; };
@@ -55,7 +55,7 @@ function qSeq() {
   const card = x => {
     const id = x.rule.id, n = tot(x), open = S.qk.sqOpen.has(id), list = all.filter(i => i.rid === id && (f === 'all' || i.type === f) && (!fl || i.place === fl)).sort((a, b) => qscOrd(a.place) - qscOrd(b.place) || a.place.localeCompare(b.place)), showAll = S.qk.sqAll && S.qk.sqAll.has(id), shown = showAll ? list : list.slice(0, 5);
     const bar = ['missing', 'overlap', 'relation'].map(k => x.w[k] ? `<i style="width:${(x.w[k] / mx * 100).toFixed(1)}%;background:${QSC[k][1]}" title="${QSC[k][0]}: ${x.w[k]}"></i>` : '').join('');
-    const lines = shown.map(i => `<label class="qsc-ln"><input type="checkbox" data-sqsel="${esc(i.key)}" ${sel.has(i.key) ? 'checked' : ''}><span class="qsc-pl" style="color:${QSC[i.type][1]};border-color:${QSC[i.type][1]}">${QSC[i.type][0]}</span><b>${esc(i.place)}</b><span>${esc(i.text)}</span></label>`).join('');
+    const lines = shown.map(i => `<label class="qsc-ln"><input type="checkbox" data-sqsel="${esc(i.key)}" ${sel.has(i.key) ? 'checked' : ''}><span class="qsc-pl" style="color:${QSC[i.type][1]};border-color:${QSC[i.type][1]}">${QSC[i.type][0]}</span><b>${esc(i.place)}</b><span>${esc(i.text)}${/ \| /.test(String(i.g)) ? ` <a href="#" class="qsc-net" data-sqnet="${esc(String(i.g).split(' | ').slice(0, 3).join(' | '))}" title="Open this place in the network view">network ▸</a>` : ''}</span></label>`).join('');
     const more = list.length > shown.length ? `<button class="qsc-more" data-sqall="${esc(id)}">+ ${fmtN(list.length - shown.length)} more place${list.length - shown.length === 1 ? '' : 's'} · show all</button>` : showAll && list.length > 5 ? `<button class="qsc-more" data-sqall="${esc(id)}">Show fewer</button>` : '';
     const capped = n > x.items.length ? `<div class="mut qsc-cap">${fmtN(n - x.items.length)} more places are not listed (list limit in the rule settings).</div>` : '';
     const filtered = (f !== 'all' || fl) && !list.length;
@@ -73,7 +73,9 @@ function qSeq() {
     <div class="qsc-lay"><div><div class="qsc-fs">${chip('all', 'All ' + fmtN(places))}${['missing', 'overlap', 'relation'].map(k => chip(k, QSC[k][0] + ' · ' + fmtN(sum(k)))).join('')}<label class="qsc-fl">Place <select data-sqplace="1"><option value="">All places</option>${placeList.map(p => `<option ${p === fl ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select></label></div>
     ${warn.map(card).join('')}${clean.length ? `<div class="qsc-ok">✓ ${clean.length} rule${clean.length === 1 ? '' : 's'} with no warning: ${clean.map(x => esc(x.rule.title)).join(' · ')}</div>` : ''}
     ${na.length || off.length ? `<details class="qsc-na"><summary>${na.length} rule(s) found no matching activities${off.length ? ' · ' + off.length + ' switched off' : ''}</summary><p class="hint">${na.map(x => '<b>' + esc(x.rule.id) + '</b> ' + esc(x.rule.title)).join(' · ')}${off.length ? '<br>Off: ' + off.map(x => '<b>' + esc(x.rule.id) + '</b> ' + esc(x.rule.title)).join(' · ') : ''}</p></details>` : ''}</div>${side}</div>`;
-  return `${intro}${body}
+  const sw = `<div class="qsc-fs" style="margin:-4px 0 12px"><span class="mut" style="margin-right:6px">View</span><button class="qsc-f ${S.qk.sqView !== 'net' ? 'on' : ''}" data-sqview="list">Checklist</button><button class="qsc-f ${S.qk.sqView === 'net' ? 'on' : ''}" data-sqview="net">Network – one place at a time</button></div>`;
+  if (S.qk.sqView === 'net') return `${intro}${sw}${qnView()}`;
+  return `${intro}${sw}${body}
   <details class="qs-adv qs-charts" ${S.qk.seqCharts ? 'open' : ''}><summary><b>Build sequence charts</b> <span class="mut">stages, busy floors, the order of one floor, trades, crews moving floor by floor</span></summary>${S.qk.seqCharts ? qSeqCharts(true) : ''}</details>
   <details class="qs-adv qs-set" ${S.qk.seqAdv ? 'open' : ''}><summary><b>Detection, settings and rule editor</b> <span class="mut">what the tool read from the file, the detailed tables, and every setting behind this page</span></summary>${S.qk.seqAdv ? qSeqOld() : ''}</details>`;
 }

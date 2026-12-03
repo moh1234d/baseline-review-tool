@@ -71,6 +71,14 @@ const DIST = path.join(__dirname, '..', 'dist', 'index.html'), f = (name, txt) =
   ok(wet.B5.some(x => /toilet/.test(x[0]) && x[1] === 'overlap') && !wet.B5.some(x => /kitchen/.test(x[0])) && !wet.B5.some(x => /corridor/.test(x[0])), 'B5: toilet screed before its waterproofing is reported; kitchen (in order) and corridor (dry area) are not: ' + JSON.stringify(wet.B5));
   ok(wet.steps.P1 === 'facadewp' && wet.steps.B1 === 'extblock' && wet.steps.K1 === 'cladbrkt' && wet.steps.A1 === 'acp', 'facade steps detected: ' + JSON.stringify(wet.steps));
   ok(wet.F0b === 1 && wet.F4.includes('relation'), 'facade: no fire stopping activity is reported (F0b); panels linked to the brackets start-to-start only are reported (F4): ' + JSON.stringify([wet.F0b, wet.F4]));
+  /* v9.57: network view – the chain of one place, then trace logic around one activity */
+  await p.click('[data-sqview="net"]'); await p.waitForTimeout(300);
+  const nv = await p.evaluate(() => ({ nodes: document.querySelectorAll('.qn-node').length, b5: [...document.querySelectorAll('.qn-pill')].some(g => /B5/.test(g.textContent)), opts: document.querySelectorAll('[data-qnplace] option').length }));
+  ok(nv.nodes >= 2 && nv.b5 && nv.opts >= 1, 'network view: the steps of a place are drawn with the rule on the arrow: ' + JSON.stringify(nv));
+  await p.click('[data-qnstep="screed"]'); await p.waitForTimeout(200); await p.click('.qn-acts [data-qnfocus]'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => !!document.querySelector('.qn-trace .qn-me') && document.querySelectorAll('.qn-trace .qn-box').length >= 1), 'trace logic opens for the picked activity with its predecessors / successors');
+  await p.click('[data-sqview="list"]'); await p.waitForTimeout(200);
+  ok(await p.evaluate(() => !!document.querySelector('.qsc-rule')), 'back to the checklist view');
   ok(!errs.length, 'no page errors: ' + errs.join(' | '));
   await b.close(); console.log('quick ui: ' + n + ' checks passed');
 })().catch(e => { console.error(e); process.exit(1); });
