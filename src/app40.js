@@ -1,4 +1,4 @@
-/* ===== APP PART 40 (v9.58; name width and dates on the bars v9.59): Quick review > By month =====
+/* ===== APP PART 40 (v9.58; name width and dates on the bars v9.59; layout B – tabs, strip, full-width chart v9.60): Quick review > By month =====
    What is planned in each month. Option 1 – look-ahead list: a bar per month, then the month's activities by plot, floor and zone, each marked
    Starts / Finishes / Starts & finishes / Continues, with a bar of the part of the month it takes. Option 2 – month board: for one plot,
    floors × trades as a heat map; a cell (or a floor) opens its activities week by week. Excel and Word exports of the month. */
@@ -42,38 +42,48 @@ function qmList(D, i) {
   return list.length ? `<div class="qm-scroll"><table class="qm-tbl"><tr><th>This month</th><th>ID</th><th>Activity</th><th>Trade</th><th>Start</th><th>Finish</th><th>In ${QM_MN[i % 12]} (1 → ${new Date(r[1] * 864e5).getUTCDate()})</th></tr>${body}</table></div>` : '<p class="hint">No activity matches the filters in this month.</p>';
 }
 function qmBoard(D, i) {
-  const r = qmRange(i), f = qmF(), all = qmMonthRows(D, i).filter(o => f.kinds.includes(qmKind(o, r))), locs = [...new Set(all.map(o => o.loc || '(no plot)'))].sort((a, b) => (a === '(no plot)') - (b === '(no plot)') || a.localeCompare(b));
+  /* v9.60 layout B: plot tabs, a full-width strip of trades × floors, then the week chart full width in its own card */
+  const r = qmRange(i), f = qmF(), all = qmMonthRows(D, i).filter(o => f.kinds.includes(qmKind(o, r))), locs = [...new Set(all.map(o => o.loc || '(no plot)'))].sort((a, b) => (a === '(no plot)') - (b === '(no plot)') || a.localeCompare(b, undefined, { numeric: true }));
+  if (!locs.length) return { top: '<p class="hint">Nothing matches the Show buttons in this month.</p>', chart: '' };
   const loc = S.qk.qmLoc && locs.includes(S.qk.qmLoc) ? S.qk.qmLoc : (f.loc && locs.includes(f.loc) ? f.loc : locs[0]); S.qk.qmLoc = loc;
+  const nLoc = new Map(); all.forEach(o => { const k = o.loc || '(no plot)'; nLoc.set(k, (nLoc.get(k) || 0) + 1); });
   const P = all.filter(o => (o.loc || '(no plot)') === loc), trc = new Map(); P.forEach(o => trc.set(o.tr || 'Other', (trc.get(o.tr || 'Other') || 0) + 1));
   const trades = [...trc.entries()].sort((a, b) => b[1] - a[1]).map(x => x[0]), top = trades.slice(0, 5), trOf = o => top.includes(o.tr || 'Other') ? (o.tr || 'Other') : 'Others', cols = top.concat(trades.length > 5 ? ['Others'] : []);
   const floors = [...new Set(P.map(o => o.f ? o.f.label : '(no floor)'))].sort((a, b) => qscOrd(a) - qscOrd(b) || a.localeCompare(b));
   const m = new Map(); P.forEach(o => { const k = (o.f ? o.f.label : '(no floor)') + '|' + trOf(o); m.set(k, (m.get(k) || 0) + 1); }); const mx = Math.max(1, ...m.values());
-  const cell = S.qk.qmCell && S.qk.qmCell.loc === loc ? S.qk.qmCell : { loc, floor: floors[0], tr: '' }; S.qk.qmCell = cell;
-  const mat = `<div class="qm-scroll"><table class="qm-mat"><tr><th>${esc(loc)} · floor</th>${cols.map(c => `<th>${esc(c)}</th>`).join('')}<th>All</th></tr>${floors.map(fl => `<tr><td><button class="qm-fl ${cell.floor === fl && !cell.tr ? 'on' : ''}" data-qmcell="${esc(fl)}|">${esc(fl)}</button></td>${cols.map(c => { const v = m.get(fl + '|' + c) || 0, a = v / mx, on = cell.floor === fl && cell.tr === c;
-    return `<td><button class="qm-c ${on ? 'on' : ''}" data-qmcell="${esc(fl)}|${esc(c)}" style="background:rgba(11,122,117,${(a * 0.78).toFixed(2)});color:${a > 0.5 ? '#fff' : 'var(--ink)'}" ${v ? '' : 'disabled'}>${v || '·'}</button></td>`; }).join('')}<td class="mut" style="text-align:center">${cols.reduce((s, c) => s + (m.get(fl + '|' + c) || 0), 0)}</td></tr>`).join('')}</table></div><p class="hint">Darker = more activities in the month. Click a cell, or a floor for all its trades.</p>`;
+  let cell = S.qk.qmCell && S.qk.qmCell.loc === loc && floors.includes(S.qk.qmCell.floor) ? S.qk.qmCell : null;
+  if (!cell) { const best = floors.reduce((b, fl) => { const n = P.filter(o => (o.f ? o.f.label : '(no floor)') === fl).length; return n > b[1] ? [fl, n] : b; }, [floors[0], -1]); cell = { loc, floor: best[0], tr: '' }; }
+  S.qk.qmCell = cell;
+  const tabs = `<div class="qm-tabs" role="tablist">${locs.map(l => `<button role="tab" class="${l === loc ? 'on' : ''}" data-qmloc="${esc(l)}">${esc(l)} <small>${fmtN(nLoc.get(l))}</small></button>`).join('')}</div>`;
+  const tot = fl => cols.reduce((s, c) => s + (m.get(fl + '|' + c) || 0), 0);
+  const strip = `<div class="qm-scroll"><table class="qm-mat qm-strip"><tr><th class="qm-rh"></th>${floors.map(fl => `<th><button class="qm-fl ${cell.floor === fl && !cell.tr ? 'on' : ''}" data-qmcell="${esc(fl)}|" title="All trades on ${esc(fl)}">${esc(fl)}</button></th>`).join('')}</tr>`
+    + cols.map(c => `<tr><th class="qm-rh">${esc(c)} <span class="mut">${fmtN(floors.reduce((s, fl) => s + (m.get(fl + '|' + c) || 0), 0))}</span></th>${floors.map(fl => { const v = m.get(fl + '|' + c) || 0, a = v / mx, on = cell.floor === fl && (!cell.tr || cell.tr === c);
+      return `<td><button class="qm-c ${on ? 'on' : ''}" data-qmcell="${esc(fl)}|${esc(c)}" style="background:rgba(11,122,117,${(a * 0.78).toFixed(2)});color:${a > 0.5 ? '#fff' : 'var(--ink)'}" ${v ? '' : 'disabled'} title="${esc(c)} · ${esc(fl)}: ${v}">${v || '·'}</button></td>`; }).join('')}</tr>`).join('')
+    + `<tr class="qm-tot"><th class="qm-rh">All</th>${floors.map(fl => `<td>${fmtN(tot(fl))}</td>`).join('')}</tr></table></div><p class="hint">Trades down, floors across. Darker = more activities this month. Click a floor heading for all its trades, or a cell for one trade.</p>`;
   const sel = P.filter(o => (o.f ? o.f.label : '(no floor)') === cell.floor && (!cell.tr || trOf(o) === cell.tr)).sort((a, b) => a.a - b.a);
-  /* weeks of the month */
   /* v9.59: the name column can be made wider or narrower (slider or drag the handle), and each bar shows its start and finish dates; both saved with the project */
-  const cfg = S.cfg.qm = S.cfg.qm || {}, NW = Math.max(140, Math.min(700, +cfg.nameW || 240)), showD = cfg.dates !== false, DW = showD ? 132 : 0;
-  const avail = S.qk.qmAvail || 760, d = r[1] - r[0] + 1, X0 = NW + 10, W = Math.max(240, Math.min(900, avail - X0 - 24 - DW - 4)), VW = X0 + W + 24 + DW, wk = [], last = new Date(r[1] * 864e5).getUTCDate(); for (let s = 1, n = 1; s <= last; s += 7, n++) wk.push([n, s, Math.min(last, s + 6)]);
+  const cfg = S.cfg.qm = S.cfg.qm || {}, NW = Math.max(140, Math.min(700, +cfg.nameW || ((S.qk.qmAvail || 1000) < 520 ? 170 : 300))), showD = cfg.dates !== false, DW = showD ? 132 : 0;
+  const avail = S.qk.qmAvail || 1000, d = r[1] - r[0] + 1, X0 = NW + 10, W = Math.max(240, Math.min(1100, avail - X0 - 30 - DW - 4)), VW = X0 + W + 30 + DW, wk = [], last = new Date(r[1] * 864e5).getUTCDate(); for (let s = 1, n = 1; s <= last; s += 7, n++) wk.push([n, s, Math.min(last, s + 6)]);
   const byT = new Map(); sel.forEach(o => { const k = o.tr || 'Other'; let a = byT.get(k); if (!a) byT.set(k, a = []); a.push(o); });
   const yr = Math.floor(i / 12), dShort = v => { const x = new Date(v * 864e5); return String(x.getUTCDate()).padStart(2, '0') + ' ' + QM_MN[x.getUTCMonth()] + (x.getUTCFullYear() !== yr ? ' ' + String(x.getUTCFullYear()).slice(2) : ''); };
-  const maxCh = Math.max(8, Math.floor((NW - 34) / 6.2));
-  let y = 44; const H = 44 + [...byT.values()].reduce((s, a) => s + a.length * 20 + 30, 0) + 6;
+  const tw = t => { let w = 0; for (const ch of t) w += /[A-Z0-9@&]/.test(ch) ? 7.6 : /[ il.,'()|-]/.test(ch) ? 3.6 : 6.1; return w; }, room = NW - 40;   // names stop before the zone letter
+  const fit = t => { if (tw(t) <= room) return t; let k = t.length; while (k > 4 && tw(t.slice(0, k)) + 8 > room) k--; return t.slice(0, k).trimEnd() + '…'; };
+  let y = 44; const H = 44 + [...byT.values()].reduce((s, a) => s + a.length * 21 + 30, 0) + 6;
   let g = `<svg class="qm-wk" viewBox="0 0 ${VW} ${H}" width="${VW}" height="${H}">`;
   wk.forEach(([n, s, e]) => { const x = X0 + (s - 1) / d * W; g += `<line x1="${x}" x2="${x}" y1="28" y2="${H}" stroke="var(--line)"/><text x="${x + 4}" y="22" font-size="11" fill="var(--mut)">W${n} · ${s}–${e}</text>`; });
-  if (showD) g += `<text x="${X0 + W + 24}" y="22" font-size="11" fill="var(--mut)">Start – finish</text>`;
-  for (const [t, a] of byT) { g += `<rect x="0" y="${y - 15}" width="${VW}" height="22" fill="var(--chip)"/><text x="6" y="${y}" font-size="12" font-weight="700" fill="var(--ink)">${esc(t)} · ${a.length}</text>`; y += 26;
+  if (showD) g += `<text x="${X0 + W + 30}" y="22" font-size="11" fill="var(--mut)">Start – finish</text>`;
+  const TC = ['#0b7a75', '#c58a1b', '#4a6fa5', '#8e5aa8', '#b4533c', '#6b7a8b']; let ti = 0;
+  for (const [t, a] of byT) { const tc = TC[ti++ % TC.length]; g += `<rect x="0" y="${y - 15}" width="${VW}" height="22" rx="4" fill="var(--chip)"/><rect x="0" y="${y - 15}" width="4" height="22" fill="${tc}"/><text x="10" y="${y}" font-size="12" font-weight="700" fill="var(--ink)">${esc(t)} · ${a.length}</text>`; y += 27;
     for (const o of a) { const k = qmKind(o, r), c = QM_KIND[k][1], s0 = Math.max(o.a, r[0]), e0 = Math.min(o.e, r[1]), x = X0 + (s0 - r[0]) / d * W, w = Math.max(4, (e0 - s0 + 1) / d * W), nm = qmShort(o.t.name);
-      g += `<g><title>${esc(o.t.code || '')} ${esc(o.t.name)} · ${E.fmtDate(o.a)} → ${E.fmtDate(o.e)}</title><text x="6" y="${y}" font-size="11.5" fill="var(--ink)">${esc(nm.length > maxCh ? nm.slice(0, maxCh - 1) + '…' : nm)}</text>${o.z ? `<text x="${NW - 26}" y="${y}" font-size="10" fill="var(--mut)">${esc(String(o.z).replace(/^zone\s*/i, '').slice(0, 3))}</text>` : ''}<rect x="${x}" y="${y - 10}" width="${w}" height="12" rx="3" fill="${c}"/>${o.a < r[0] ? `<text x="${X0 - 9}" y="${y}" font-size="10" fill="${c}">◂</text>` : ''}${o.e > r[1] ? `<text x="${X0 + W + 4}" y="${y}" font-size="10" fill="${c}">▸</text>` : ''}${showD ? `<text x="${X0 + W + 24}" y="${y}" font-size="11" fill="var(--ink)">${dShort(o.a)} – ${dShort(o.e)}</text>` : ''}</g>`; y += 20; }
-    y += 4; }
+      g += `<g><title>${esc(o.t.code || '')} ${esc(o.t.name)} · ${E.fmtDate(o.a)} → ${E.fmtDate(o.e)}</title><text x="10" y="${y}" font-size="11.5" fill="var(--ink)">${esc(fit(nm))}</text>${o.z ? `<text x="${NW - 26}" y="${y}" font-size="10" fill="var(--mut)">${esc(String(o.z).replace(/^zone\s*/i, '').slice(0, 3))}</text>` : ''}<rect x="${x}" y="${y - 10}" width="${w}" height="12" rx="3" fill="${c}"/>${o.a < r[0] ? `<text x="${X0 - 9}" y="${y}" font-size="10" fill="${c}">◂</text>` : ''}${o.e > r[1] ? `<text x="${X0 + W + 4}" y="${y}" font-size="10" fill="${c}">▸</text>` : ''}${showD ? `<text x="${X0 + W + 30}" y="${y}" font-size="11" fill="var(--ink)">${dShort(o.a)} – ${dShort(o.e)}</text>` : ''}</g>`; y += 21; }
+    y += 3; }
   g += '</svg>';
-  const ctl = `<div class="qm-ctl"><label><span class="mut">Name column</span><input type="range" min="140" max="700" step="10" value="${NW}" data-qmnw="1"> <span class="mut" data-qmnwv="1">${NW}px</span></label><label><input type="checkbox" data-qmdates="1" ${showD ? 'checked' : ''}> Start and finish dates on the chart</label><span class="hint">or drag the handle beside the names</span></div>`;
+  const ctl = `<div class="qm-ctl"><label title="Width of the activity-name column – or drag the line beside the names"><span class="mut">Names</span><input type="range" min="140" max="700" step="10" value="${NW}" data-qmnw="1"><span class="mut" data-qmnwv="1">${NW}px</span></label><label><input type="checkbox" data-qmdates="1" ${showD ? 'checked' : ''}> Dates</label></div>`;
   setTimeout(() => { const el = document.querySelector('.qm-wkwrap'); if (!el) return; const w = el.clientWidth; if (w > 200 && Math.abs(w - (S.qk.qmAvail || 0)) > 24) { S.qk.qmAvail = w; qRenderTab(); } }, 0);   // the bars take the room the names leave
-  g = ctl + `<div class="qm-wkwrap"><div class="qm-drag" data-qmdrag="1" style="left:${NW}px" title="Drag to widen or narrow the activity names"></div>${g}</div>`;
-  const leg = Object.values(QM_KIND).map(([l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join('');
-  return `<div class="qm-locs">${locs.map(l => `<button class="qsc-f ${l === loc ? 'on' : ''}" data-qmloc="${esc(l)}">${esc(l)}</button>`).join('')}</div>
-    <div class="qm-board"><div>${mat}</div><div><b>${esc(loc)} · ${esc(cell.floor)}${cell.tr ? ' · ' + esc(cell.tr) : ''} · ${qmName(i, true)} · ${fmtN(sel.length)} activit${sel.length === 1 ? 'y' : 'ies'}</b><div class="qm-leg">${leg}</div>${sel.length ? g : '<p class="hint">Nothing here this month.</p>'}<p class="hint">◂ started before the month · ▸ carries on after it.</p></div></div>`;
+  const title = `${esc(loc)} · ${esc(cell.floor)}${cell.floor === '(no floor)' ? '' : ' floor'} · ${cell.tr ? esc(cell.tr) : 'all trades'} · ${qmName(i, true)}`;
+  const chart = `<div class="qm-chead"><div><b>${title}</b> <span class="mut">· ${fmtN(sel.length)} activit${sel.length === 1 ? 'y' : 'ies'}</span></div>${sel.length ? ctl : ''}</div>`
+    + (sel.length ? `<div class="qm-wkwrap"><div class="qm-drag" data-qmdrag="1" style="left:${NW}px" title="Drag to widen or narrow the activity names"></div>${g}</div><p class="hint">◂ started before the month · ▸ carries on after it. Bar colours follow the Show buttons.</p>` : '<p class="hint">Nothing here this month.</p>');
+  return { top: tabs + strip, chart };
 }
 function qMonth() {
   const D = qmData(); if (!D.rows.length) return '<section class="card"><p>No dated activities.</p></section>';
@@ -83,14 +93,15 @@ function qMonth() {
   const tile = (v, l, c) => `<div class="qsc-t"><b style="color:${c || 'inherit'}">${fmtN(v)}</b><span>${l}</span></div>`;
   const opt = (vals, cur, k, lab) => `<label class="qm-sel"><span class="mut">${lab}</span><select data-qmf="${k}"><option value="">All</option>${vals.map(v => `<option ${v === cur ? 'selected' : ''}>${esc(v)}</option>`).join('')}</select></label>`;
   const locs = [...new Set(mrows.map(o => o.loc || '(no plot)'))].sort((a, b) => (a === '(no plot)') - (b === '(no plot)') || a.localeCompare(b)), fls = [...new Set(mrows.filter(o => !f.loc || (o.loc || '(no plot)') === f.loc).map(o => o.f ? o.f.label : '(no floor)'))].sort((a, b) => qscOrd(a) - qscOrd(b)), trs = [...new Set(mrows.map(o => o.tr || 'Other'))].sort();
-  const kinds = Object.entries(QM_KIND).map(([k, [l]]) => `<button class="qsc-f ${f.kinds.includes(k) ? 'on' : ''}" data-qmk="${k}">${l}</button>`).join('');
+  const kinds = Object.entries(QM_KIND).map(([k, [l, c]]) => `<button class="qm-k ${f.kinds.includes(k) ? 'on' : ''}" data-qmk="${k}" title="Show or hide – also the bar colour"><i style="background:${c}"></i>${l} <small>${fmtN(kc[k])}</small></button>`).join('');
+  const exp = '<div class="qm-exp"><button class="btn primary" data-qmx="xlsx">Export the month (Excel)</button><button class="btn" data-qmx="docx">Monthly look-ahead (Word)</button><span class="hint">Both use the month and the filters shown.</span></div>';
+  const B = view === 'board' ? qmBoard(D, i) : null;
   return `<div class="qs-ans" style="margin-bottom:14px"><p><b>What this page answers:</b> what is planned in each month? Pick a month on the chart (or ◂ ▸) to see what starts, what finishes and what carries on, as a list by plot, floor and zone, or as a board of floors and trades with the weeks of the month.</p></div>
   <section class="card"><div class="qm-head"><b>Activities in progress per month</b><span><button class="btn" data-qmstep="-1" ${i <= D.lo ? 'disabled' : ''}>◂ ${qmName(i - 1)}</button> <span class="qm-cur">${qmName(i, true)}</span> <button class="btn" data-qmstep="1" ${i >= D.hi ? 'disabled' : ''}>${qmName(i + 1)} ▸</button></span></div>${qmRibbon(D, i)}</section>
   <section class="card"><div class="qsc-tiles">${tile(mrows.length, 'activities planned to be worked on in ' + qmName(i, true))}${tile(kc.start + kc.both, 'start this month', QM_KIND.start[1])}${tile(kc.finish + kc.both, 'finish this month (' + fmtN(kc.both) + ' start and finish)', QM_KIND.finish[1])}${tile(kc.cont, 'run through the whole month', QM_KIND.cont[1])}</div>
-  <div class="qsc-fs" style="margin:12px 0 6px"><span class="mut" style="margin-right:6px">View</span><button class="qsc-f ${view === 'list' ? 'on' : ''}" data-qmview="list">Look-ahead list</button><button class="qsc-f ${view === 'board' ? 'on' : ''}" data-qmview="board">Month board</button></div>
-  <div class="qm-filt">${view === 'list' ? opt(locs, f.loc, 'loc', 'Plot') + opt(fls, f.floor, 'floor', 'Floor') + opt(trs, f.tr, 'tr', 'Trade') : ''}<span class="mut" style="margin:0 4px 0 6px">Show</span>${kinds}</div>
-  ${view === 'board' ? qmBoard(D, i) : qmList(D, i)}
-  <div class="qm-exp"><button class="btn primary" data-qmx="xlsx">Export the month (Excel)</button><button class="btn" data-qmx="docx">Monthly look-ahead (Word)</button><span class="hint">Both use the month and the filters shown.</span></div></section>`;
+  <div class="qm-bar"><span class="qm-seg"><button class="${view === 'list' ? 'on' : ''}" data-qmview="list">Look-ahead list</button><button class="${view === 'board' ? 'on' : ''}" data-qmview="board">Month board</button></span>
+    <span class="qm-show"><span class="qm-lbl">Show</span>${kinds}</span></div>
+  ${view === 'list' ? `<div class="qm-filt">${opt(locs, f.loc, 'loc', 'Plot') + opt(fls, f.floor, 'floor', 'Floor') + opt(trs, f.tr, 'tr', 'Trade')}</div>` + qmList(D, i) + exp + '</section>' : `${B.top}</section><section class="card">${B.chart}${exp}</section>`}`;
 }
 async function qmExport(kind) {
   const D = qmData(), i = S.qk.qmMonth, r = qmRange(i), list = (S.qk.qmView === 'board' ? qmMonthRows(D, i).filter(o => qmF().kinds.includes(qmKind(o, r))) : qmFiltered(D, i)).sort((a, b) => String(a.loc || '').localeCompare(String(b.loc || '')) || qscOrd(a.f ? a.f.label : '') - qscOrd(b.f ? b.f.label : '') || a.a - b.a);

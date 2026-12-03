@@ -1,3 +1,9 @@
+## v9.60 (2026-12-03) — By month board: new layout (mock-up B)
+- Month board re-arranged as mock-up B: one toolbar (Look-ahead list | Month board switch, and the Show buttons, which are also the colour legend and show how many of each type are in the month); plot tabs with their activity counts (they scroll sideways when there are many); a full-width strip of trades × floors (trades down, floors across, totals per trade and per floor); then the week chart full width in its own card with its title ("Building 134 · 1st floor · all trades · September 2027 · 25 activities") and its own Names width slider and Dates tick box.
+- The board opens on the floor with the most activities in the month. Each trade in the chart has its colour mark; a little more space between rows and before the dates.
+- The look-ahead list keeps its Plot / Floor / Trade filters under the toolbar.
+- Long names are cut to fit before the zone letter (no more overlap); on a phone the name column starts at 170 px (wider desktops at 300 px) until you set it.
+
 ## v9.59 (2026-12-03) — By month board: adjustable name column and dates on the chart
 - Month board (week chart): the activity-name column can be made wider or narrower, to show full names – with the "Name column" slider (140–700 px) or by dragging the handle beside the names. The bars take the room that is left.
 - Each bar now shows the activity's start and finish dates ("03 Sep – 21 Sep"; the year is added when it is not the month's year). They can be switched off with "Start and finish dates on the chart".
