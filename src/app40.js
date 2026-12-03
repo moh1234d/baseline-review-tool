@@ -1,4 +1,4 @@
-/* ===== APP PART 40 (v9.58): Quick review > By month =====
+/* ===== APP PART 40 (v9.58; name width and dates on the bars v9.59): Quick review > By month =====
    What is planned in each month. Option 1 – look-ahead list: a bar per month, then the month's activities by plot, floor and zone, each marked
    Starts / Finishes / Starts & finishes / Continues, with a bar of the part of the month it takes. Option 2 – month board: for one plot,
    floors × trades as a heat map; a cell (or a floor) opens its activities week by week. Excel and Word exports of the month. */
@@ -53,16 +53,24 @@ function qmBoard(D, i) {
     return `<td><button class="qm-c ${on ? 'on' : ''}" data-qmcell="${esc(fl)}|${esc(c)}" style="background:rgba(11,122,117,${(a * 0.78).toFixed(2)});color:${a > 0.5 ? '#fff' : 'var(--ink)'}" ${v ? '' : 'disabled'}>${v || '·'}</button></td>`; }).join('')}<td class="mut" style="text-align:center">${cols.reduce((s, c) => s + (m.get(fl + '|' + c) || 0), 0)}</td></tr>`).join('')}</table></div><p class="hint">Darker = more activities in the month. Click a cell, or a floor for all its trades.</p>`;
   const sel = P.filter(o => (o.f ? o.f.label : '(no floor)') === cell.floor && (!cell.tr || trOf(o) === cell.tr)).sort((a, b) => a.a - b.a);
   /* weeks of the month */
-  const d = r[1] - r[0] + 1, W = 560, X0 = 240, wk = [], last = new Date(r[1] * 864e5).getUTCDate(); for (let s = 1, n = 1; s <= last; s += 7, n++) wk.push([n, s, Math.min(last, s + 6)]);
+  /* v9.59: the name column can be made wider or narrower (slider or drag the handle), and each bar shows its start and finish dates; both saved with the project */
+  const cfg = S.cfg.qm = S.cfg.qm || {}, NW = Math.max(140, Math.min(700, +cfg.nameW || 240)), showD = cfg.dates !== false, DW = showD ? 132 : 0;
+  const avail = S.qk.qmAvail || 760, d = r[1] - r[0] + 1, X0 = NW + 10, W = Math.max(240, Math.min(900, avail - X0 - 24 - DW - 4)), VW = X0 + W + 24 + DW, wk = [], last = new Date(r[1] * 864e5).getUTCDate(); for (let s = 1, n = 1; s <= last; s += 7, n++) wk.push([n, s, Math.min(last, s + 6)]);
   const byT = new Map(); sel.forEach(o => { const k = o.tr || 'Other'; let a = byT.get(k); if (!a) byT.set(k, a = []); a.push(o); });
+  const yr = Math.floor(i / 12), dShort = v => { const x = new Date(v * 864e5); return String(x.getUTCDate()).padStart(2, '0') + ' ' + QM_MN[x.getUTCMonth()] + (x.getUTCFullYear() !== yr ? ' ' + String(x.getUTCFullYear()).slice(2) : ''); };
+  const maxCh = Math.max(8, Math.floor((NW - 34) / 6.2));
   let y = 44; const H = 44 + [...byT.values()].reduce((s, a) => s + a.length * 20 + 30, 0) + 6;
-  let g = `<svg class="qm-wk" viewBox="0 0 ${X0 + W + 24} ${H}" width="100%" preserveAspectRatio="xMinYMin meet" style="max-width:${X0 + W + 24}px">`;
+  let g = `<svg class="qm-wk" viewBox="0 0 ${VW} ${H}" width="${VW}" height="${H}">`;
   wk.forEach(([n, s, e]) => { const x = X0 + (s - 1) / d * W; g += `<line x1="${x}" x2="${x}" y1="28" y2="${H}" stroke="var(--line)"/><text x="${x + 4}" y="22" font-size="11" fill="var(--mut)">W${n} · ${s}–${e}</text>`; });
-  for (const [t, a] of byT) { g += `<rect x="0" y="${y - 15}" width="${X0 + W + 24}" height="22" fill="var(--chip)"/><text x="6" y="${y}" font-size="12" font-weight="700" fill="var(--ink)">${esc(t)} · ${a.length}</text>`; y += 26;
+  if (showD) g += `<text x="${X0 + W + 24}" y="22" font-size="11" fill="var(--mut)">Start – finish</text>`;
+  for (const [t, a] of byT) { g += `<rect x="0" y="${y - 15}" width="${VW}" height="22" fill="var(--chip)"/><text x="6" y="${y}" font-size="12" font-weight="700" fill="var(--ink)">${esc(t)} · ${a.length}</text>`; y += 26;
     for (const o of a) { const k = qmKind(o, r), c = QM_KIND[k][1], s0 = Math.max(o.a, r[0]), e0 = Math.min(o.e, r[1]), x = X0 + (s0 - r[0]) / d * W, w = Math.max(4, (e0 - s0 + 1) / d * W), nm = qmShort(o.t.name);
-      g += `<g><title>${esc(o.t.code || '')} ${esc(o.t.name)} · ${E.fmtDate(o.a)} → ${E.fmtDate(o.e)}</title><text x="6" y="${y}" font-size="11.5" fill="var(--ink)">${esc(nm.length > 32 ? nm.slice(0, 31) + '…' : nm)}</text>${o.z ? `<text x="${X0 - 26}" y="${y}" font-size="10" fill="var(--mut)">${esc(String(o.z).replace(/^zone\s*/i, '').slice(0, 3))}</text>` : ''}<rect x="${x}" y="${y - 10}" width="${w}" height="12" rx="3" fill="${c}"/>${o.a < r[0] ? `<text x="${X0 - 9}" y="${y}" font-size="10" fill="${c}">◂</text>` : ''}${o.e > r[1] ? `<text x="${X0 + W + 4}" y="${y}" font-size="10" fill="${c}">▸</text>` : ''}</g>`; y += 20; }
+      g += `<g><title>${esc(o.t.code || '')} ${esc(o.t.name)} · ${E.fmtDate(o.a)} → ${E.fmtDate(o.e)}</title><text x="6" y="${y}" font-size="11.5" fill="var(--ink)">${esc(nm.length > maxCh ? nm.slice(0, maxCh - 1) + '…' : nm)}</text>${o.z ? `<text x="${NW - 26}" y="${y}" font-size="10" fill="var(--mut)">${esc(String(o.z).replace(/^zone\s*/i, '').slice(0, 3))}</text>` : ''}<rect x="${x}" y="${y - 10}" width="${w}" height="12" rx="3" fill="${c}"/>${o.a < r[0] ? `<text x="${X0 - 9}" y="${y}" font-size="10" fill="${c}">◂</text>` : ''}${o.e > r[1] ? `<text x="${X0 + W + 4}" y="${y}" font-size="10" fill="${c}">▸</text>` : ''}${showD ? `<text x="${X0 + W + 24}" y="${y}" font-size="11" fill="var(--ink)">${dShort(o.a)} – ${dShort(o.e)}</text>` : ''}</g>`; y += 20; }
     y += 4; }
   g += '</svg>';
+  const ctl = `<div class="qm-ctl"><label><span class="mut">Name column</span><input type="range" min="140" max="700" step="10" value="${NW}" data-qmnw="1"> <span class="mut" data-qmnwv="1">${NW}px</span></label><label><input type="checkbox" data-qmdates="1" ${showD ? 'checked' : ''}> Start and finish dates on the chart</label><span class="hint">or drag the handle beside the names</span></div>`;
+  setTimeout(() => { const el = document.querySelector('.qm-wkwrap'); if (!el) return; const w = el.clientWidth; if (w > 200 && Math.abs(w - (S.qk.qmAvail || 0)) > 24) { S.qk.qmAvail = w; qRenderTab(); } }, 0);   // the bars take the room the names leave
+  g = ctl + `<div class="qm-wkwrap"><div class="qm-drag" data-qmdrag="1" style="left:${NW}px" title="Drag to widen or narrow the activity names"></div>${g}</div>`;
   const leg = Object.values(QM_KIND).map(([l, c]) => `<span><i style="background:${c}"></i>${l}</span>`).join('');
   return `<div class="qm-locs">${locs.map(l => `<button class="qsc-f ${l === loc ? 'on' : ''}" data-qmloc="${esc(l)}">${esc(l)}</button>`).join('')}</div>
     <div class="qm-board"><div>${mat}</div><div><b>${esc(loc)} · ${esc(cell.floor)}${cell.tr ? ' · ' + esc(cell.tr) : ''} · ${qmName(i, true)} · ${fmtN(sel.length)} activit${sel.length === 1 ? 'y' : 'ies'}</b><div class="qm-leg">${leg}</div>${sel.length ? g : '<p class="hint">Nothing here this month.</p>'}<p class="hint">◂ started before the month · ▸ carries on after it.</p></div></div>`;
@@ -118,4 +126,13 @@ document.addEventListener('click', async e => {
   else if ((b = t.closest('[data-qmcell]'))) { const [fl, tr] = b.dataset.qmcell.split('|'); S.qk.qmCell = { loc: S.qk.qmLoc, floor: fl, tr }; qRenderTab(); }
   else if ((b = t.closest('[data-qmx]'))) { try { await qmExport(b.dataset.qmx); toast(b.dataset.qmx === 'xlsx' ? 'Month exported to Excel' : 'Monthly look-ahead created', 'ok'); } catch (err) { console.error(err); toast(err.message, 'bad'); } }
 });
-document.addEventListener('change', e => { const el = e.target; if (el.dataset && el.dataset.qmf && S.step === 'quick') { const f = qmF(); f[el.dataset.qmf] = el.value; if (el.dataset.qmf === 'loc') f.floor = ''; qRenderTab(); } });
+const qmSetNW = v => { S.cfg.qm = S.cfg.qm || {}; S.cfg.qm.nameW = Math.max(140, Math.min(700, Math.round(v / 10) * 10)); autosave(); qRenderTab(); };
+document.addEventListener('input', e => { const el = e.target; if (el.dataset && el.dataset.qmnw && S.step === 'quick') { const d = document.querySelector('.qm-drag'), l = document.querySelector('[data-qmnwv]'); if (d) d.style.left = el.value + 'px'; if (l) l.textContent = el.value + 'px'; } });
+document.addEventListener('pointerdown', e => {
+  const h = e.target.closest && e.target.closest('[data-qmdrag]'); if (!h || S.step !== 'quick') return; e.preventDefault();
+  const wrap = h.parentElement, x0 = e.clientX, l0 = parseFloat(h.style.left) || 240; h.classList.add('on'); try { h.setPointerCapture(e.pointerId); } catch (err) { }
+  const mv = ev => { const v = Math.max(140, Math.min(700, l0 + ev.clientX - x0)); h.style.left = v + 'px'; const l = document.querySelector('[data-qmnwv]'); if (l) l.textContent = Math.round(v) + 'px'; };
+  const up = ev => { h.removeEventListener('pointermove', mv); h.removeEventListener('pointerup', up); h.removeEventListener('pointercancel', up); qmSetNW(l0 + ev.clientX - x0); };
+  h.addEventListener('pointermove', mv); h.addEventListener('pointerup', up); h.addEventListener('pointercancel', up);
+});
+document.addEventListener('change', e => { const el = e.target; if (el.dataset && el.dataset.qmnw && S.step === 'quick') { qmSetNW(+el.value); return; } if (el.dataset && el.dataset.qmdates && S.step === 'quick') { S.cfg.qm = S.cfg.qm || {}; S.cfg.qm.dates = el.checked; autosave(); qRenderTab(); return; } if (el.dataset && el.dataset.qmf && S.step === 'quick') { const f = qmF(); f[el.dataset.qmf] = el.value; if (el.dataset.qmf === 'loc') f.floor = ''; qRenderTab(); } });

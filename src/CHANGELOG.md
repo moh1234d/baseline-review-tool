@@ -1,3 +1,8 @@
+## v9.59 (2026-12-03) — By month board: adjustable name column and dates on the chart
+- Month board (week chart): the activity-name column can be made wider or narrower, to show full names – with the "Name column" slider (140–700 px) or by dragging the handle beside the names. The bars take the room that is left.
+- Each bar now shows the activity's start and finish dates ("03 Sep – 21 Sep"; the year is added when it is not the month's year). They can be switched off with "Start and finish dates on the chart".
+- Both settings are saved with the project.
+
 ## v9.58 (2026-12-03) — Quick review: By month (look-ahead list and month board)
 - New Quick review tab "By month": what is planned in each month. A bar per month shows how many activities are in progress (data date marked); click a month or use ◂ ▸.
 - Tiles for the month: activities worked on, starting, finishing (and starting and finishing in the month), running through the whole month.

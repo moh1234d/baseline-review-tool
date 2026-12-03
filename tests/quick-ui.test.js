@@ -86,6 +86,10 @@ const DIST = path.join(__dirname, '..', 'dist', 'index.html'), f = (name, txt) =
   ok(mo.bars >= 3 && mo.rows >= 5 && /March 2026/.test(mo.tiles), 'By month: a bar per month and the March 2026 activities listed: ' + JSON.stringify(mo));
   await p.click('[data-qmview="board"]'); await p.waitForTimeout(200);
   ok(await p.evaluate(() => document.querySelectorAll('.qm-c').length >= 1 && !!document.querySelector('.qm-wk')), 'month board: floors x trades and the weeks of the month');
+  await p.evaluate(() => { const el = document.querySelector('[data-qmnw]'); el.value = '420'; el.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(200);
+  ok(await p.evaluate(() => S.cfg.qm.nameW === 420 && parseFloat(document.querySelector('.qm-drag').style.left) === 420 && /\d{2} \w{3} – \d{2} \w{3}/.test(document.querySelector('.qm-wk').textContent)), 'month board: the name column width is adjustable and saved; start – finish dates on the chart');
+  await p.evaluate(() => { const el = document.querySelector('[data-qmdates]'); el.checked = false; el.dispatchEvent(new Event('change', { bubbles: true })); }); await p.waitForTimeout(200);
+  ok(await p.evaluate(() => S.cfg.qm.dates === false && !/Start – finish/.test(document.querySelector('.qm-wk').textContent)), 'the dates can be switched off');
   const [md] = await Promise.all([p.waitForEvent('download'), p.click('[data-qmx="xlsx"]')]); ok(/_Activities_Mar_2026_v\d+\.\d+\.xlsx$/.test(md.suggestedFilename()), 'the month exports to Excel: ' + md.suggestedFilename());
   ok(!errs.length, 'no page errors: ' + errs.join(' | '));
   await b.close(); console.log('quick ui: ' + n + ' checks passed');
