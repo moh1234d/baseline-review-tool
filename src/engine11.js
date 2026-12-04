@@ -11,6 +11,7 @@ E.STRUCT_TRADES = [
   ['Dry utilities (power & ICT)', 'duct bank|substation|fib(?:er|re)'],
   ['Structure (RC)', 'concrete|rebar|reinforc|formwork|shuttering|slab\\b|raft|footing|shear|column|retaining|blinding|cast ?#'],
   ['Earthworks', 'excavat|backfill|earth ?work|compaction|dewater'],
+  ['HVAC', '(?:chilled|chw|hvac|duct)[^|]*insulation|insulation[^|]*(?:chilled|chw|hvac|duct)'],
   ['Waterproofing & insulation', 'waterproof|insulation|termite|damp ?proof'],
   ['Masonry', 'mason|block ?work|brick'],
   ['Plaster & screed', 'plaster|render|screed'],
@@ -22,8 +23,8 @@ E.STRUCT_TRADES = [
   ['Joinery & FF&E', 'joinery|wood|cabinet|wardrobe|vanity|furniture|kitchen|wallpaper|oak'],
   ['Metalwork', 'steel|metal|handrail|balustrade|railing|stair|canopy|pergola'],
   ['HVAC', 'hvac|duct|chilled|\\bfcu|\\bahu|split|\\bvrf|ventilat|damper|air condition'],
-  ['Plumbing, drainage & fire fighting', 'plumb|drain|sanit|water supply|potable|sewer|pipe|leakage|sprinkler|fire ?fight|hydrant'],
-  ['Electrical', 'electric|cable|conduit|wiring|lighting|\\bdb\\b|panel|earthing|socket|switch|generator|transformer|\\blv\\b|\\bmv\\b'],
+  ['Plumbing, drainage & fire fighting', 'plumb|drain|sanit|water supply|potable|sewer|pipe|leakage|sprinkler|fire ?fight|hydrant|riser|valve|hose reel|extinguisher|fire pump|water tank'],
+  ['Electrical', 'electric|cable|conduit|wiring|\\bwires?\\b|wire pull|lighting|\\bdb\\b|panel|earthing|socket|switch|generator|transformer|\\blv\\b|\\bmv\\b'],
   ['ELV / low current', '\\bict|telecom|\\bdata\\b|cctv|fire alarm|access control|\\bbms|\\bpa\\b|audio|intercom|structured cabling'],
   ['Lifts', 'lift|elevator|escalator'],
   ['Landscape & external', 'landscape|hardscape|softscape|irrigat|paving|interlock|kerb|asphalt|road|sign|external']

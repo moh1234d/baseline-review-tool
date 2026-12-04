@@ -78,4 +78,15 @@ const assert=require('assert');let n=0;const eq=(name,got,want)=>{assert.strictE
  eq('SS: no fake recovery on the successor',r('Y').own,0);
  eq('the real delay stays where it entered',r('Z').own,5);
 }
+
+{ // v9.63 MEP fix steps: first fix = risers, pipes, laterals, conduits, trays; second fix = valves, pipe insulation, wire pulling; final fix = sprinkler heads, devices, panels
+ const st=E.seqSteps({}),stp=n=>{for(const [k,,rx] of st) if(rx.test(n)) return k;return null};
+ const T=[['Fire fighting risers installation','firstfix'],['FF pipes installation Floor 3','firstfix'],['Laterals installation Level 2','firstfix'],['Conduits installation','firstfix'],['Cable trays installation','firstfix'],
+  ['Valves installation chilled water','secondfix'],['Chilled water pipes insulation','secondfix'],['Wire pulling Level 2','secondfix'],
+  ['Sprinkler heads installation','finalfix'],['Sprinkler pipes installation','firstfix'],['Devices installation','finalfix'],['Distribution panel installation','finalfix'],
+  ['Roof insulation','roofin'],['Ceiling panels installation','ceil'],['Install Pipes for IRR-L1 HDPE','null'],['Storm water pipes laying','null']];
+ T.forEach(([n,w])=>eq('v9.63 step: '+n,String(stp(n)),w));
+ eq('v9.63 trade: chilled water pipe insulation is HVAC',(E.STRUCT_TRADES.find(r=>new RegExp(r[1],'i').test('Chilled water pipes insulation'))||[])[0],'HVAC');
+ eq('v9.63 a saved older step list takes the new first fix',E.seqStepList({structure:{seq:{steps:E.SEQ_STEPS.map(x=>x.slice(0,3))}}}).find(x=>x[0]==='firstfix')[2].includes('laterals'),true);
+}
 console.log(n+' checks passed');

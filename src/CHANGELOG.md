@@ -1,3 +1,13 @@
+## v9.63 (2026-12-04) — Recognition: MEP first, second and final fix from the XER collection scan
+- Built from the Phase 0 scan of 15 projects (about 159,000 activities): the most frequent words the step detection missed, checked with the planner.
+- First fix now also takes risers, laterals and pipes installation (with conduits, trays and containment as before). Second fix: valves, pipe and chilled-water insulation, wire / cable pulling. Final fix: sprinkler heads, devices, panels and distribution boards (panels only when installed and not ceiling, ACP or wall panels).
+- Sprinklers with pipe words (pipes, risers, laterals, drops) stay first fix; sprinkler heads are final fix.
+- External networks are not read as MEP fixes: names with sewer, storm, manhole, trench, backfill, road, culvert, irrigation, TSE, network, chamber, pipeline, hydrant, HDPE, GRP, MH, plantation, excavation, surveying or bedding are left out. A bare "Install Pipes" still counts as first fix.
+- Trade: chilled-water / duct insulation goes to HVAC (not Waterproofing & insulation); risers, valves, hose reels, extinguishers, fire pumps and water tanks go to Plumbing, drainage & fire fighting; "wire" and "wire pull" go to Electrical.
+- Step recognition on the 15 projects (before → after): Jumaira 2 62 → 77%, Final Rev 02 58 → 74%, C71 63 → 73%, JWM 41 → 53%, P0076 31 → 48%, 120 project 53 → 61%, Cluster D2 58 → 65%; unchanged on Hilton, BR Rev 2 and Plot 4.
+- A saved step list keeps the planner's edits, except the three MEP steps (first, second, final fix), which take the new keywords once (edit them again in Step keywords if needed). Trade keywords are not replaced.
+- What it changes in a review: more activities now belong to a step, so rules that were silent can now find something (Cluster D2: C2 15 → 27 places; Hilton: C6 19 → 21, C9 3 → 1).
+
 ## v9.62 (2026-12-04) — Build sequence: standard logic library, standard vs programme (mock-ups B and C)
 - New views on Quick review → Build sequence: "Standard vs programme – cards" (B) and "– matrix" (C). For every trade pair the standard relation (from the library) is shown next to how the programme actually links the two trades: FS / SS / FF counts, median lags, places linked, and a match – Same, Stricter (FS where overlap is allowed), Looser, Lag short, Partly linked, No link.
 - The library: every rule now has a standard relation (FS, SS with a matching FF, or FF, with lags in working days) and a reason. Edit it on a card or in the matrix side panel ("Save to library"; "Back to the default"). Saved in the project's rule set.
