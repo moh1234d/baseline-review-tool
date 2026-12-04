@@ -83,10 +83,23 @@ const assert=require('assert');let n=0;const eq=(name,got,want)=>{assert.strictE
  const st=E.seqSteps({}),stp=n=>{for(const [k,,rx] of st) if(rx.test(n)) return k;return null};
  const T=[['Fire fighting risers installation','firstfix'],['FF pipes installation Floor 3','firstfix'],['Laterals installation Level 2','firstfix'],['Conduits installation','firstfix'],['Cable trays installation','firstfix'],
   ['Valves installation chilled water','secondfix'],['Chilled water pipes insulation','secondfix'],['Wire pulling Level 2','secondfix'],
-  ['Sprinkler heads installation','finalfix'],['Sprinkler pipes installation','firstfix'],['Devices installation','finalfix'],['Distribution panel installation','finalfix'],
+  ['Sprinkler heads installation','finalfix'],['Sprinkler pipes installation','firstfix'],['Devices installation','finalfix'],['Distribution panel installation','secondfix'],
   ['Roof insulation','roofin'],['Ceiling panels installation','ceil'],['Install Pipes for IRR-L1 HDPE','null'],['Storm water pipes laying','null']];
  T.forEach(([n,w])=>eq('v9.63 step: '+n,String(stp(n)),w));
  eq('v9.63 trade: chilled water pipe insulation is HVAC',(E.STRUCT_TRADES.find(r=>new RegExp(r[1],'i').test('Chilled water pipes insulation'))||[])[0],'HVAC');
  eq('v9.63 a saved older step list takes the new first fix',E.seqStepList({structure:{seq:{steps:E.SEQ_STEPS.map(x=>x.slice(0,3))}}}).find(x=>x[0]==='firstfix')[2].includes('laterals'),true);
+}
+
+{ // v9.64 MEP first fix by place (walls / ceiling / floor), panels second fix, lift and ceiling-rose errors
+ const st=E.seqSteps({}),stp=n=>{for(const [k,,rx] of st) if(rx.test(n)) return k;return null};
+ [['Concealed conduits in block walls','ffwall'],['Cutting & chasing in block walls','ffwall'],['Install PVC Conduit in Wall (G.F)','ffwall'],['High level cable trays','ffceil'],['Fire fighting pipes above ceiling','ffceil'],
+  ['Installation of Conduits&Boxes in Slab','fffloor'],['Under floor conduits','fffloor'],['Cable trays installation','firstfix'],['Wet A. Screed under Floor Ceramic Tiles','screed'],['Install False Ceiling 1st stage (Grid Installation)','ceil'],
+  ['MDB installation','secondfix'],['ATS Panel Installation','secondfix'],['Installation of Distribution Boards','secondfix'],['Devices installation','finalfix'],['Ceiling Rose & Flexible Drops','secondfix'],['Sewage Lift Pump Installation & Piping','firstfix'],['Lift installation','liftinst']]
+  .forEach(([n,w])=>eq('v9.64 step: '+n,String(stp(n)),w));
+ const R=new Map(E.SEQ_RULES.map(r=>[r.id,r]));
+ eq('v9.64 C2 checks in-wall first fix before plaster',R.get('C2').pred.join(),'firstfix,ffwall');
+ eq('v9.64 C6 checks ceiling first fix before the ceiling',R.get('C6').pred.join(),'firstfix,ffceil');
+ eq('v9.64 C29 floor first fix before screed',R.get('C29').succ.join(),'screed');
+ eq('v9.64 saved step list gets the new places',E.seqStepList({structure:{seq:{steps:E.SEQ_STEPS.filter(x=>!/^ff/.test(x[0])).map(x=>x.slice(0,3))}}}).findIndex(x=>x[0]==='ffwall')<E.seqStepList({structure:{seq:{steps:E.SEQ_STEPS.filter(x=>!/^ff/.test(x[0])).map(x=>x.slice(0,3))}}}).findIndex(x=>x[0]==='firstfix'),true);
 }
 console.log(n+' checks passed');

@@ -30,3 +30,4 @@
 | v9.61 OFFLINE R01 | 2026-12-03 | By month board: budget on the bars, share-of-budget column, Budget tick box and sort by budget; budget columns in the month's Excel export |
 | v9.62 OFFLINE R01 | 2026-12-04 | Build sequence: standard logic library – standard vs programme cards (B) and matrix (C), check against standard / programme, lag check, rule changes and 15 new rules from the best-practice review |
 | v9.63 OFFLINE R01 | 2026-12-04 | Recognition: MEP first / second / final fix (risers, pipes, valves, pipe insulation, wire pulling, sprinkler heads, devices, panels); includes v9.62 |
+| v9.64 OFFLINE R01 | 2026-12-04 | MEP first fix by place (walls / ceiling / floor), rules C28 and C29, panels as second fix, lift-pump and ceiling-rose fixes; includes v9.62 and v9.63 |

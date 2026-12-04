@@ -1,10 +1,19 @@
+## v9.64 (2026-12-04) — Recognition: MEP first fix by place (walls, ceiling, floor); panels are second fix
+- MEP first fix now has three places, as the planner defined them: walls (in-wall – chasing, concealed conduits and pipes, back boxes), ceiling (high level – piping, ducts, trays and conduits above the ceiling) and floor (in slab / under floor). Conduits and trays with no place word stay general MEP first fix.
+- Rules follow the place: C2 checks only in-wall (and general) first fix before plaster; C6 checks ceiling-level (and general) first fix before the ceiling; C1 block work → first fix covers walls, ceiling and general.
+- New rules: C28 plaster → first fix at ceiling level (shown as "check"; Al Habtoor manual and 11 of 13 sample projects put high-level services after plaster) and C29 first fix in the floor → screed.
+- Panels, distribution boards, MDB / SMDB / MCC / ATS and LV panels are now MEP second fix (were final fix in v9.63). Devices and sprinkler heads stay final fix.
+- Fixed: "Sewage lift pump" is no longer read as a lift; "Ceiling rose & flexible drops" is electrical second fix, not ceiling.
+- Effect on the sample projects: many in-wall and high-level activities move from general first fix to their place (e.g. Hilton 4,182 ceiling-level, Emiral 780 in-wall). Rule C9 (plaster → second fix) finds fewer items where panels were wrongly final fix; C28 and C29 find new places (BR Rev 2: 29 and 49).
+- Saved step lists get the three new steps in their default place; saved rule sets take the new C1, C2 and C6 once.
+
 ## v9.63 (2026-12-04) — Recognition: MEP first, second and final fix from the XER collection scan
 - Built from the Phase 0 scan of 15 projects (about 159,000 activities): the most frequent words the step detection missed, checked with the planner.
 - First fix now also takes risers, laterals and pipes installation (with conduits, trays and containment as before). Second fix: valves, pipe and chilled-water insulation, wire / cable pulling. Final fix: sprinkler heads, devices, panels and distribution boards (panels only when installed and not ceiling, ACP or wall panels).
 - Sprinklers with pipe words (pipes, risers, laterals, drops) stay first fix; sprinkler heads are final fix.
 - External networks are not read as MEP fixes: names with sewer, storm, manhole, trench, backfill, road, culvert, irrigation, TSE, network, chamber, pipeline, hydrant, HDPE, GRP, MH, plantation, excavation, surveying or bedding are left out. A bare "Install Pipes" still counts as first fix.
 - Trade: chilled-water / duct insulation goes to HVAC (not Waterproofing & insulation); risers, valves, hose reels, extinguishers, fire pumps and water tanks go to Plumbing, drainage & fire fighting; "wire" and "wire pull" go to Electrical.
-- Step recognition on the 15 projects (before → after): Jumaira 2 62 → 77%, Final Rev 02 58 → 74%, C71 63 → 73%, JWM 41 → 53%, P0076 31 → 48%, 120 project 53 → 61%, Cluster D2 58 → 65%; unchanged on Hilton, BR Rev 2 and Plot 4.
+- Step recognition on the 15 projects (before → after): Jumaira 2 62 → 77%, Final Rev 02 58 → 74%, C71 63 → 73%, JWM 41 → 53%, P0076 31 → 37% (corrected in v9.64: an earlier count included road and utility pipes that are now excluded), 120 project 53 → 61%, Cluster D2 58 → 65%; unchanged on Hilton, BR Rev 2 and Plot 4.
 - A saved step list keeps the planner's edits, except the three MEP steps (first, second, final fix), which take the new keywords once (edit them again in Step keywords if needed). Trade keywords are not replaced.
 - What it changes in a review: more activities now belong to a step, so rules that were silent can now find something (Cluster D2: C2 15 → 27 places; Hilton: C6 19 → 21, C9 3 → 1).
 
