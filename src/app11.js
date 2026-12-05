@@ -109,6 +109,7 @@ async function dlReport() {
     ch.push(P(' ', { p: { spacing: { after: 40 } } }));
   }
 
+  try { dlRcWord(ch, H2, grid, P); } catch (e) { console.error(e); }
   /* 2 method */
   ch.push(H1('2. Scope and method'));
   ch.push(P(r.mode === 'A' ? `We compared the baseline with the current progress update. Working back from “${T.name}”, we followed the chain of activities that actually controls the finish date (the driving path) in the update, then checked how far each of those activities has moved against the baseline.` : `We took the updates in date order and looked at each period between two consecutive schedules on its own. At the start of every window we found the driving path to “${T.name}”, and measured only what moved during that window. This shows when each delay happened, and it copes with the critical path changing from one update to the next.`));

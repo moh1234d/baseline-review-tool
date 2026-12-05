@@ -39,3 +39,4 @@
 | v9.71 OFFLINE R01 | 2026-12-05 | Productivity bank data v4 with Azmeel Addendum 2 (47 activities added, 18 held); includes v9.67–v9.70 |
 | v9.72 OFFLINE R01 | 2026-12-05 | Google Drive: fingerprint check before every upload, source files once per project, one Drive job at a time, duplicate finder with move to trash |
 | v9.73 OFFLINE R01 | 2026-12-05 | Lead times editable (days), Material unit column renamed |
+| v9.74 OFFLINE R01 | 2026-12-06 | Delay analysis › Root causes (ranked origins, chain card), cause types and owners in Setup |

@@ -107,7 +107,7 @@ async function qkSave(kind) {
     if (S.orig.xer && kind !== 'cmp') b.files.xer = await b64(S.orig.xer);
     if (S.cmp.A) b.files.cmpA = await b64(S.cmp.A.file); if (S.cmp.B) b.files.cmpB = await b64(S.cmp.B.file);
     if (S.dl.base && kind !== 'cmp') b.files.dlBase = await b64(S.dl.base.file); if (S.dl.ups.length && kind !== 'cmp') { b.files.dlUps = []; for (const u of S.dl.ups) b.files.dlUps.push(await b64(u.file)); }
-    b.dl = { mode: S.dl.mode, target: S.dl.target, n: S.dl.n, min: S.dl.min, tags: S.dl.tags }; if (S.step === 'delay') b.step = 'delay';
+    b.dl = { mode: S.dl.mode, target: S.dl.target, n: S.dl.n, min: S.dl.min, tags: S.dl.tags, rc: S.dl.rc || {} }; if (S.step === 'delay') b.step = 'delay';
     if (!b.files.xer && !b.files.cmpA && !b.files.cmpB && !b.files.dlBase && !(b.files.dlUps && b.files.dlUps.length)) { toast('Nothing to save yet – load an XER first.', 'bad'); return; }
     const blob = await gzipStr(JSON.stringify(b)); const nm1 = s => String(s || '').replace(/\.xer$/i, '').replace(/[^\w.-]+/g, '_').slice(0, 40); download(blob, kind === 'cmp' ? (S.cfg.projectName || 'Project') + '_Comparison_' + nm1(S.cmp.A.name) + '_vs_' + nm1(S.cmp.B.name) + '_' + new Date().toISOString().slice(0, 10) + '.brtq' : (S.cfg.projectName || 'Project') + '_quick.brtq'); toast((kind === 'cmp' ? 'Comparison saved (' : 'Project saved (') + (blob.size / 1048576).toFixed(1) + ' MB) – includes the XER file(s)' + (kind === 'cmp' ? ', settings and any Claude review. Use “Open saved comparison” to recall it.' : '.'), 'ok');
   } catch (e) { console.error(e); toast(e.message, 'bad'); }
@@ -125,7 +125,7 @@ async function qkOpen(file) {
     if (b.files.cmpB) { const f = unb64(b.files.cmpB); const txt = new TextDecoder('windows-1252').decode(await readBuf(f)); S.cmp.B = { M: E.buildModel(E.parseXER(txt)), name: f.name, file: f }; }
     if (S.cmp.A && S.cmp.B) S.cmp.res = E.compare(S.cmp.A.M, S.cmp.B.M, { nearCrit: S.cfg.nearCrit, cfg: S.cfg });
     if (b.dl) {
-      S.dl = Object.assign({ base: null, ups: [], res: null, open: {}, upSel: '' }, { mode: b.dl.mode || 'A', target: b.dl.target || '', n: b.dl.n || 3, min: b.dl.min || 3, tags: b.dl.tags || {} });
+      S.dl = Object.assign({ base: null, ups: [], res: null, open: {}, upSel: '' }, { mode: b.dl.mode || 'A', target: b.dl.target || '', n: b.dl.n || 3, min: b.dl.min || 3, tags: b.dl.tags || {}, rc: b.dl.rc || {} });
       const rd = async f => { const txt = new TextDecoder('windows-1252').decode(await readBuf(f)); return { M: E.buildModel(E.parseXER(txt)), name: f.name, file: f }; };
       if (b.files.dlBase) S.dl.base = await rd(unb64(b.files.dlBase)); for (const x of (b.files.dlUps || [])) S.dl.ups.push(await rd(unb64(x)));
       S.dl.ups.sort((a, c) => (a.M.dataDate || 0) - (c.M.dataDate || 0)); S.step = 'delay'; runDl();

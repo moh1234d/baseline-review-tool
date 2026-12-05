@@ -29,8 +29,8 @@ const ASSESS = {
     ['Background loading', 'Loading and parsing a large XER still briefly freezes the page.']
   ],
   enhance: [
-    ['High', 'S', 'Root-cause table', 'Walk back from completion to the first activity that slipped on its own; rank origins by project days explained.'],
-    ['High', 'S', 'Cause type and owner map', 'Classify origins (design/approval, procurement, access, resources/productivity, scope change, authority, logic change) and map to an owner; editable in Setup.'],
+    ['Done', 'v9.74', 'Root-cause table', 'Delay analysis › Root causes: origins across all windows ranked by days explained, with the chain each one drove to the finish.'],
+    ['Done', 'v9.74', 'Cause type and owner map', 'Suggested cause type per origin, default owner per type in Setup › Delay cause types and owners; both changeable per origin.'],
     ['High', 'M', 'Windows over many updates', 'Load baseline + all updates; per window: driving path, critical-path change, origins; cumulative delay register.'],
     ['High', 'M', 'Half-step split', 'Apply progress only, then revisions, to show performance delay vs re-planning delay.'],
     ['High', 'S', 'Hidden-change valuation', 'Days of completion “recovered” by cut durations, deleted logic, constraints, calendar or lag changes.'],
@@ -61,7 +61,7 @@ const ASSESS = {
 function viewAssess() {
   const tab = S.asTab || 'all', sec = (k, title, sub, body) => (tab === 'all' || tab === k) ? `<section class="card as-${k}"><h2>${title}</h2><p class="hint" style="margin-top:-4px">${sub}</p>${body}</section>` : '';
   const li = (a, chip) => `<li>${chip || ''}<b>${esc(a[0])}</b><span>${esc(a[1])}</span>${a[2] ? `<em>Sends: ${esc(a[2])}</em>` : ''}</li>`;
-  const pri = { High: 'bad', Medium: 'info', Low: '' };
+  const pri = { High: 'bad', Medium: 'info', Low: '', Done: 'ok' };
   const tabs = [['all', 'All'], ['does', 'Does'], ['doesnt', 'Does not'], ['enhance', 'Enhance'], ['ai', 'AI']];
   $('#main').classList.add('wide');
   $('#main').innerHTML = `<div class="as-wrap"><header class="ph"><h1>Tool assessment <span class="chip info">v${esc(E.VERSION)}</span></h1><p>What this version does, what it does not do yet, how to enhance it, and where AI can make the results more accurate. Kept in one place so it is easy to find.</p></header>

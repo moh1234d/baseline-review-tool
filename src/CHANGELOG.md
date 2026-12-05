@@ -1,3 +1,11 @@
+## v9.74 (2026-12-06) — Delay analysis: root causes, cause types and owners (layouts A + C)
+- New "Root causes" section at the top of the Delay analysis results (Option A and B): every origin – an activity on the driving path that added delay on its own, not carried from a predecessor – merged across windows and ranked by days of finish delay it explains, with the cumulative share and how many activities it delayed. A check line reconciles: delay added − recovered ± other = finish movement.
+- Click a row (layout C): the chain the origin drove to the finish, why it is an origin, the tool's mechanical cause, and an evidence / letter reference field.
+- Cause type per origin, suggested from words in the activity name / WBS, else from how it slipped (duration growth → Resources and productivity, logic changed → Logic change and re-planning, marked "to review"); "Not classified" when nothing fits. Owner = the cause type's default owner; you can change both on any origin. Your owner also feeds "By responsible party" where you did not tag the event yourself.
+- Setup › Delay cause types and owners: 9 default types (submittals – contractor side, approvals – employer side, procurement and delivery, site access and handover, resources and productivity, scope change and variations, authorities / permits / utilities, logic change and re-planning, weather and force majeure) with their words and default owner (Contractor / Employer / Neutral / Unassigned); edit, add, remove, back to defaults.
+- Excel: new "Root causes" sheet; Word narrative: root-cause table in the executive summary. Classification and evidence are saved with the project.
+- Tool assessment page: the two items marked Done.
+
 ## v9.73 (2026-12-05) — Relationship bank › Lead times: editable, in days
 - Every lead-time duration (submittal, approval, procurement, manufacture & delivery) can be typed over; the book value shows in grey until you change it, the total adds up again (book total shown next to it), a note per material, "Book value" per row and "Back to book values for all". Saved in the settings and used in the Excel export (with "Edited by you" and the book total).
 - Headings now say days: all lead times are in days, as in the book. The "Unit" column (m, nos) is the material's quantity unit from the book, not the unit of the duration, so it is now called "Material unit".
