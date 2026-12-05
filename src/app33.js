@@ -3,7 +3,7 @@
 const AUTH = { mode: 'offline', name: '', fullName: '', role: 'admin', sections: [], funcs: [], allSections: [], allFuncs: [] };
 const isAdmin = () => AUTH.role === 'admin';
 const SEC_OF = step => ['setup', 'files', 'confirm', 'run', 'report'].includes(step) ? 'full' : step;
-const SEC_LBL = { portfolio: 'Portfolio triage', quick: 'Quick review · XER only', full: 'Full review (setup, files, confirmations, checks, report)', compare: 'Schedule comparison', delay: 'Delay analysis', recovery: 'Recovery planner', srrt: 'Schedule recovery and revision', claims: 'Claim review', builder: 'Baseline builder', roundtrip: 'P6 roundtrip check', assess: 'Tool assessment' };
+const SEC_LBL = { portfolio: 'Portfolio triage', quick: 'Quick review · XER only', full: 'Full review (setup, files, confirmations, checks, report)', compare: 'Schedule comparison', delay: 'Delay analysis', recovery: 'Recovery planner', srrt: 'Schedule recovery and revision', claims: 'Claim review', builder: 'Baseline builder', roundtrip: 'P6 roundtrip check', bank: 'Relationship bank', assess: 'Tool assessment' };
 const FN_LBL = { upload: 'Load files (XER, Excel, PDF, project files)', export: 'Export and download (Excel, Word, XER, project files)' };
 const canSee = step => step === 'home' || (step === 'admin' ? AUTH.mode === 'online' && isAdmin() : isAdmin() || AUTH.sections.includes(SEC_OF(step)));
 const canDo = f => isAdmin() || AUTH.funcs.includes(f);

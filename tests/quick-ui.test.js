@@ -112,6 +112,18 @@ const DIST = path.join(__dirname, '..', 'dist', 'index.html'), f = (name, txt) =
   const bud = await p.evaluate(() => { const B = qmBudget(); return { res: S.qk.q.res.map(r => r.name + ':' + r.measure + ':' + r.cost), any: B.any, box: !!document.querySelector('[data-qmbud]'), share: /Share of budget/.test(document.querySelector('.qm-wk').textContent) }; });
   ok(bud.any && bud.box && bud.share, 'month board: budget on the bars and share of budget when the file has a budget (' + JSON.stringify(bud) + ')');
   const [md] = await Promise.all([p.waitForEvent('download'), p.click('[data-qmx="xlsx"]')]); ok(/_Activities_Mar_2026_v\d+\.\d+\.xlsx$/.test(md.suggestedFilename()), 'the month exports to Excel: ' + md.suggestedFilename());
+  // v9.66 Relationship bank section
+  await p.evaluate(() => { S.cfg.bank = {}; S.cfg.bankUser = []; S.cfg.bankEdit = {}; go('bank'); }); await p.waitForTimeout(200);
+  ok(await p.evaluate(() => BANK.rel.length > 300 && document.querySelectorAll('.bk-t tbody tr[data-bksel]').length > 300 && !!document.querySelector('[data-go="bank"].on')), 'bank: own menu entry and the library lists the relations');
+  await p.click('.bk-t tr[data-bksel]'); await p.waitForTimeout(100); ok(await p.evaluate(() => /Fast-track/.test(document.querySelector('.ql-side').innerText)), 'bank: a relation opens its details');
+  await p.fill('[data-bkestd]', 'FS +2'); await p.click('[data-bksave]'); await p.waitForTimeout(100); ok(await p.evaluate(() => S.cfg.bankEdit.R001 && S.cfg.bankEdit.R001.std === 'FS +2' && bkAll()[0].std === 'FS +2'), 'bank: the standard can be edited and is saved in the settings');
+  await p.click('[data-bkadd]'); await p.fill('[data-bknp]', 'Lift shaft handover'); await p.fill('[data-bkns]', 'Lift installation'); await p.click('[data-bknsave]'); await p.waitForTimeout(100);
+  ok(await p.evaluate(() => S.cfg.bankUser.length === 1 && S.bk.sel === 'U001' && bkAll().some(o => o.srcType === 'Company')), 'bank: a company relation can be added');
+  for (const v of ['lanes', 'matrix', 'prac', 'prod', 'lead']) { await p.click('[data-bkview="' + v + '"]'); await p.waitForTimeout(100); }
+  ok(await p.evaluate(() => S.cfg.bank.view === 'lead' && document.querySelectorAll('.bk-t tbody tr').length === BANK.lead.length), 'bank: all six views open');
+  await p.click('[data-bkview="lanes"]'); await p.waitForTimeout(100); ok(await p.evaluate(() => document.querySelectorAll('.bk-node').length > 20), 'bank: package lanes draw the activities');
+  await p.click('[data-bkview="matrix"]'); await p.waitForTimeout(100); ok(await p.evaluate(() => document.querySelectorAll('.ql-cell[data-bksel]').length > 5 && !!document.querySelector('[data-bkmxt]')), 'bank: the matrix has cells and a trade picker');
+  const [bx] = await Promise.all([p.waitForEvent('download'), p.click('[data-bkx]')]); ok(/^Relationship_Bank_data_v\d+_tool_v\d+\.\d+\.xlsx$/.test(bx.suggestedFilename()), 'bank: Excel export ' + bx.suggestedFilename());
   ok(!errs.length, 'no page errors: ' + errs.join(' | '));
   await b.close(); console.log('quick ui: ' + n + ' checks passed');
 })().catch(e => { console.error(e); process.exit(1); });

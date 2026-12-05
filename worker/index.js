@@ -11,7 +11,7 @@ async function same(a, b) {
 const b64 = buf => { let s = ''; for (const c of new Uint8Array(buf)) s += String.fromCharCode(c); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
 const unb64 = s => Uint8Array.from(atob(String(s).replace(/-/g, '+').replace(/_/g, '/')), c => c.charCodeAt(0));
 const JR = (o, s, h) => new Response(JSON.stringify(o), { status: s || 200, headers: Object.assign({ 'content-type': 'application/json', 'Cache-Control': 'no-store' }, h || {}) });
-export const SECTIONS = ['portfolio', 'quick', 'full', 'compare', 'delay', 'recovery', 'srrt', 'claims', 'builder', 'roundtrip', 'assess'];
+export const SECTIONS = ['portfolio', 'quick', 'full', 'compare', 'delay', 'recovery', 'srrt', 'claims', 'builder', 'roundtrip', 'bank', 'assess'];
 export const FUNCS = ['upload', 'export'];            // AI, Google Drive and changing Setup are for the admin only
 const CFG_DEF = { sessionHours: 12, logDays: 90, maxFails: 5, lockMinutes: 15 };
 const adminName = env => String(env.BRT_ADMIN || 'admin').trim().toLowerCase();

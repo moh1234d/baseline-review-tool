@@ -32,3 +32,4 @@
 | v9.63 OFFLINE R01 | 2026-12-04 | Recognition: MEP first / second / final fix (risers, pipes, valves, pipe insulation, wire pulling, sprinkler heads, devices, panels); includes v9.62 |
 | v9.64 OFFLINE R01 | 2026-12-04 | MEP first fix by place (walls / ceiling / floor), rules C28 and C29, panels as second fix, lift-pump and ceiling-rose fixes; includes v9.62 and v9.63 |
 | v9.65 OFFLINE R01 | 2026-12-05 | MEP fix stages follow the Al Habtoor manual (embedded, 1st, 2nd, wiring, boards, final), rules C1, C2, C6, C9, C16, C28–C31; published on the planner's instruction |
+| v9.66 OFFLINE R01 | 2026-12-05 | New section Relationship bank (Library, Package lanes, Trade matrix, Our projects, Productivity, Lead times), company relations and edits, Excel export |

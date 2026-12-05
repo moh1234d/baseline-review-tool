@@ -15,6 +15,7 @@ const NAVTIP = {
   claims: ['Claim review', ['Organises the claim evidence in one place', 'Tests the notice period from the event date', 'Guides the review steps', 'Never concludes entitlement or EOT'], 'claim details', 'review notes'],
   builder: ['Baseline builder', ['Turns a BOQ into activities', 'Uses productivity rates for durations', 'Builds a structure you can check before P6'], 'BOQ', 'activity list'],
   roundtrip: ['P6 roundtrip check', ['Compares a schedule re-imported into P6 with its source', 'Lists what changed or was lost', 'Confirms the import before you rely on it'], 'source + re-imported XER', 'differences'],
+  bank: ['Relationship bank', ['Standard construction logic by project type and package', 'Mandatory vs best practice, with sources (books, Gulf research)', 'How the 14 sample projects link each pair', 'Productivity rates and material lead times'], '', 'reference · Excel'],
   assess: ['Tool assessment', ['What this version does and does not do', 'Ideas to enhance it, ranked', 'Where AI could improve accuracy'], '', 'read-only page']
 };
 (function () {
