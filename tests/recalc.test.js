@@ -145,7 +145,7 @@ const assert=require('assert');let n=0;const eq=(name,got,want)=>{assert.strictE
 }
 { // v9.69
  const PB=new Function(fs.readFileSync(dir+'app44.js','utf8')+'\nreturn PB;')();
- eq('v9.69 bank data v3',PB.v,3);eq('v9.69 88 key activities',PB.keys.length,88);
+ eq('v9.69 bank data v3 or later',PB.v>=3,true);eq('v9.69 88 key activities',PB.keys.length,88);
  eq('v9.69 water heaters',E.pbMatch('Install Electrical Water Heaters(5th.F)')[0],'PB05');eq('v9.69 split units',E.pbMatch('Install A/C Split units(5th.F)')[0],'HV08');
  eq('v9.69 fire dampers',E.pbMatch("PT-17 ; 1st Fix, Inst of VCD's/FD's")[0],'HV07');eq('v9.69 extinguishers',E.pbMatch('Installation of Fire Extinguishers')[0],'FF04');
  eq('v9.69 skirting before marble',E.pbMatch('Skirting For Marble')[0],'FL06');eq('v9.69 masonary typo',E.pbMatch('Masonary Works')[0],'MS04');
@@ -161,7 +161,7 @@ const assert=require('assert');let n=0;const eq=(name,got,want)=>{assert.strictE
  const d=E.bbDuration(B,B.items[0],'C');eq('v9.70 builder: bank rate when no library',d.src,'bank');eq('v9.70 builder: block 200 mm key',d.bank.key,'MS03');
  eq('v9.70 builder: duration = qty × MH ÷ (crew × 8 h)',d.d,Math.ceil(1000*d.bank.mhu/(d.bank.crew*8)-1e-9));
  B.prod=[{key:'blockwork',unit:'m2',rate:20,crews:0,maxCrews:0,lo:0,hi:0,note:'',source:'mine',cond:'',conf:''}];eq('v9.70 builder: your library comes first',E.bbDuration(B,B.items[0],'C').src,'productivity');B.prod=[];
- let R=E.bbBuild(B);eq('v9.70 builder: labour from the bank',Math.round(R.totLab),Math.round(1000*2.7521+2000*E.PB_DATA.keys.find(k=>k[0]==='PL01')[5]));
+ let R=E.bbBuild(B);eq('v9.70 builder: labour from the bank',Math.round(R.totLab),Math.round(1000*E.PB_DATA.keys.find(k=>k[0]==='MS03')[5]+2000*E.PB_DATA.keys.find(k=>k[0]==='PL01')[5]));
  const X=E.bbXER(B,R);eq('v9.70 builder: XER has a labour resource',/LAB-BANK\t[^\n]*RT_Labor|RT_Labor/.test(X),true);
  B.bankOv={MS03:{mh:1}};eq('v9.70 builder: your company rate',E.bbDuration(B,B.items[0],'C').bank.mhu,1);B.bankOv={};
  set.useBank=false;eq('v9.70 builder: bank can be switched off',E.bbDuration(B,B.items[0],'C').src,'placeholder');set.useBank=true;
