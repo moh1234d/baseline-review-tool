@@ -3,7 +3,7 @@
        by what the baseline does there (in order / no link / starts too early / unusual link), with the findings of the place underneath.
    C – trace logic around one activity: its predecessors and successors in the baseline, plus the ones a rule expects but the baseline does
        not have (dashed red), walked by clicking. Data: qStruct() rows (step, floor, zone) and the rule results of qSeqRes(). */
-const QN_INT = ['block', 'ffwall', 'fffloor', 'firstfix', 'ffceil', 'ptest', 'doorframe', 'plaster', 'waterproof', 'screed', 'walltile', 'ceil', 'putty', 'paintFirst', 'secondfix', 'floortile', 'skirtT', 'skirtW', 'paintFinal', 'doorjoin', 'finalfix', 'clean'];
+const QN_INT = ['fffloor', 'block', 'ffsupp', 'ffwall', 'firstfix', 'ptest', 'doorframe', 'plaster', 'waterproof', 'screed', 'walltile', 'ceil', 'putty', 'paintFirst', 'secondfix', 'secwire', 'secboard', 'floortile', 'skirtT', 'skirtW', 'paintFinal', 'doorjoin', 'finalfix', 'clean'];
 const QN_FAC = ['extblock', 'extplaster', 'facadewp', 'openwp', 'cwanchor', 'cladbrkt', 'cladins', 'cw', 'fcfire', 'acp', 'facade', 'wsealant', 'fwtest'];
 const QN_COL = { ok: '#2e8b57', missing: '#c0392b', overlap: '#d98a1c', relation: '#4a6fa5', none: '#aab4c0' };
 const QN_LBL = { ok: 'In order', missing: 'No link', overlap: 'Starts too early', relation: 'Unusual link', none: 'Other order (no rule)' };
