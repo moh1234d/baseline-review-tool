@@ -1,5 +1,5 @@
 const fs=require('fs');const dir=require('path').join(__dirname,'..','src')+'/';
-const files=['engine1','engine2','engine3','engine4','engine5','engine6','engine7','xerfields','engine8','engine9','engine10','engine11','engine12','engine13','engine14','engine15','engine16'];
+const files=['engine1','engine2','engine3','engine4','engine5','engine6','engine7','xerfields','engine8','engine9','engine10','engine11','engine12','engine13','engine14','engine15','engine16','engine18'];
 const code=files.map(f=>fs.readFileSync(dir+f+'.js','utf8')).join('\n')+'\nreturn E;';
 const E=new Function('window','document','localStorage',code)({},{},{});
 // day numbers: 2026-01-05 is Monday. day = epoch days
@@ -114,5 +114,33 @@ const assert=require('assert');let n=0;const eq=(name,got,want)=>{assert.strictE
  eq('v9.65 C30 paint first coat → boards',R.get('C30').succ.join(),'secboard');
  eq('v9.65 C28 off',R.get('C28').on,false);
  eq('v9.65 C2 standard is FF +5 (book)',JSON.stringify(E.seqStd(R.get('C2'))),JSON.stringify({rel:'FF',lag:5,ff:null}));
+}
+
+{ // v9.68 productivity check against the bank
+ const PB=new Function(fs.readFileSync(dir+'app44.js','utf8')+'\nreturn PB;')();
+ eq('v9.68 unit m² → m2',E.pbUnit('M²'),'m2');eq('v9.68 unit T(Fe) → t',E.pbUnit('T(Fe)'),'t');eq('v9.68 unit Nr → no',E.pbUnit('Nr'),'no');eq('v9.68 unit LM → m',E.pbUnit('LM'),'m');
+ eq('v9.68 block work 200 mm',E.pbMatch('Block work 200mm - Level 3')[0],'MS03');eq('v9.68 column formwork',E.pbMatch('Column Formwork L2')[0],'CW03');
+ eq('v9.68 pour slab',E.pbMatch('Concrete Casting - Slab Section 01')[0],'CW13');eq('v9.68 CHW insulation',E.pbMatch('Chilled water pipe insulation')[0],'HV05');
+ eq('v9.68 pipes with insulation are pipes',E.pbMatch('Installation of Chilled Water Pipes with Insulation')[0],'FF01');
+ const c5={ex:new Map(),dow:{1:true,2:true,3:true,4:true,5:true,6:true,7:false},dayHr:8,wdw:6};
+ const rs={1:{name:'Block',type:'RT_Mat'},2:{name:'Plaster qty',type:'RT_Mat'},3:{name:'Labour',type:'RT_Labor'},4:{name:'Formwork area',type:'RT_Mat'},5:{name:'Rebar',type:'RT_Mat'},6:{name:'Paint',type:'RT_Mat'}};
+ const T={UMEASURE:{r:[{unit_id:'a',unit_abbrev:'M2'},{unit_id:'b',unit_abbrev:'ton'}]},RSRC:{r:[{rsrc_id:'1',unit_id:'a'},{rsrc_id:'2',unit_id:'a'},{rsrc_id:'3'},{rsrc_id:'4',unit_id:'a'},{rsrc_id:'5',unit_id:'b'},{rsrc_id:'6'}]}};
+ const tk=(id,name,dur,asg)=>({id,code:id,name,clndr:'c',type:'TT_Task',isMile:false,durWd:dur,ts:D('2026-01-05'),te:D('2026-01-05')+dur,asg:asg.map(([r,q])=>({rsrc:String(r),qty:q}))});
+ const M={T,cal:{c:c5},rsrc:Object.fromEntries(Object.entries(rs).map(([k,v])=>[k,Object.assign({id:k},v)])),tasks:[
+  tk('A','Block work 200 mm L1',10,[[1,1000],[3,2752]]),          // 1000 m2 × 2.752 = 2752 MH = loaded → in range
+  tk('B','Internal plaster L1',10,[[2,1000],[3,300]]),             // 1200 MH vs 300 loaded → 4× too fast
+  tk('C','Wall formwork & steel reinforcement',10,[[4,100],[5,2],[3,20]]), // two parts: m2 + t
+  tk('D','Painting walls L1',5,[[6,500]]),                          // no unit → guessed m2, no labour → duration based
+  tk('E','Submittal of block work',5,[[1,50]])]};                   // not a construction activity
+ let R=E.prodCheck(M,{},PB,{});const g=id=>R.rows.find(r=>r.code===id);
+ eq('v9.68 block in range',g('A').st,'ok');eq('v9.68 plaster too fast (High rate)',g('B').st,'fast');eq('v9.68 ratio',g('B').ratio.toFixed(1),'4.0');
+ eq('v9.68 formwork + rebar = two parts',g('C').parts.map(p=>p.key).join(),'CW04,CW08');
+ eq('v9.68 missing unit guessed',g('D').guessed&&g('D').unit,'m2');eq('v9.68 no labour → duration basis',g('D').basis,'duration');
+ eq('v9.68 submittals left out',g('E'),undefined);eq('v9.68 units to confirm',R.kpi.unitsToConfirm,1);
+ eq('v9.68 histogram has months',R.months.length>0&&R.pkgs.includes('Finishing'),true);
+ R=E.prodCheck(M,{},PB,{keyOv:{A:'none'},units:{Paint:'skip'},ov:{PL01:{mh:0.3}}});
+ eq('v9.68 your choice: not a bank activity',R.rows.find(r=>r.code==='A').st,'nomatch');eq('v9.68 not a quantity',R.rows.some(r=>r.code==='D'),false);
+ eq('v9.68 company rate used',R.rows.find(r=>r.code==='B').st,'ok');
+ R=E.prodCheck(M,{},PB,{outlier:3});eq('v9.68 beyond the check limit → to check',R.rows.find(r=>r.code==='B').st,'check');
 }
 console.log(n+' checks passed');

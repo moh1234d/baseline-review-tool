@@ -44,7 +44,7 @@ function viewQuick() {
 }
 function qRenderTab() {
   const q = S.qk.q; if (!q) return; document.querySelectorAll('[data-qtab]').forEach(b => b.classList.toggle('on', b.dataset.qtab === S.qk.tab));
-  const f = { over: qOver, cash: qCash, rel: qRel, float: qFloat, man: qMan, codes: qCodes, cal: qCal, seq: qSeq, month: qMonth }[S.qk.tab]; $('#q-body').innerHTML = f(q);
+  const f = { over: qOver, cash: qCash, rel: qRel, float: qFloat, man: qMan, prod: qProd, codes: qCodes, cal: qCal, seq: qSeq, month: qMonth }[S.qk.tab]; $('#q-body').innerHTML = f(q);
   if (['rel', 'float', 'over'].includes(S.qk.tab) && !S.qk.rules) setTimeout(() => { qRules(); if (['rel', 'float', 'over'].includes(S.qk.tab)) qRenderTab(); }, 30);
 }
 
@@ -288,6 +288,7 @@ async function qExport() {
   tableSheet('Calendar by WBS', 'Activities per calendar, by WBS branch', info, ['WBS branch', 'Activities'].concat(q.cal.used.map(c => c.name + ' (' + c.week + ')')), mat(q.cal.byWbs, 'wbs'), [50, 12].concat(q.cal.used.map(() => 22)));
   const al = S.M.tasks.map(t => [t.code, t.name, t.wbsPath, (S.M.cal[t.clndr] || {}).name || t.clndr, q.cal.keyOf(t)]); tableSheet('Calendar by activity', 'Calendar assigned to every activity', info, ['ID', 'Activity', 'WBS', 'Calendar', 'Category'], al, [28, 60, 50, 36, 18]);
   try { qscSheet(wb, tableSheet, info); } catch (e) { console.error(e); }
+  try { qpbSheet(wb, tableSheet, info); } catch (e) { console.error(e); }
   const buf = await wb.xlsx.writeBuffer(); download(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), (S.cfg.projectName || 'Project').replace(/[^\w.-]+/g, '_') + '_Quick_Review_v' + E.VERSION + '.xlsx');
 }
 
@@ -304,6 +305,7 @@ document.addEventListener('click', async e => {
       else if (k === 'cashpng') download(await svgToPng(qCashSVG(S.qk.q), 2), (S.cfg.projectName || 'Project') + '_cash_flow.png');
       else if (k === 'floatpng') download(await svgToPng(qFloatSVG(S.qk.q), 2), (S.cfg.projectName || 'Project') + '_float.png');
       else if (k === 'manpng') download(await svgToPng(qManSVG(S.qk.q), 2), (S.cfg.projectName || 'Project') + '_manpower.png');
+      else if (k === 'pbpng') download(await svgToPng(pbqSVG(pbqRun(), S.qk.q.man && S.qk.q.man.months), 2), (S.cfg.projectName || 'Project') + '_manpower_bank.png');
     } catch (err) { console.error(err); toast(err.message, 'bad'); }
   }
 });
