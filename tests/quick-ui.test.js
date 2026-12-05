@@ -134,6 +134,9 @@ const DIST = path.join(__dirname, '..', 'dist', 'index.html'), f = (name, txt) =
   ok(await p.evaluate(() => S.cfg.bankUser.length === 1 && S.bk.sel === 'U001' && bkAll().some(o => o.srcType === 'Company')), 'bank: a company relation can be added');
   for (const v of ['lanes', 'matrix', 'prac', 'prod', 'lead']) { await p.click('[data-bkview="' + v + '"]'); await p.waitForTimeout(100); }
   ok(await p.evaluate(() => S.cfg.bank.view === 'lead' && document.querySelectorAll('.bk-t tbody tr').length === BANK.lead.length), 'bank: all six views open');
+  { const c0 = await p.evaluate(() => BANK.lead[0]); await p.fill(`[data-bklt="${c0[0]}"][data-f="mfg"]`, '90'); await p.dispatchEvent(`[data-bklt="${c0[0]}"][data-f="mfg"]`, 'change'); await p.waitForTimeout(150);
+    ok(await p.evaluate(c => S.cfg.bankLead[c[0]].mfg === 90 && document.querySelector('.bk-t tbody tr').innerText.includes(String(c[3] + c[4] + c[5] + 90)) && /all durations are in days/.test(document.body.innerText), c0), 'lead times: a duration can be edited (days), the total adds up and it is saved');
+    await p.click(`[data-bkltreset="${c0[0]}"]`); await p.waitForTimeout(100); ok(await p.evaluate(c => !(S.cfg.bankLead || {})[c[0]], c0), 'lead times: back to the book value'); }
   await p.click('[data-bkview="lanes"]'); await p.waitForTimeout(100); ok(await p.evaluate(() => document.querySelectorAll('.bk-node').length > 20), 'bank: package lanes draw the activities');
   await p.click('[data-bkview="matrix"]'); await p.waitForTimeout(100); ok(await p.evaluate(() => document.querySelectorAll('.ql-cell[data-bksel]').length > 5 && !!document.querySelector('[data-bkmxt]')), 'bank: the matrix has cells and a trade picker');
   const [bx] = await Promise.all([p.waitForEvent('download'), p.click('[data-bkx]')]); ok(/^Relationship_Bank_data_v\d+_tool_v\d+\.\d+\.xlsx$/.test(bx.suggestedFilename()), 'bank: Excel export ' + bx.suggestedFilename());

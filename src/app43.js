@@ -199,9 +199,16 @@ function pbAll(c, H) {
     <div class="bk-tw"><table class="bk-t"><thead><tr><th>Source</th><th style="width:40%">Description</th><th>Unit</th><th>MH / unit</th><th>Unit / man-day</th><th>As published</th><th>Ref</th><th>Key</th></tr></thead><tbody>${rows || '<tr><td colspan="8" class="mut">Nothing matches.</td></tr>'}</tbody></table></div></section>`;
 }
 function bkLead() {
-  return `<section class="card"><p class="mut" style="margin-top:0">Material lead times in days to first delivery on site (Al Habtoor manual, Section 6; minimum durations).</p><div class="bk-tw"><table class="bk-t"><thead><tr><th>Code</th><th>Material</th><th>Unit</th><th>Submittal</th><th>Approval</th><th>Procurement</th><th>Manufacture &amp; delivery</th><th>Total</th></tr></thead><tbody>
-  ${BANK.lead.map(r => `<tr><td>${esc(r[0])}</td><td>${esc(r[1])}</td><td>${esc(r[2])}</td><td>${r[3]}</td><td>${r[4]}</td><td>${r[5]}</td><td>${r[6]}</td><td><b>${r[7]}</b></td></tr>`).join('')}</tbody></table></div></section>`;
+  /* v9.73: durations are editable (your company values, saved in the settings); "Unit" is the material's quantity unit from the book, every duration is in days */
+  const ed = S.cfg.bankLead = S.cfg.bankLead || {}, n = Object.keys(ed).length, F = ['sub', 'app', 'proc', 'mfg'];
+  const row = r => { const e = ed[r[0]] || {}, v = F.map((f, i) => e[f] != null && e[f] !== '' ? +e[f] : r[3 + i]), tot = v.reduce((s, x) => s + (+x || 0), 0), ch = F.some(f => e[f] != null && e[f] !== '');
+    return `<tr class="${ch ? 'on' : ''}"><td class="nw">${esc(r[0])}</td><td>${esc(r[1])}${e.note ? `<br><small class="mut">${esc(e.note)}</small>` : ''}</td><td>${esc(r[2])}</td>
+      ${F.map((f, i) => { const own = e[f] != null && e[f] !== ''; return `<td><input type="number" min="0" step="1" data-bklt="${esc(r[0])}" data-f="${f}" value="${own ? +e[f] : ''}" placeholder="${r[3 + i]}" title="Book: ${r[3 + i]} days" style="width:64px;${own ? 'font-weight:700' : ''}"></td>`; }).join('')}
+      <td class="nw"><b>${tot}</b>${ch ? ` <small class="mut" title="Book total">(${r[7]})</small>` : ''}</td><td><input type="text" data-bklt="${esc(r[0])}" data-f="note" value="${esc(e.note || '')}" placeholder="Note / source" style="width:140px"></td><td>${ch || e.note ? `<button class="btn sm" data-bkltreset="${esc(r[0])}">Book value</button>` : ''}</td></tr>`; };
+  return `<section class="card"><p class="mut" style="margin-top:0">Material lead times to first delivery on site, <b>all durations are in days</b> (Al Habtoor manual, Section 6; minimum durations). "Material unit" is how the material is measured (m, nos) – not the unit of the duration. Type your own days over any value (grey = book value); totals add up again and your values are saved in the settings and used in the Excel export.${n ? ' <b>' + n + ' material' + (n > 1 ? 's' : '') + ' edited.</b> <button class="btn sm" data-bkltall>Back to book values for all</button>' : ''}</p><div class="bk-tw"><table class="bk-t"><thead><tr><th>Code</th><th>Material</th><th>Material unit</th><th>Submittal (days)</th><th>Approval (days)</th><th>Procurement (days)</th><th>Manufacture &amp; delivery (days)</th><th>Total (days)</th><th>Your note</th><th></th></tr></thead><tbody>
+  ${BANK.lead.map(row).join('')}</tbody></table></div></section>`;
 }
+const bkLeadRows = () => { const ed = S.cfg.bankLead || {}, F = ['sub', 'app', 'proc', 'mfg']; return BANK.lead.map(r => { const e = ed[r[0]] || {}, v = F.map((f, i) => e[f] != null && e[f] !== '' ? +e[f] : r[3 + i]); return [r[0], r[1], r[2]].concat(v).concat([v.reduce((s, x) => s + (+x || 0), 0), r[8], F.some(f => e[f] != null && e[f] !== '') ? 'Yes' : '', e.note || '', r[7]]); }); };
 
 async function bkExport() {
   const X = await lib('exceljs'), wb = new X.Workbook(); wb.creator = S.cfg.preparedBy || 'Baseline Review Tool';
@@ -217,17 +224,19 @@ async function bkExport() {
     pbKeys().map(o => [o.key, o.pkg, o.trade, o.act, o.unit, o.rec, o.rec ? +(H / o.rec).toFixed(3) : '', o.crew, o.rec && o.crew ? +(o.crew * H / o.rec).toFixed(3) : '', o.conf, o.basis, o.srcRec, o.edited ? 'Yes' : '', o.myNote || ''].concat(o.fam.map(v => v == null ? '' : v)).concat([o.note])),
     [7, 12, 16, 44, 6, 9, 9, 7, 9, 12, 26, 11, 9, 24].concat(PB.fams.map(() => 11)).concat([60]));
   sheet('Productivity rates', 'All source rates normalised to man-hours per unit', ['Source', 'Description', 'Category', 'Unit', 'MH per unit', 'As published', 'Reference', 'Key activity'], PB.rates.map(r => [PB.fams[r[0]], r[1], r[7], r[2], r[3], r[4], r[5], r[6]]), [30, 60, 26, 7, 10, 46, 18, 9]);
-  sheet('Lead times', 'Material lead times, days (Al Habtoor manual, Section 6)', ['Code', 'Material', 'Unit', 'Submittal', 'Approval', 'Procurement', 'Manufacture & delivery', 'Total', 'Table'], BANK.lead, [9, 46, 7, 10, 10, 11, 13, 9, 9]);
+  sheet('Lead times', 'Material lead times, days (Al Habtoor manual, Section 6; your values applied)', ['Code', 'Material', 'Material unit', 'Submittal (days)', 'Approval (days)', 'Procurement (days)', 'Manufacture & delivery (days)', 'Total (days)', 'Table', 'Edited by you', 'Your note', 'Book total (days)'], bkLeadRows(), [9, 46, 9, 10, 10, 11, 13, 9, 9, 9, 30, 10]);
   sheet('Sources', 'Sources', ['Source', 'Type', 'Used for', 'Link / note'], BANK.src, [60, 28, 60, 60]);
   download(new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'Relationship_Bank_data_v' + BANK.v + '_tool_v' + E.VERSION + '.xlsx');
 }
 
 function bkRedraw() { autosave(); const y = window.scrollY; viewBank(); window.scrollTo(0, y); }
 document.addEventListener('click', e => {
-  if (S.step !== 'bank') return; const t = e.target.closest('[data-bkview],[data-bksel],[data-bknode],[data-bkadd],[data-bkx],[data-bksave],[data-bkreset],[data-bkdel],[data-bknsave],[data-bkncancel],[data-bkverd],[data-pbv],[data-pbsel],[data-pbosave],[data-pboreset],[data-pbgo]'); if (!t) return;
+  if (S.step !== 'bank') return; const t = e.target.closest('[data-bkview],[data-bksel],[data-bknode],[data-bkadd],[data-bkx],[data-bksave],[data-bkreset],[data-bkdel],[data-bknsave],[data-bkncancel],[data-bkverd],[data-pbv],[data-pbsel],[data-pbosave],[data-pboreset],[data-pbgo],[data-bkltreset],[data-bkltall]'); if (!t) return;
   const d = t.dataset, c = bkCfg();
   if (d.bkview) { c.view = d.bkview; S.bk.add = false; }
   else if (d.bkverd) c.verdict = d.bkverd;
+  else if (d.bkltreset) { delete (S.cfg.bankLead || {})[d.bkltreset]; toast('Back to the book value', 'ok'); }
+  else if ('bkltall' in d) { S.cfg.bankLead = {}; toast('All lead times back to the book values', 'ok'); }
   else if (d.pbv) { pbCfg().pv = d.pbv; }
   else if (d.pbsel) S.bk.pk = S.bk.pk === d.pbsel ? null : d.pbsel;
   else if (d.pbgo) { const p = pbCfg(); p.pv = 'key'; p.ppkg = 'All'; p.pconf = 'All'; p.pq = ''; S.bk.pk = d.pbgo; }
@@ -255,6 +264,7 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   if (S.step !== 'bank') return; const d = e.target.dataset, c = bkCfg(), v = e.target.value;
+  if (d.bklt) { const ed = S.cfg.bankLead = S.cfg.bankLead || {}, o = ed[d.bklt] = ed[d.bklt] || {}; if (d.f === 'note') o.note = v.trim(); else { const x = v === '' ? null : Math.max(0, Math.round(+v)); if (x == null || isNaN(x)) delete o[d.f]; else o[d.f] = x; } if (!['sub', 'app', 'proc', 'mfg', 'note'].some(k => o[k] != null && o[k] !== '')) delete ed[d.bklt]; bkRedraw(); return; }
   if ('bktype' in d) c.type = v; else if ('bkpkg' in d) c.pkg = v; else if ('bkstr' in d) c.str = v; else if ('bksrc' in d) c.src = v; else if ('bkmx' in d) { c.mxPkg = v; c.mxTrade = ''; } else if ('bkmxt' in d) c.mxTrade = v; else if ('pbpkg' in d) pbCfg().ppkg = v; else if ('pbconf' in d) pbCfg().pconf = v; else if ('pbfam' in d) pbCfg().pfam = v; else if ('pbhpd' in d) { pbCfg(); const h = +v; if (h > 0 && h <= 24) S.cfg.bankProd.hpd = h; } else return;
   bkRedraw();
 });

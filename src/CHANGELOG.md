@@ -1,3 +1,7 @@
+## v9.73 (2026-12-05) — Relationship bank › Lead times: editable, in days
+- Every lead-time duration (submittal, approval, procurement, manufacture & delivery) can be typed over; the book value shows in grey until you change it, the total adds up again (book total shown next to it), a note per material, "Book value" per row and "Back to book values for all". Saved in the settings and used in the Excel export (with "Edited by you" and the book total).
+- Headings now say days: all lead times are in days, as in the book. The "Unit" column (m, nos) is the material's quantity unit from the book, not the unit of the duration, so it is now called "Material unit".
+
 ## v9.72 (2026-12-05) — Google Drive: no duplicate uploads
 - Every file gets a content fingerprint (SHA-256), kept on the Drive copy as a hidden tag. Before uploading, the tool looks for that fingerprint in Drive; when the same content is already there (even under another name), nothing is uploaded and a note says where it is. Copies made before v9.72 have no tag: the same name and size count as the same file, and they are tagged then.
 - Source XER files are now saved once per project in <project> / Source files (no longer again in a new date folder each day). A changed file with the same name is saved as a new version of that Drive file (Drive keeps the history). Reports stay in <date> / Reports; the same report is not copied twice.
