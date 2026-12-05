@@ -153,4 +153,19 @@ const assert=require('assert');let n=0;const eq=(name,got,want)=>{assert.strictE
  eq('v9.69 CCTV wiring is cabling',E.pbMatch('Wiring for CCTV System')[0],'EL12');eq('v9.69 fire alarm devices',E.pbMatch('Installation of Fire Alarm devices')[0],'EL13');
  eq('v9.69 C9 plaster → wiring is FS',JSON.stringify(E.seqStd(E.SEQ_RULES.find(r=>r.id==='C9'))),JSON.stringify({rel:'FS',lag:0,ff:null}));
 }
+{ // v9.70 Baseline builder uses the productivity bank
+ E.PB_DATA=new Function(fs.readFileSync(dir+'app44.js','utf8')+'\nreturn PB;')();
+ const set={name:'T',wbsMode:'phase',prefix:'PRJ',start:'2026-11-01',currency:'SAR',price:1,days:[7,1,2,3,4,5],hrs:8,holText:'',agg:0,crews:1,prodCase:'typical',clim:0.9,outdoor:['Earthworks'],dur:{E:20,S:14,P:60,C:30,T:10,H:5}};
+ const it=(n,desc,unit,qty)=>({n,item:String(n+1),desc,unit,qty,rate:10,amount:qty*10,bill:'BOQ',disc:'Architectural & finishes',sect:'',area:''});
+ const B={set,items:[it(0,'Blockwork 200mm thick internal walls','m2',1000),it(1,'Internal plaster to walls','m2',2000),it(2,'Supply of loose furniture','no',10)],bills:{BOQ:{preset:'struct'}},over:{},def:{E:5,P:30,C:55,T:10},lk:{edit:{},removed:[],manual:[]},prod:[],durOv:{},crewOv:{},ai:{res:{}}};
+ const d=E.bbDuration(B,B.items[0],'C');eq('v9.70 builder: bank rate when no library',d.src,'bank');eq('v9.70 builder: block 200 mm key',d.bank.key,'MS03');
+ eq('v9.70 builder: duration = qty × MH ÷ (crew × 8 h)',d.d,Math.ceil(1000*d.bank.mhu/(d.bank.crew*8)-1e-9));
+ B.prod=[{key:'blockwork',unit:'m2',rate:20,crews:0,maxCrews:0,lo:0,hi:0,note:'',source:'mine',cond:'',conf:''}];eq('v9.70 builder: your library comes first',E.bbDuration(B,B.items[0],'C').src,'productivity');B.prod=[];
+ let R=E.bbBuild(B);eq('v9.70 builder: labour from the bank',Math.round(R.totLab),Math.round(1000*2.7521+2000*E.PB_DATA.keys.find(k=>k[0]==='PL01')[5]));
+ const X=E.bbXER(B,R);eq('v9.70 builder: XER has a labour resource',/LAB-BANK\t[^\n]*RT_Labor|RT_Labor/.test(X),true);
+ B.bankOv={MS03:{mh:1}};eq('v9.70 builder: your company rate',E.bbDuration(B,B.items[0],'C').bank.mhu,1);B.bankOv={};
+ set.useBank=false;eq('v9.70 builder: bank can be switched off',E.bbDuration(B,B.items[0],'C').src,'placeholder');set.useBank=true;
+ set.bankLab=false;eq('v9.70 builder: labour loading can be switched off',E.bbBuild(B).totLab,0);
+ E.PB_DATA=null;
+}
 console.log(n+' checks passed');

@@ -129,3 +129,21 @@ E.prodCheck = function (M, cfg, PB, opt) {
       unitsToConfirm: Object.values(units).filter(u => u.needs).length,
       bankMH: rows.reduce((s, r) => s + (r.st !== 'check' && r.bankMH || 0), 0), labMH: rows.reduce((s, r) => s + (r.st !== 'check' && r.bankMH ? r.lab : 0), 0), pkBank: pkB, pkLab: pkL } };
 };
+
+/* ---- v9.70: the Baseline builder uses the productivity bank when your own library has no rate (option C) ---- */
+E.PB_DATA = null; // set by the app (app44 PB) – kept out of the engine so tests can pass their own
+E.bbBankMatch = function (B, it) {
+  const P = E.PB_DATA || (typeof PB !== 'undefined' ? PB : null), set = B.set || {}; if (!P || set.useBank === false || !(it.qty > 0)) return null;
+  const u0 = String(it.unit || '').toLowerCase().replace(/[³]/g, '3').replace(/[²]/g, '2').replace(/[^a-z0-9]/g, ''), u = E.pbUnit(u0) || ({ tons: 't', ton: 't' })[u0] || null; if (!u) return null;
+  const hits = E.pbMatch(String(it.desc || '') + ' ' + String(it.sect || '')) || []; const ov = (B.bankOv || set.bankOv || {});
+  for (const k of hits) {
+    const r = P.keys.find(x => x[0] === k); if (!r) continue; const o = ov[k] || {}, unit = r[4];
+    const f = u === unit ? 1 : u === 'kg' && unit === 't' ? 1 / 1000 : u === 't' && unit === 'kg' ? 1000 : 0; if (!f) continue;
+    const mh = (o.mh > 0 ? o.mh : r[5]); if (!(mh > 0)) continue; const company = o.mh > 0, conf = r[7];
+    if (set.bankLow === false && !company && !/^(High|Medium)/.test(conf)) continue;
+    const crew = o.crew > 0 ? o.crew : (r[6] > 0 ? r[6] : (+set.bankCrew || 4)), hpd = +set.bankHpd || +B.bankHpd || 8, mhu = mh * f;
+    return { key: k + ' ' + r[3], unit: it.unit, rate: crew * hpd / mhu, crews: 0, maxCrews: 0, lo: 0, hi: 0, conf: company ? 'Your company rate' : conf, cond: '', note: (Math.round(mhu * 1000) / 1000) + ' MH/' + it.unit + ' × crew of ' + (Math.round(crew * 10) / 10) + ' men × ' + hpd + ' h' + (r[6] > 0 || o.crew > 0 ? '' : ' (crew size from Project settings – the bank gives none)'),
+      source: 'Productivity bank v' + P.v + (company ? ' – your company rate' : ''), bank: { key: k, mhu, crew, company, conf } };
+  }
+  return null;
+};

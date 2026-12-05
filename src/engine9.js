@@ -32,7 +32,7 @@ E.bbRate = function (B, it, m) {
 };
 E.bbGapKey = it => unitN(it.unit) + '|' + String(it.desc || '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/).filter(w => w.length > 2).slice(0, 6).join(' ');
 E.bbProdMatch = function (B, it) {
-  if (!(it.qty > 0)) return null; const m = E.bbProdMatch0(B, it); if (m) return m; const a = (B.aiProd || {})[E.bbGapKey(it)]; if (a && a.status === 'accepted') return { key: '', unit: it.unit, rate: +a[a.use || 'typical'] || +a.typical, crews: 0, maxCrews: 0, ai: true, note: 'AI suggested rate (' + (a.use || 'typical') + '), accepted by the engineer. Basis: ' + (a.basis || 'general industry experience, no verified source') + (a.conditions ? '. Conditions: ' + a.conditions : ''), source: 'AI suggested, not independently verified' }; return null;
+  if (!(it.qty > 0)) return null; const m = E.bbProdMatch0(B, it); if (m) return m; const bk = E.bbBankMatch ? E.bbBankMatch(B, it) : null; if (bk) return bk; const a = (B.aiProd || {})[E.bbGapKey(it)]; if (a && a.status === 'accepted') return { key: '', unit: it.unit, rate: +a[a.use || 'typical'] || +a.typical, crews: 0, maxCrews: 0, ai: true, note: 'AI suggested rate (' + (a.use || 'typical') + '), accepted by the engineer. Basis: ' + (a.basis || 'general industry experience, no verified source') + (a.conditions ? '. Conditions: ' + a.conditions : ''), source: 'AI suggested, not independently verified' }; return null;
 };
 E.bbProdMatch0 = function (B, it) {
   if (!B.prod || !B.prod.length || !(it.qty > 0)) return null; const d = (it.desc + ' ' + it.sect).toLowerCase(), u = unitN(it.unit); let best = null;
@@ -46,7 +46,7 @@ E.bbGaps = function (B) {
 E.bbDuration = function (B, it, k) {
   const set = B.set, ov = B.durOv && B.durOv[it.n + ':' + k];
   if (ov && ov.d > 0) return { d: Math.max(1, Math.round(ov.d)), src: 'manual', note: 'Manual: ' + (ov.why || 'no reason given') };
-  if (k === 'C') { const m = E.bbProdMatch(B, it); if (m) { const cr = Math.max(1, +(B.crewOv && B.crewOv[it.n]) || m.crews || +set.crews || 1), rt = E.bbRate(B, it, m), raw = it.qty / (rt.rate * cr), d = Math.max(1, Math.ceil(raw - 1e-9)); return { d, src: m.ai ? 'ai' : 'productivity', crews: cr, note: it.qty + ' ' + it.unit + ' ÷ (' + (Math.round(rt.rate * 100) / 100) + ' ' + m.unit + '/day × ' + cr + ' crew' + (cr > 1 ? 's' : '') + ') = ' + (Math.round(raw * 100) / 100) + ' → ' + d + ' d. ' + (m.ai ? m.note : 'Rate case: ' + rt.lab + (rt.f !== 1 ? '; climate factor ' + rt.f + ' on ' + rt.base : '') + (m.conf ? '; confidence ' + m.conf : '') + '. Library: ' + (m.key || 'any item with this unit') + (m.source ? '; source: ' + m.source : '') + (m.cond ? '; conditions: ' + m.cond : '') + (m.note ? ' (' + m.note + ')' : '')) }; } }
+  if (k === 'C') { const m = E.bbProdMatch(B, it); if (m) { const cr = Math.max(1, +(B.crewOv && B.crewOv[it.n]) || m.crews || +set.crews || 1), rt = E.bbRate(B, it, m), raw = it.qty / (rt.rate * cr), d = Math.max(1, Math.ceil(raw - 1e-9)); return { d, src: m.ai ? 'ai' : m.bank ? 'bank' : 'productivity', crews: cr, bank: m.bank || null, note: it.qty + ' ' + it.unit + ' ÷ (' + (Math.round(rt.rate * 100) / 100) + ' ' + m.unit + '/day × ' + cr + ' crew' + (cr > 1 ? 's' : '') + ') = ' + (Math.round(raw * 100) / 100) + ' → ' + d + ' d. ' + (m.ai ? m.note : 'Rate case: ' + rt.lab + (rt.f !== 1 ? '; climate factor ' + rt.f + ' on ' + rt.base : '') + (m.conf ? '; confidence ' + m.conf : '') + '. Library: ' + (m.key || 'any item with this unit') + (m.source ? '; source: ' + m.source : '') + (m.cond ? '; conditions: ' + m.cond : '') + (m.note ? ' (' + m.note + ')' : '')) }; } }
   return { d: Math.max(1, +set.dur[k] || 1), src: 'placeholder', note: 'Placeholder from Project settings – not confirmed by the engineer' };
 };
 
@@ -103,8 +103,9 @@ E.bbBuild = function (B) {
       else if (k === 'H') { if (!(E.bbEff(B, p, 'H') && (vals.C > 0 || vals.T > 0))) continue; }
       else { pct = vals[k]; if (!(pct > 0)) continue; }
       const m = E.bbStageMeta(k), du = E.bbDuration(B, it, k), amt = it.amount * pct / 100;
-      const a = mk({ code: set.prefix + '.' + m.code + '.' + String(no).padStart(4, '0'), name: m.verb + ' – ' + (it.desc || it.item).slice(0, 110), stage: k, item: it, pct, wbs: wbsFor(p, k), dur: du.d, durSrc: du.src, durNote: du.note, amount: amt, pkg: p });
-      if (pct > 0) { a.hasRes = true; assigns.push({ id: ta++, act: a.id, rs: 'PROG', qty: amt, price: +set.price, cost: amt * (+set.price) }); const q = it.qty > 0 ? it.qty * pct / 100 : amt; assigns.push({ id: ta++, act: a.id, rs: 'COST', qty: q, price: 0, cost: 0 }); }
+      const a = mk({ code: set.prefix + '.' + m.code + '.' + String(no).padStart(4, '0'), name: m.verb + ' – ' + (it.desc || it.item).slice(0, 110), stage: k, item: it, pct, wbs: wbsFor(p, k), dur: du.d, durSrc: du.src, durNote: du.note, bank: du.bank || null, amount: amt, pkg: p });
+      if (pct > 0) { a.hasRes = true; assigns.push({ id: ta++, act: a.id, rs: 'PROG', qty: amt, price: +set.price, cost: amt * (+set.price) }); const q = it.qty > 0 ? it.qty * pct / 100 : amt; assigns.push({ id: ta++, act: a.id, rs: 'COST', qty: q, price: 0, cost: 0 });
+        if (k === 'C' && du.bank && B.set.bankLab !== false && it.qty > 0) { const mh = it.qty * du.bank.mhu; /* the whole quantity is built in the construction stage */ if (mh > 0) { assigns.push({ id: ta++, act: a.id, rs: 'LAB', qty: mh, price: 0, cost: 0 }); a.labMH = mh; } } }
       if (prev) link(prev, a, 'FS', 0, 'chain'); chain.push(a); prev = a; if (k === 'C') p.cActs.push(a);
     }
     p.items.push({ it, chain });
@@ -133,8 +134,8 @@ E.bbBuild = function (B) {
   for (const m of (lk.manual || [])) { const p = byCode.get(m.pred), s = byCode.get(m.succ); if (!p || !s) { badManual.push(m); continue; } link(p, s, m.type, m.lag, 'manual', 'm' + m.id); }
   { const parentOf = new Map(wbs.map(w => [w.id, w.parent])), used = new Set([root.id]); acts.forEach(a => { let id = a.wbs; while (id && !used.has(id)) { used.add(id); id = parentOf.get(id); } }); for (let i = wbs.length - 1; i >= 0; i--) if (!used.has(wbs[i].id)) wbs.splice(i, 1); }
   const stageTot = {}; [...E.BB_STAGES, ...E.BB_EXTRA].forEach(s => stageTot[s.k] = { n: 0, amt: 0 }); acts.forEach(a => { if (stageTot[a.stage]) { stageTot[a.stage].n++; stageTot[a.stage].amt += a.amount; } });
-  const totAmt = B.items.reduce((s, x) => s + x.amount, 0), totCost = assigns.reduce((s, a) => s + a.cost, 0), totProg = assigns.filter(a => a.rs === 'PROG').reduce((s, a) => s + a.qty, 0), totCostRes = assigns.filter(a => a.rs === 'COST').reduce((s, a) => s + a.cost, 0);
-  const R = { acts, links, tmpl, pkgs, wbs, assigns, startMS, fin, badManual, totAmt, totCost, totProg, totCostRes, byStage: stageTot, nWork: work.length };
+  const totAmt = B.items.reduce((s, x) => s + x.amount, 0), totCost = assigns.reduce((s, a) => s + a.cost, 0), totProg = assigns.filter(a => a.rs === 'PROG').reduce((s, a) => s + a.qty, 0), totLab = assigns.filter(a => a.rs === 'LAB').reduce((s, a) => s + a.qty, 0), totCostRes = assigns.filter(a => a.rs === 'COST').reduce((s, a) => s + a.cost, 0);
+  const R = { acts, links, tmpl, pkgs, wbs, assigns, startMS, fin, badManual, totAmt, totCost, totProg, totCostRes, totLab, byStage: stageTot, nWork: work.length };
   R.cpm = E.bbCPM(R, set); R.issues = E.bbValidate(B, R); return R;
 };
 
@@ -179,6 +180,7 @@ E.bbValidate = function (B, R) {
   const sugg = R.tmpl.filter(t => t.status !== 'accepted').length; if (sugg) add('warn', sugg + ' template link' + (sugg > 1 ? 's are' : ' is') + ' still only a suggestion and not in the schedule. Accept or remove them in the sequencing section.');
   for (const it of B.items) { const m = E.bbProdMatch(B, it); if (m && m.maxCrews > 0) { const cr = Math.max(1, +(B.crewOv && B.crewOv[it.n]) || m.crews || +set.crews || 1); if (cr > m.maxCrews) add('warn', 'Item ' + it.item + ': ' + cr + ' crews assumed, but the library limit for this work is ' + m.maxCrews + '.'); } }
   { const lc = new Set(); for (const it of B.items) { const m = E.bbProdMatch(B, it); if (m && !m.ai && /^low$/i.test(m.conf || '') && (+(E.bbSplitOf(B, it).C) || 0) > 0) lc.add(it.n); } if (lc.size) add('warn', lc.size + ' BOQ item' + (lc.size > 1 ? 's use' : ' uses') + ' a Low-confidence library rate (single source or unsourced estimate) – validate before baseline.'); }
+  const bl = R.acts.filter(a => a.durSrc === 'bank' && a.stage === 'C'), blo = bl.filter(a => a.bank && !a.bank.company && /^Low/.test(a.bank.conf)).length; if (bl.length) add('warn', bl.length + ' construction activit' + (bl.length > 1 ? 'ies take their' : 'y takes its') + ' duration from the productivity bank' + (blo ? ' (' + blo + ' with a Low-confidence rate – check or set your company rate)' : '') + '.');
   const ph = R.acts.filter(a => a.durSrc === 'placeholder' && a.stage === 'C').length; if (ph) add('warn', ph + ' construction activit' + (ph > 1 ? 'ies use' : 'y uses') + ' a placeholder duration, not a productivity-based one.');
   return iss;
 };
