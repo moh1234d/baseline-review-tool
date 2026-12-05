@@ -4,7 +4,7 @@
    against the productivity bank; flags only where the bank rate is High or Medium confidence (or your company rate).
    Units are read from the file; where the file gives none the tool guesses from the bank activity and you confirm. All settings are saved. ===== */
 QTABS.splice(QTABS.findIndex(t => t[0] === 'man') + 1, 0, ['prod', 'Productivity & manpower']);
-const PBQ_PKG = { Skeleton: '#1b2a41', MEP: '#1d5fa8', Finishing: '#7aa7d6', Earthworks: '#8a6d3b', Facade: '#2e7d4f' };
+const PBQ_PKG = { Skeleton: '#1b2a41', MEP: '#1d5fa8', Finishing: '#7aa7d6', Earthworks: '#8a6d3b', Facade: '#2e7d4f', 'External works': '#b07d2b' };
 const PBQ_ST = { fast: ['Too fast', '#c0392b'], slow: ['Too slow', '#b45309'], ok: ['In range', '#2e7d4f'], low: ['Low confidence – not flagged', '#5b6b7b'], check: ['Quantity or unit to check', '#7b2fa8'], unit: ['Unit does not match', '#b45309'], nomatch: ['No bank activity', '#5b6b7b'], nodata: ['No bank rate', '#5b6b7b'], nolab: ['No labour or crew', '#5b6b7b'] };
 const PBQ_UNITS = ['m', 'm2', 'm3', 't', 'kg', 'no'];
 function pbqCfg() { S.cfg.pbq = Object.assign({ src: 'auto', unitUdf: '', fast: 1.5, slow: 0.67, outlier: 10, flagLow: false, units: {}, keyOv: {}, filter: 'flag', q: '' }, S.cfg.pbq || {}); S.cfg.pbq.units = S.cfg.pbq.units || {}; S.cfg.pbq.keyOv = S.cfg.pbq.keyOv || {}; return S.cfg.pbq; }

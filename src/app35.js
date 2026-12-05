@@ -50,6 +50,15 @@ function qChecks(q) {
   if (m.labTasks) { let pm = m.months[0]; m.months.forEach(x => { if (x.lab > (pm ? pm.lab : 0)) pm = x; }); mp.push({ id: 'MP2', title: 'Peak labour', st: 'i', val: fmtN(Math.round(m.labPeak)), note: 'People on the busiest day; the monthly average peaks at ' + fmtN(Math.round(pm.lab)) + ' in ' + fmtM(pm.ym) + '.', tab: 'man' }); }
   if (S.cfg.projectType === 'infrastructure') mp.push({ id: 'MP3', title: 'Equipment loaded', st: m.eqTasks ? 'g' : 'r', val: m.eqTasks ? qkPct(m.eqTasks, m.nonMile) + '%' : 'None', note: fmtN(m.consNoEq.length) + ' construction activities have no equipment.', tab: 'man' });
   G.push({ name: 'Resources', tab: 'man', items: mp });
+  // productivity against the bank (v9.69): counts in the score unless switched off in Settings
+  if (typeof pbqRun === 'function' && S.cfg.qkProdTile !== 'no') { try {
+    const P = pbqRun(), K = P.kpi, pr = [], base = K.fast + K.slow + K.ok, fp = base ? Math.round(K.fast / base * 100) : 0, fMax = qkNum('qkProdFastMax', 10), gMax = qkNum('qkProdGapMax', 33);
+    pr.push({ id: 'PR1', title: 'Quantities matched to the bank', st: K.withQty ? 'i' : 'i', val: K.withQty ? Math.round(K.matched / K.withQty * 100) + '%' : 'None', note: K.withQty ? fmtN(K.matched) + ' of ' + fmtN(K.withQty) + ' activities with quantities found a bank activity.' : 'No quantities in the file (material resources or an activity field) – productivity cannot be checked.', tab: 'prod' });
+    if (base) pr.push({ id: 'PR2', title: 'Faster than the bank', st: fp <= fMax ? 'g' : fp <= 2 * fMax ? 'a' : 'r', val: fmtN(K.fast), note: fp + '% of the activities checked against High / Medium rates are faster than the bank allows (limit ' + fMax + '%).', tab: 'prod' });
+    const pk = K.pkBank; if (pk && pk.bank && K.labMH) { const gap = Math.round((pk.bank - pk.lab) / pk.bank * 100); pr.push({ id: 'PR3', title: 'Labour at the bank peak', st: gap <= gMax / 2 ? 'g' : gap <= gMax ? 'a' : 'r', val: (gap > 0 ? '−' : '+') + Math.abs(gap) + '%', note: 'In ' + fmtM(pk.ym) + ' the bank needs ' + fmtN(Math.round(pk.bank)) + ' men on the matched activities; ' + fmtN(Math.round(pk.lab)) + ' are loaded (limit −' + gMax + '%).', tab: 'prod' }); }
+    if (K.check + K.unit) pr.push({ id: 'PR4', title: 'Quantities or units to check', st: 'a', val: fmtN(K.check + K.unit), note: 'Activities whose quantity or unit looks wrong against the bank (beyond the check limit or a unit that does not fit).', tab: 'prod' });
+    G.push({ name: 'Productivity', tab: 'prod', items: pr });
+  } catch (e) { console.error(e); } }
   // codes
   const cd = q.codes, cp = qkPct(cd.any, q.over.tasks), ac = [];
   ac.push({ id: 'AC1', title: 'Activities coded', st: cd.noTypes || !cd.any ? 'r' : cd.any === q.over.tasks ? 'g' : cp >= 90 ? 'a' : 'r', val: cd.noTypes ? 'None' : cp + '%', note: cd.noTypes ? 'No activity code types are defined.' : fmtN(cd.any) + ' of ' + fmtN(q.over.tasks) + ' activities carry at least one code.', tab: 'codes' });

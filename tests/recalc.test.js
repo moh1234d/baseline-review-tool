@@ -143,4 +143,14 @@ const assert=require('assert');let n=0;const eq=(name,got,want)=>{assert.strictE
  eq('v9.68 company rate used',R.rows.find(r=>r.code==='B').st,'ok');
  R=E.prodCheck(M,{},PB,{outlier:3});eq('v9.68 beyond the check limit → to check',R.rows.find(r=>r.code==='B').st,'check');
 }
+{ // v9.69
+ const PB=new Function(fs.readFileSync(dir+'app44.js','utf8')+'\nreturn PB;')();
+ eq('v9.69 bank data v3',PB.v,3);eq('v9.69 88 key activities',PB.keys.length,88);
+ eq('v9.69 water heaters',E.pbMatch('Install Electrical Water Heaters(5th.F)')[0],'PB05');eq('v9.69 split units',E.pbMatch('Install A/C Split units(5th.F)')[0],'HV08');
+ eq('v9.69 fire dampers',E.pbMatch("PT-17 ; 1st Fix, Inst of VCD's/FD's")[0],'HV07');eq('v9.69 extinguishers',E.pbMatch('Installation of Fire Extinguishers')[0],'FF04');
+ eq('v9.69 skirting before marble',E.pbMatch('Skirting For Marble')[0],'FL06');eq('v9.69 masonary typo',E.pbMatch('Masonary Works')[0],'MS04');
+ eq('v9.69 vertical elements shutter',E.pbMatch('Verticals Shutter')[0],'CW04');eq('v9.69 corewall concrete = placing',E.pbMatch('Corewall concrete')[0],'CW12');
+ eq('v9.69 CCTV wiring is cabling',E.pbMatch('Wiring for CCTV System')[0],'EL12');eq('v9.69 fire alarm devices',E.pbMatch('Installation of Fire Alarm devices')[0],'EL13');
+ eq('v9.69 C9 plaster → wiring is FS',JSON.stringify(E.seqStd(E.SEQ_RULES.find(r=>r.id==='C9'))),JSON.stringify({rel:'FS',lag:0,ff:null}));
+}
 console.log(n+' checks passed');
