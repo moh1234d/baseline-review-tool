@@ -21,12 +21,12 @@ async function svBuild(mode) {
   }
   return rec;
 }
-let _svT; function sessionSaveSoon() { clearTimeout(_svT); _svT = setTimeout(() => svSave().catch(e => console.warn('save failed', e)), 1500); }
+let _svT; function sessionSaveSoon() { clearTimeout(_svT); _svT = setTimeout(() => { svSave().catch(e => console.warn('save failed', e)); try { drCheckNew(); } catch (e) { } }, 1500); }
 async function svSave() {
   const c = SV.get(); if (!c.auto || !window.indexedDB) return; if (!S.cfg.projectName && !(S.rp && S.rp.A && S.rp.B)) return;
   const rec = await svBuild('idb'); await idb.put(rec); S._svRec = { id: rec.id, history: rec.history, lastStep: rec.lastStep };
   const all = (await idb.all()).sort((a, b) => b.updated - a.updated); for (const o of all.slice(Math.max(1, +c.keep || 20))) await idb.del(o.id);
-  if (c.drive && DR.ready() && Date.now() - (DR.last || 0) > 60000) { DR.last = Date.now(); try { await drSave(); DR.err = ''; } catch (e) { DR.err = e.message; } }
+  if (c.drive && DR.ready() && Date.now() - (DR.last || 0) > 60000) { DR.last = Date.now(); try { await drSave(true); DR.err = ''; } catch (e) { DR.err = e.message; } }
 }
 const svFile = f => !f ? null : f instanceof ArrayBuffer ? f : null;
 async function svRestore(rec) {
@@ -88,22 +88,89 @@ async function drRoot() {
   j = await (await drApi('/drive/v3/files', { method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ name: nm, mimeType: 'application/vnd.google-apps.folder' }) })).json(); return DR.ids.root = j.id;
 }
 async function drPath(parts) { let id = await drRoot(); for (const p of parts) id = await drChild(id, p); return id; }
-async function drPut(parent, name, blob) {
+/* v9.72: no duplicate uploads. Every file gets a content fingerprint (SHA-256) kept on the Drive copy as a hidden tag (appProperties.brtSha).
+   Before uploading, the tool looks for that fingerprint (and, for copies made before v9.72, the same name and size) and skips the upload when the file is already there.
+   All Drive work runs one job at a time, so two saves cannot create two copies; known fingerprints are remembered in this browser across sessions. */
+const DRH = { get() { try { return JSON.parse(localStorage.getItem('brt.drhash') || '{}') || {}; } catch (e) { return {}; } }, put(h, v) { const o = DRH.get(); o[h] = v; const k = Object.keys(o); if (k.length > 400) k.sort((x, y) => (o[x].at || 0) - (o[y].at || 0)).slice(0, k.length - 400).forEach(x => delete o[x]); try { localStorage.setItem('brt.drhash', JSON.stringify(o)); } catch (e) {} }, del(h) { const o = DRH.get(); delete o[h]; try { localStorage.setItem('brt.drhash', JSON.stringify(o)); } catch (e) {} } };
+let _drQ = Promise.resolve(); function drQueue(fn) { const p = _drQ.then(fn, fn); _drQ = p.catch(() => {}); return p; }
+const drBlob = f => f instanceof Blob ? f : new Blob([f]);
+async function drHash(f) {
+  if (f && f._brtSha) return f._brtSha; const b = drBlob(f); let h = '';
+  try { if (window.crypto && crypto.subtle) h = [...new Uint8Array(await crypto.subtle.digest('SHA-256', await b.arrayBuffer()))].map(x => x.toString(16).padStart(2, '0')).join(''); } catch (e) { h = ''; }
+  if (!h) h = 'ns-' + b.size + '-' + String(f && f.name || '').toLowerCase(); // no crypto: name + size
+  try { if (f && typeof f === 'object') f._brtSha = h; } catch (e) {} return h;
+}
+// is this content already in Drive? returns { id, name, how } or null
+async function drFind(h, name, size) {
+  const mem = DRH.get()[h];
+  if (mem && mem.id) { try { const j = await (await drApi('/drive/v3/files/' + mem.id + '?fields=id,name,trashed')).json(); if (j && j.id && !j.trashed) return { id: j.id, name: j.name, how: 'remembered', where: mem.where }; } catch (e) { } DRH.del(h); }
+  if (!/^ns-/.test(h)) { const q = encodeURIComponent("appProperties has { key='brtSha' and value='" + h + "' } and trashed=false"), j = await (await drApi('/drive/v3/files?q=' + q + '&fields=files(id,name)&pageSize=5')).json(); if (j.files && j.files[0]) return { id: j.files[0].id, name: j.files[0].name, how: 'fingerprint' }; }
+  if (name) { // copies made before v9.72 carry no fingerprint: same name and same size count as the same file, and get tagged now
+    const q = encodeURIComponent("name='" + drQ(name) + "' and trashed=false and mimeType!='application/vnd.google-apps.folder'"), j = await (await drApi('/drive/v3/files?q=' + q + '&fields=files(id,name,size,appProperties)&pageSize=50')).json();
+    const m = (j.files || []).find(x => +x.size === +size && !(x.appProperties && x.appProperties.brtSha && x.appProperties.brtSha !== h));
+    if (m) { if (!/^ns-/.test(h)) { try { await drApi('/drive/v3/files/' + m.id, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ appProperties: { brtSha: h } }) }); } catch (e) { } } return { id: m.id, name: m.name, how: 'name and size' }; }
+  }
+  return null;
+}
+// upload, or replace the same-named file in the folder (Drive keeps the earlier content as a version)
+async function drPut(parent, name, blob, props) {
   const q = encodeURIComponent("name='" + drQ(name) + "' and '" + parent + "' in parents and trashed=false"), ex = ((await (await drApi('/drive/v3/files?q=' + q + '&fields=files(id)')).json()).files || [])[0];
-  const meta = ex ? {} : { name, parents: [parent] }, body = new Blob(['--brt\r\nContent-Type: application/json\r\n\r\n' + JSON.stringify(meta) + '\r\n--brt\r\nContent-Type: ' + (blob.type || 'application/octet-stream') + '\r\n\r\n', blob, '\r\n--brt--']);
-  await drApi('/upload/drive/v3/files' + (ex ? '/' + ex.id : '') + '?uploadType=multipart', { method: ex ? 'PATCH' : 'POST', headers: { 'content-type': 'multipart/related; boundary=brt' }, body });
+  const meta = Object.assign(ex ? {} : { name, parents: [parent] }, props ? { appProperties: props } : {}), body = new Blob(['--brt\r\nContent-Type: application/json\r\n\r\n' + JSON.stringify(meta) + '\r\n--brt\r\nContent-Type: ' + (blob.type || 'application/octet-stream') + '\r\n\r\n', blob, '\r\n--brt--']);
+  const r = await drApi('/upload/drive/v3/files' + (ex ? '/' + ex.id : '') + '?uploadType=multipart&fields=id', { method: ex ? 'PATCH' : 'POST', headers: { 'content-type': 'multipart/related; boundary=brt' }, body });
+  const j = await r.json().catch(() => ({})); return { id: j.id || (ex && ex.id), replaced: !!ex };
 }
-async function drSave() {
-  const rec = await svBuild('b64'), blob = await gzipStr(JSON.stringify(rec)), c = SV.get(), pj = drProjName();
-  await drPut(await drPath([pj, 'Project file']), 'BRT_' + rec.id + '.brtp', new Blob([blob], { type: 'application/gzip' }));
-  if (c.driveFiles !== false) { const files = []; if (S.rp && S.rp.A && S.rp.A.file) files.push(S.rp.A.file); if (S.rp && S.rp.B && S.rp.B.file) files.push(S.rp.B.file); if (S.orig && S.orig.xer) files.push(S.orig.xer);
-    for (const f of files) { const k = pj + '|' + drToday() + '|' + f.name; if (DR.up.has(k)) continue; await drPut(await drPath([pj, drToday(), 'Source files']), f.name, f); DR.up.add(k); } }
-  DR.lastOk = Date.now(); DR.err = '';
+// one file: skip when the same content is already in Drive, else upload with its fingerprint
+async function drPutOnce(path, f, name, where) {
+  const b = drBlob(f), h = await drHash(f), hit = await drFind(h, name, b.size);
+  if (hit) { DRH.put(h, { id: hit.id, name: hit.name, where: hit.where || where, at: Date.now() }); return { skipped: true, hit }; }
+  const r = await drPut(await drPath(path), name, b, /^ns-/.test(h) ? null : { brtSha: h }); DRH.put(h, { id: r.id, name, where, at: Date.now() }); return { skipped: false, replaced: r.replaced };
 }
+DR.fst = {}; // per source file in this session: 'checking' | 'in Drive' | 'uploaded' | 'error'
+const drSrcFiles = () => { const files = []; if (S.rp && S.rp.A && S.rp.A.file) files.push(S.rp.A.file); if (S.rp && S.rp.B && S.rp.B.file) files.push(S.rp.B.file); if (S.orig && S.orig.xer) files.push(S.orig.xer); return files.filter(f => f && f.name); };
+const drSrcKey = f => drProjName() + '|' + f.name + '|' + (f.size || f.byteLength || 0) + '|' + (f.lastModified || 0);
+async function drSources(quiet) {
+  const c = SV.get(); if (c.driveFiles === false) return; const pj = drProjName(), where = pj + ' / Source files';
+  for (const f of drSrcFiles()) { const k = drSrcKey(f); if (DR.up.has(k)) continue; DR.fst[f.name] = 'checking';
+    try { const r = await drPutOnce([pj, 'Source files'], f, f.name, where); DR.up.add(k); DR.fst[f.name] = r.skipped ? 'in Drive' : 'uploaded';
+      if (!quiet) toast(r.skipped ? f.name + ' is already in Google Drive' + (r.hit.where ? ' (' + r.hit.where + ')' : '') + ' – not uploaded again' : 'Uploaded to Google Drive: ' + where + ' / ' + f.name + (r.replaced ? ' (new version of the file with this name)' : ''), 'ok');
+    } catch (e) { DR.fst[f.name] = 'error'; throw e; } }
+}
+async function drSave(quiet) {
+  return drQueue(async () => {
+    const rec = await svBuild('b64'), blob = await gzipStr(JSON.stringify(rec)), pj = drProjName();
+    await drPut(await drPath([pj, 'Project file']), 'BRT_' + rec.id + '.brtp', new Blob([blob], { type: 'application/gzip' }));
+    await drSources(quiet !== false);
+    DR.lastOk = Date.now(); DR.err = '';
+  });
+}
+// when files are added: check them at once (not only with the minute autosave)
+function drCheckNew() { const c = SV.get(); if (!c.drive || c.driveFiles === false || !DR.ready()) return; if (!drSrcFiles().some(f => !DR.up.has(drSrcKey(f)))) return; drQueue(() => drSources(false)).then(() => { DR.lastOk = Date.now(); drRefresh(); }).catch(e => { DR.err = e.message; drRefresh(); }); }
 async function drOutput(blob, name) {
   const c = SV.get(); if (!c.drive || c.driveOutputs === false) return;
   if (!DR.ready()) { toast('Google Drive is not connected: this file was not copied to Drive.', 'warn'); return; }
-  try { await drPut(await drPath([drProjName(), drToday(), 'Reports']), name, blob); DR.lastOk = Date.now(); toast('Also saved to Google Drive: ' + drProjName() + ' / ' + drToday() + ' / Reports', 'ok'); } catch (e) { DR.err = e.message; toast(e.message, 'bad'); }
+  try { const where = drProjName() + ' / ' + drToday() + ' / Reports', r = await drQueue(() => drPutOnce([drProjName(), drToday(), 'Reports'], blob, name, where)); DR.lastOk = Date.now();
+    toast(r.skipped ? 'The same report is already in Google Drive' + (r.hit.where ? ' (' + r.hit.where + ')' : '') + ' – not copied again' : 'Also saved to Google Drive: ' + where, 'ok'); } catch (e) { DR.err = e.message; toast(e.message, 'bad'); }
+}
+/* duplicates already in Drive (made before v9.72): same content = same Drive MD5 checksum, inside the tool folder */
+async function drDupScan() {
+  const root = await drRoot(), folders = new Set([root]), names = {}; let lvl = [root];
+  for (let d = 0; d < 5 && lvl.length; d++) { const nx = []; for (let i = 0; i < lvl.length; i += 20) { const q = encodeURIComponent('(' + lvl.slice(i, i + 20).map(id => "'" + id + "' in parents").join(' or ') + ") and mimeType='application/vnd.google-apps.folder' and trashed=false"); let pt = '';
+      do { const j = await (await drApi('/drive/v3/files?q=' + q + '&fields=nextPageToken,files(id,name,parents)&pageSize=1000' + (pt ? '&pageToken=' + pt : ''))).json(); (j.files || []).forEach(x => { if (!folders.has(x.id)) { folders.add(x.id); nx.push(x.id); names[x.id] = x.name; } }); pt = j.nextPageToken || ''; } while (pt); } lvl = nx; }
+  const files = [], ids = [...folders];
+  for (let i = 0; i < ids.length; i += 20) { const q = encodeURIComponent('(' + ids.slice(i, i + 20).map(id => "'" + id + "' in parents").join(' or ') + ") and mimeType!='application/vnd.google-apps.folder' and trashed=false"); let pt = '';
+    do { const j = await (await drApi('/drive/v3/files?q=' + q + '&fields=nextPageToken,files(id,name,size,md5Checksum,parents,createdTime)&pageSize=1000' + (pt ? '&pageToken=' + pt : ''))).json(); files.push(...(j.files || [])); pt = j.nextPageToken || ''; } while (pt); }
+  const g = {}; files.filter(f => f.md5Checksum && !/\.brtp$/.test(f.name)).forEach(f => (g[f.md5Checksum] = g[f.md5Checksum] || []).push(f));
+  DR.dups = Object.values(g).filter(a => a.length > 1).map(a => a.sort((x, y) => String(x.createdTime).localeCompare(String(y.createdTime))).map(f => ({ id: f.id, name: f.name, size: +f.size || 0, at: f.createdTime, folder: names[(f.parents || [])[0]] || '' })))
+    .sort((a, b) => b[0].size * b.length - a[0].size * a.length);
+  DR.dupSel = new Set(); DR.dups.forEach(a => a.slice(1).forEach(f => DR.dupSel.add(f.id))); DR.dupAsk = false; DR.dupScanned = Date.now();
+}
+document.addEventListener('change', e => { const t = e.target; if (!t.dataset || !t.dataset.drdup || !DR.dupSel) return; if (t.checked) DR.dupSel.add(t.dataset.drdup); else DR.dupSel.delete(t.dataset.drdup); DR.dupAsk = false; drRefresh(); });
+function drDupHtml() {
+  if (!DR.dupScanned) return ''; const d = DR.dups || [], n = DR.dupSel ? DR.dupSel.size : 0, mb = d.reduce((s, a) => s + a.filter(f => DR.dupSel.has(f.id)).reduce((t, f) => t + f.size, 0), 0) / 1048576;
+  if (!d.length) return `<p class="hint" style="margin:8px 0 0">No duplicate files in the tool folder.</p>`;
+  return `<div class="drdup"><p class="hint" style="margin:8px 0 4px">${d.length} file${d.length > 1 ? 's are' : ' is'} in Drive more than once (same content). The oldest copy of each is kept; the ticked copies go to the Drive trash (Google keeps them there for 30 days).</p>
+    <div class="scroll" style="max-height:260px"><table class="tbl compact"><thead><tr><th></th><th>File</th><th>Folder</th><th>Uploaded</th><th>Size</th></tr></thead><tbody>${d.map(a => a.map((f, i) => `<tr${i ? '' : ' style="font-weight:600"'}><td>${i ? `<input type="checkbox" data-drdup="${esc(f.id)}" ${DR.dupSel.has(f.id) ? 'checked' : ''}>` : 'keep'}</td><td>${esc(f.name)}</td><td>${esc(f.folder)}</td><td>${esc(String(f.at || '').slice(0, 10))}</td><td>${(f.size / 1048576).toFixed(2)} MB</td></tr>`).join('')).join('')}</tbody></table></div>
+    <div class="actions" style="margin-top:6px">${DR.dupAsk ? `<b>Move ${n} file${n === 1 ? '' : 's'} (${mb.toFixed(1)} MB) to the Drive trash?</b> <button class="btn primary" data-sv-act="dup-yes">Yes, move to trash</button><button class="btn" data-sv-act="dup-no">Cancel</button>` : `<button class="btn" data-sv-act="dup-ask" ${n ? '' : 'disabled'}>Move ${n} ticked cop${n === 1 ? 'y' : 'ies'} to the Drive trash</button>`}</div></div>`;
 }
 const _dlOrig = download; download = function (blob, name) { _dlOrig(blob, name); if (!/\.brtp$/.test(String(name))) drOutput(blob, name); };
 async function drList() { const q = encodeURIComponent("name contains 'BRT_' and trashed=false"); return ((await (await drApi('/drive/v3/files?q=' + q + '&fields=files(id,name,modifiedTime)&orderBy=modifiedTime desc')).json()).files || []).filter(f => /^BRT_.*\.brtp$/.test(f.name)); }
@@ -112,7 +179,7 @@ async function drOpen(id) { const b = await (await drApi('/drive/v3/files/' + id
 function drStatus() {
   const c = SV.get(), web = /^https?:/.test(location.protocol), ok = DR.ready(), why = !c.drive ? 'Google Drive is switched off (Setup → Saved projects).' : !c.clientId && !drPxOk() ? 'Add the Google client ID in Setup.' : !web ? 'Open the site address, not the saved file.' : !ok ? (drPxOk() ? (DR.px.connected && drPxScopeOk() ? 'Renewing the Google sign-in…' : 'Press Connect once: the Worker then keeps you signed in.') : c.lastConn ? 'Sign-in expired: press Reconnect.' : 'Press Connect.') : '';
   const root = c.driveFolderId ? (DR.rootName ? DR.rootName + ' (your folder)' : 'your folder (link set)') : drClean(c.driveRoot || 'Baseline Review Tool'), can = c.drive && (!!c.clientId || drPxOk()) && web && ok;
-  return { c, web, ok, can, why, conn: !c.drive ? 'Off' : ok ? 'Connected' : drPxOk() && DR.px.connected ? 'Renewing…' : !drPxOk() && c.lastConn ? 'Sign-in expired' : 'Not connected', path: root + ' / ' + (drProjName() || '…') + ' / ' + drToday() };
+  return { c, web, ok, can, why, conn: !c.drive ? 'Off' : ok ? 'Connected' : drPxOk() && DR.px.connected ? 'Renewing…' : !drPxOk() && c.lastConn ? 'Sign-in expired' : 'Not connected', path: root + ' / ' + (drProjName() || '…') };
 }
 function drStatusHtml(full) {
   const st = drStatus(), dot = (g, t) => `<span class="drdot ${g ? 'g' : 'r'}"></span>${t}`;
@@ -124,7 +191,8 @@ function drStatusHtml(full) {
   <div><small>Last saved</small><b>${DR.lastOk ? esc(svDate(DR.lastOk)) : '–'}</b></div></div>
   ${st.why ? `<p class="hint" style="margin:8px 0 0">${esc(st.why)}</p>` : ''}${DR.err ? `<p class="hint" style="margin:6px 0 0;color:#C0392B">${esc(DR.err)}</p>` : ''}
   ${!svNo() ? `<p class="hint" style="margin:6px 0 0"></p>` : ''}
-  <div class="actions" style="margin-top:8px;flex-wrap:wrap;gap:8px">${st.c.drive ? `<button class="btn ${st.ok ? '' : 'primary'}" data-sv-act="connect">${st.ok ? 'Reconnect' : (st.c.lastConn ? 'Reconnect' : 'Connect') + ' Google Drive'}</button><button class="btn" data-sv-act="check" ${st.ok ? '' : 'disabled'}>Check the folder</button><button class="btn" data-sv-act="drive-now" ${st.can ? '' : 'disabled'}>Save this project to Drive now</button>${st.ok ? '<button class="btn" data-sv-act="disconnect">Disconnect</button>' : ''}` : '<button class="btn primary" data-go="setup">Set up Google Drive</button>'}</div>
+  <div class="actions" style="margin-top:8px;flex-wrap:wrap;gap:8px">${st.c.drive ? `<button class="btn ${st.ok ? '' : 'primary'}" data-sv-act="connect">${st.ok ? 'Reconnect' : (st.c.lastConn ? 'Reconnect' : 'Connect') + ' Google Drive'}</button><button class="btn" data-sv-act="check" ${st.ok ? '' : 'disabled'}>Check the folder</button><button class="btn" data-sv-act="drive-now" ${st.can ? '' : 'disabled'}>Save this project to Drive now</button><button class="btn" data-sv-act="dups" ${st.ok ? '' : 'disabled'}>Find duplicate files in Drive</button>${st.ok ? '<button class="btn" data-sv-act="disconnect">Disconnect</button>' : ''}` : '<button class="btn primary" data-go="setup">Set up Google Drive</button>'}</div>
+  ${Object.keys(DR.fst || {}).length ? `<p class="hint" style="margin:8px 0 0">Source files this session: ${Object.entries(DR.fst).map(([n, v]) => esc(n) + ' – ' + esc(v)).join(' · ')}</p>` : ''}${drDupHtml()}
   ${full ? `<label class="f" style="max-width:340px;margin-top:10px"><span>Project number (optional, used when folder name includes it)</span><input type="text" data-sv-no="1" value="${esc(svNo())}" placeholder="e.g. P0076"></label>` : ''}</div>`;
 }
 function drChip() { const el = $('#tb-drive'); if (!el) return; const st = drStatus(); el.className = 'tbchip tbdrive' + (st.ok ? ' on' : ''); el.style.display = st.c.drive ? '' : 'none'; el.innerHTML = `<span class="drdot ${st.ok ? 'g' : 'r'}"></span>Drive`; el.title = 'Google Drive: ' + st.conn + (st.why ? '. ' + st.why : ''); }
@@ -182,7 +250,11 @@ document.addEventListener('click', async e => { const t = e.target.closest && e.
     if (a === 'export') await svExportFile();
     if (a === 'connect') { await drConnect(); toast('Google Drive connected', 'ok'); drRefresh(); sessionSaveSoon(); }
     if (a === 'check') { const id = await drPath([drProjName()]); DR.err = ''; DR.checked = Date.now(); toast('Folder OK: ' + drStatus().path.split(' / ').slice(0, 2).join(' / '), 'ok'); drRefresh(); }
-    if (a === 'drive-now') { if (!S.cfg.projectName && !(S.rp && S.rp.A)) throw new Error('Nothing to save yet: set a project name or load files first.'); await drSave(); toast('Saved to Google Drive', 'ok'); drRefresh(); }
+    if (a === 'drive-now') { if (!S.cfg.projectName && !(S.rp && S.rp.A)) throw new Error('Nothing to save yet: set a project name or load files first.'); await drSave(false); toast('Saved to Google Drive', 'ok'); drRefresh(); }
+    if (a === 'dups') { toast('Looking for duplicate files in Drive…', 'ok'); await drQueue(() => drDupScan()); drRefresh(); }
+    if (a === 'dup-ask') { DR.dupAsk = true; drRefresh(); }
+    if (a === 'dup-no') { DR.dupAsk = false; drRefresh(); }
+    if (a === 'dup-yes') { const ids = [...DR.dupSel]; let n = 0; await drQueue(async () => { for (const id of ids) { await drApi('/drive/v3/files/' + id, { method: 'PATCH', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ trashed: true }) }); n++; } }); toast(n + ' duplicate cop' + (n === 1 ? 'y' : 'ies') + ' moved to the Drive trash', 'ok'); await drQueue(() => drDupScan()); drRefresh(); }
     if (a === 'disconnect') { if (drPxOk()) { try { await fetch('/api/drive/disconnect', { method: 'POST' }); DR.px.connected = false; } catch (e) {} } DR.tok = null; try { sessionStorage.removeItem('brt.drtok'); } catch (e) {} DR.reset(); SV.set({ lastConn: 0 }); toast('Google Drive disconnected in this browser', 'ok'); drRefresh(); }
     if (a === 'clear') { if (confirm('Delete ALL saved projects from this browser?')) { for (const r of await idb.all()) await idb.del(r.id); S._svRec = null; toast('Saved projects cleared', 'ok'); } }
   } catch (err) { console.error(err); DR.err = err.message; toast(err.message, 'bad'); drRefresh(); } });
@@ -200,8 +272,8 @@ function svCard() {
   <label class="f"><span>Project folder name</span><select data-sv="nameMode"><option value="name"${(c.nameMode||'name')==='name'?' selected':''}>Project name only</option><option value="both"${c.nameMode==='both'?' selected':''}>Project number - name</option><option value="no"${c.nameMode==='no'?' selected':''}>Project number only</option></select></label>
   <label class="f"><span>Tool folder name in My Drive (created if missing)</span><input type="text" data-sv="driveRoot" value="${esc(c.driveRoot || 'Baseline Review Tool')}"></label>
   <label class="f"><span>OR the link of a folder you made yourself (optional; needs full Drive access when you connect)</span><input type="text" data-sv="driveFolderId" value="${esc(c.driveFolderId || '')}" placeholder="https://drive.google.com/drive/folders/…" autocomplete="off"></label></div>
-  <label class="sw"><input type="checkbox" data-sv="driveFiles" ${c.driveFiles !== false ? 'checked' : ''}><span>Also save the source XER files, in &lt;project&gt; / &lt;date&gt; / Source files</span></label>
+  <label class="sw"><input type="checkbox" data-sv="driveFiles" ${c.driveFiles !== false ? 'checked' : ''}><span>Also save the source XER files, once, in &lt;project&gt; / Source files (a file already in Drive is not uploaded again; a changed file with the same name is saved as a new version)</span></label>
   <label class="sw"><input type="checkbox" data-sv="driveOutputs" ${c.driveOutputs !== false ? 'checked' : ''}><span>Also copy every Word / Excel file I download, into &lt;project&gt; / &lt;date&gt; / Reports</span></label>
-  <p class="hint">Layout: tool folder / <b>project number - name</b> / Project file (the latest project) · <b>YYYY-MM-DD</b> / Reports and Source files. With the default access the tool sees only what it created. Using your own folder needs full Drive access, which is broader.</p></div>
+  <p class="hint">Layout: tool folder / <b>project number - name</b> / Project file (the latest project) · Source files (each file once) · <b>YYYY-MM-DD</b> / Reports (a report already in Drive is not copied again). With the default access the tool sees only what it created. Using your own folder needs full Drive access, which is broader.</p></div>
   <div class="actions" style="margin-top:8px"><button class="btn" data-sv-act="clear">Clear saved projects in this browser</button></div></section>`;
 }

@@ -37,3 +37,4 @@
 | v9.68 OFFLINE R01 | 2026-12-05 | Quick review › Productivity & manpower (layouts A + B): bank-based manpower histogram vs loaded, trade table, activity check with confidence-based flags, units to confirm, Excel sheets |
 | v9.70 OFFLINE R01 | 2026-12-05 | v9.69 bank data v3 (88 keys), matching 67.7 → 79.2 %, scorecard Productivity area, C9 = FS; v9.70 Baseline builder takes durations and labour from the productivity bank |
 | v9.71 OFFLINE R01 | 2026-12-05 | Productivity bank data v4 with Azmeel Addendum 2 (47 activities added, 18 held); includes v9.67–v9.70 |
+| v9.72 OFFLINE R01 | 2026-12-05 | Google Drive: fingerprint check before every upload, source files once per project, one Drive job at a time, duplicate finder with move to trash |

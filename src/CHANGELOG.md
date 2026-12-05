@@ -1,3 +1,11 @@
+## v9.72 (2026-12-05) — Google Drive: no duplicate uploads
+- Every file gets a content fingerprint (SHA-256), kept on the Drive copy as a hidden tag. Before uploading, the tool looks for that fingerprint in Drive; when the same content is already there (even under another name), nothing is uploaded and a note says where it is. Copies made before v9.72 have no tag: the same name and size count as the same file, and they are tagged then.
+- Source XER files are now saved once per project in <project> / Source files (no longer again in a new date folder each day). A changed file with the same name is saved as a new version of that Drive file (Drive keeps the history). Reports stay in <date> / Reports; the same report is not copied twice.
+- Checked as soon as a file is added (not only with the one-minute autosave), with a note "already in Google Drive" or "uploaded"; the Drive panel lists this session's source files and their state.
+- All Drive work runs one job at a time, so two saves at the same moment can no longer create two copies; known fingerprints are remembered in this browser across sessions.
+- New "Find duplicate files in Drive" (Setup / Home, Google Drive panel): lists files in the tool folder that are in Drive more than once (same content), keeps the oldest copy and moves the ticked copies to the Drive trash after you confirm on the page (restorable for 30 days).
+- Applies to every section that saves to Drive (Recovery planner, schedule review, reports). Setup: the duplicated "Project folder name" field is shown once.
+
 ## v9.71 (2026-12-05) — Productivity bank data v4: Azmeel Addendum 2
 - New source "Azmeel Addendum 2 (Saudi, planning summary)": 353 rates (site development and building sheets) with output per crew-day and the crew by trade, converted to man-hours per unit; earthworks counted with machine operators.
 - 47 key activities take it as agreed after the check (24 confirm the bank, 17 widen the range, 4 fill gaps, 2 with care): first rates for building wiring (0.065 MH/m), split units (8 MH), exhaust fans (4 MH), vinyl flooring (0.38 MH/m2), extinguishers / hose cabinets and light steel (6.9 MH/t). Azmeel and the addendum count as one company for confidence. High-confidence activities: 5 → 11.
