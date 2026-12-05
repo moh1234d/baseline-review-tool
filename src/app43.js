@@ -1,6 +1,6 @@
 /* ===== APP PART 43 (v9.66): Relationship Bank – its own section (Knowledge > Relationship bank).
    Three switchable views chosen by the planner: A library table with detail panel, B package lanes, C trade matrix;
-   plus Our projects (practice of the 14 sample projects), Productivity and Lead times. Company relations and edits are saved in the settings. ===== */
+   plus Our projects (practice of the 14 sample projects), Productivity (v9.67: productivity bank v2 from app44) and Lead times. Company relations and edits are saved in the settings. ===== */
 const BK_STR = { 'Mandatory': '#c0392b', 'Best practice': '#1d5fa8', 'Check (soft)': '#b45309' };
 const BK_VIEWS = [['lib', 'Library'], ['lanes', 'Package lanes'], ['matrix', 'Trade matrix'], ['prac', 'Our projects'], ['prod', 'Productivity'], ['lead', 'Lead times']];
 const BK_TYPES = [['All', 'All types'], ['Building', 'Building'], ['Hotel', 'Hotel'], ['Infrastructure', 'Infrastructure']];
@@ -71,7 +71,7 @@ function bkSide() {
    ${row('Source', esc(o.srcType) + ' – ' + esc(o.src) + (o.page ? ', p. ' + esc(o.page) : '') + (o.link ? ` · <a href="${esc(o.link)}" target="_blank" rel="noopener">open</a>` : ''))}</div>
    <div class="ql-ed"><b>Edit for your company</b><div class="ql-edr"><label>Standard <input data-bkestd value="${esc(e.std || o.std || '')}" placeholder="e.g. FS +3" style="width:110px"></label>
    <label>Strength ${bkSel('bkestr', e.strength || o.strength, BK_STRS.slice(1))}</label></div><label>Note <input data-bkenote value="${esc(e.note || '')}" style="flex:1;min-width:0"></label>
-   <div class="ql-edr"><button class="btn sm" data-bksave="${esc(o.id)}">Save</button>${o.edited ? `<button class="btn sm ghost" data-bkreset="${esc(o.id)}">Back to source</button>` : ''}${o.srcType === 'Company' ? `<button class="btn sm ghost" data-bkdel="${esc(o.id)}">Delete</button>` : ''}</div></div>`;
+   <div class="ql-edr"><button class="btn sm" data-bksave="${esc(o.id)}">Save</button>${o.edited ? `<button class="btn sm" data-bkreset="${esc(o.id)}">Back to source</button>` : ''}${o.srcType === 'Company' ? `<button class="btn sm" data-bkdel="${esc(o.id)}">Delete</button>` : ''}</div></div>`;
 }
 function bkNodeSide(n) {
   const all = bkFilter(bkAll(), true), inn = all.filter(o => o.succ === n), out = all.filter(o => o.pred === n);
@@ -87,7 +87,7 @@ function bkAddForm() {
    <div class="ql-edr"><label>Standard <input data-bknstd placeholder="FS +0" style="width:100px"></label><label>Strength ${bkSel('bknstr', 'Best practice', BK_STRS.slice(1))}</label></div>
    <label>Scope ${bkSel('bknsc', 'Floor / zone', [['Floor / zone', 'Floor / zone'], ['Building / project', 'Building / project'], ['Wet area', 'Wet area'], ['Shaft (every 3 floors)', 'Shaft'], ['Street / area', 'Street / area'], ['System', 'System']])}</label>
    <label>Why <input data-bknwhy style="flex:1;min-width:0"></label>
-   <div class="ql-edr"><button class="btn sm" data-bknsave>Add</button><button class="btn sm ghost" data-bkncancel>Cancel</button></div></div>`;
+   <div class="ql-edr"><button class="btn sm" data-bknsave>Add</button><button class="btn sm" data-bkncancel>Cancel</button></div></div>`;
 }
 
 // ---- B: package lanes – each package's activities in build order (longest-path layers)
@@ -136,9 +136,67 @@ function bkPrac() {
     <div class="bk-tw" style="margin-top:10px"><table class="bk-t"><thead><tr><th>Predecessor</th><th>Successor</th><th>Projects linking / with both</th><th>Usual relation</th><th>Votes</th><th>Median lag (wd)</th><th>Other way</th><th>Tool rule</th></tr></thead><tbody>
     ${rows.map(r => `<tr><td>${esc(r[0])}<br><small class="mut">${esc(r[2])}</small></td><td>${esc(r[3])}<br><small class="mut">${esc(r[5])}</small></td><td class="nw"><b>${r[7]} of ${r[6]}</b> (${Math.round(100 * r[7] / Math.max(1, r[6]))} %)</td><td>${esc(r[9])}</td><td><small>${esc(r[10])}</small></td><td>${esc(r[11])}</td><td>${esc(r[13])}</td><td>${esc(r[14])}</td></tr>`).join('') || '<tr><td colspan="8" class="mut">Nothing matches.</td></tr>'}</tbody></table></div></section>`;
 }
+// ---- Productivity bank (v9.67): key activities with confidence + all source rates; company overrides and hours per day saved in the settings
+const PB_CONF = { 'High': '#2e7d4f', 'Medium': '#1d5fa8', 'Low': '#b45309', 'Low (single Gulf source)': '#b45309', 'No data': '#5b6b7b' };
+function pbCfg() { const c = bkCfg(); c.pv = c.pv || 'key'; c.ppkg = c.ppkg || 'All'; c.pconf = c.pconf || 'All'; c.pfam = c.pfam == null ? 'All' : c.pfam; c.pq = c.pq || '';
+  S.cfg.bankProd = Object.assign({ hpd: 8, ov: {} }, S.cfg.bankProd || {}); S.cfg.bankProd.ov = S.cfg.bankProd.ov || {}; return c; }
+// one key activity as an object, with the company override applied
+function pbKey(k) {
+  const o = { key: k[0], pkg: k[1], trade: k[2], act: k[3], unit: k[4], rec: k[5], crew: k[6], conf: k[7], basis: k[8], fam: k[9], note: k[10] };
+  o.nSrc = o.fam.filter(v => v != null).length; o.srcRec = o.rec; o.srcCrew = o.crew;
+  const ov = S.cfg.bankProd.ov[o.key]; if (ov) { if (ov.mh > 0) o.rec = ov.mh; if (ov.crew > 0) o.crew = ov.crew; o.myNote = ov.note || ''; o.edited = true; }
+  return o;
+}
+function pbKeys() { pbCfg(); return PB.keys.map(pbKey); }
+const pbN = (v, d) => v == null || !isFinite(v) ? '—' : (+v).toFixed(d == null ? (v >= 10 ? 1 : v >= 1 ? 2 : 3) : d);
+const pbConf = s => bkBadge(s === 'Low (single Gulf source)' ? 'Low · 1 Gulf source' : s, PB_CONF[s] || '#5b6b7b');
 function bkProd() {
-  return `<section class="card"><p class="mut" style="margin-top:0">Production rates from the Al Habtoor Building Services Planning Manual (Table 5.1), 8-hour day. Man-hours per unit = crew × 8 ÷ quantity per day.</p><div class="bk-tw"><table class="bk-t"><thead><tr><th>Trade</th><th>Group</th><th>Description</th><th>Unit</th><th>Qty / day</th><th>Crew</th><th>Man-hours / unit</th></tr></thead><tbody>
-  ${BANK.prod.map(r => `<tr><td>${esc(r[0])}</td><td><small>${esc(r[1])}</small></td><td>${esc(r[2])}</td><td>${esc(r[3])}</td><td>${esc(r[4])}</td><td>${esc(r[6])}</td><td>${r[4] ? (r[6] * 8 / r[4]).toFixed(2) : ''}</td></tr>`).join('')}</tbody></table></div></section>`;
+  const c = pbCfg(), H = S.cfg.bankProd.hpd || 8;
+  const tabs = bkSeg('pbv', c.pv, [['key', 'Key activities (' + PB.keys.length + ')'], ['all', 'All source rates (' + PB.rates.length.toLocaleString() + ')']]);
+  const hpd = `<label title="Working hours per man-day, used for output per day. Saved in your settings.">Hours / day <input type="number" data-pbhpd min="1" max="24" step="0.5" value="${H}" style="width:64px"></label>`;
+  const nOv = Object.keys(S.cfg.bankProd.ov).length;
+  const head = `<section class="card"><div class="ql-top"><div class="ql-ctl">${tabs}${hpd}</div><small class="mut">Productivity bank data v${PB.v} · man-hours per unit (MH/unit) · output per man-day = hours ÷ MH/unit${nOv ? ' · ' + nOv + ' company rate' + (nOv > 1 ? 's' : '') : ''}</small></div></section>`;
+  return head + (c.pv === 'all' ? pbAll(c, H) : pbKeyView(c, H));
+}
+function pbKeyView(c, H) {
+  const all = pbKeys(), pk = [...new Set(all.map(o => o.pkg))], q = c.pq.trim().toLowerCase();
+  const list = all.filter(o => (c.ppkg === 'All' || o.pkg === c.ppkg) && (c.pconf === 'All' || o.conf.startsWith(c.pconf)) && (!q || [o.key, o.trade, o.act, o.note].join(' ').toLowerCase().includes(q)));
+  const ctl = `<div class="ql-ctl" style="margin-bottom:8px"><label>Package ${bkSel('pbpkg', c.ppkg, [['All', 'All packages']].concat(pk.map(p => [p, p])))}</label>
+    <label>Confidence ${bkSel('pbconf', c.pconf, [['All', 'Any'], ['High', 'High'], ['Medium', 'Medium'], ['Low', 'Low'], ['No data', 'No data']])}</label>
+    <label><input type="search" data-pbq value="${esc(c.pq)}" placeholder="Search activity or trade" style="width:190px"></label></div>`;
+  const rows = list.map(o => `<tr class="${S.bk.pk === o.key ? 'on' : ''}" data-pbsel="${esc(o.key)}"><td class="nw"><small class="mut">${esc(o.key)}</small></td><td>${esc(o.act)}<br><small class="mut">${esc(o.pkg)} · ${esc(o.trade)}</small></td><td>${esc(o.unit)}</td>
+    <td class="nw"><b>${pbN(o.rec)}</b>${o.edited ? ' <small title="your company rate">✎</small>' : ''}</td><td class="nw">${pbN(o.rec ? H / o.rec : null, null)}</td><td class="nw">${o.crew ? pbN(o.crew, 1) : '—'}</td><td class="nw">${o.rec && o.crew ? pbN(o.crew * H / o.rec, null) : '—'}</td><td class="nw">${pbConf(o.conf)}</td><td class="nw">${o.nSrc}</td></tr>`).join('');
+  return `<div class="ql-lay"><section class="card" style="min-width:0">${ctl}<div class="mut" style="font-size:12.5px;margin-bottom:6px">${list.length} key activit${list.length === 1 ? 'y' : 'ies'} · click a row for the sources and your company rate</div>
+    <div class="bk-tw"><table class="bk-t"><thead><tr><th>Code</th><th style="width:38%">Activity</th><th>Unit</th><th>MH / unit</th><th>Unit / man-day</th><th>Crew</th><th>Unit / crew-day</th><th>Confidence</th><th>Sources</th></tr></thead><tbody>${rows || '<tr><td colspan="9" class="mut">No activity matches the filter.</td></tr>'}</tbody></table></div></section>
+    <aside class="card ql-side">${pbSide(all, H)}</aside></div>`;
+}
+function pbSide(all, H) {
+  const o = all.find(x => x.key === S.bk.pk);
+  if (!o) return `<h3 style="margin-top:0">How the rates were set</h3><p class="mut" style="font-size:13px">Each source rate was converted to man-hours per unit (crew × hours ÷ output). Methvin rates are tradesman- or machine-hours, so they are shown but not used for the recommendation.</p>
+    <p style="font-size:13px"><b>Recommended</b> = median of the crew-based sources when there are 3 or more, otherwise the Gulf crew-based sources.</p>
+    <p style="font-size:13px">${pbConf('High')} 3+ sources within 2× (2+ crew-based) · ${pbConf('Medium')} 2+ within 3×, or within 4× with a Gulf source · ${pbConf('Low')} otherwise.</p><p class="mut" style="font-size:13px">Set your own company rate on any activity; it replaces the recommendation in the tool and is saved in your settings.</p>`;
+  const vals = o.fam.map((v, i) => [i, v]).filter(x => x[1] != null), mx = Math.max(...vals.map(x => x[1]), o.rec || 0) || 1;
+  const bars = vals.map(([i, v]) => `<div style="margin:5px 0"><div style="font-size:12px">${esc(PB.fams[i])}</div><div style="display:flex;align-items:center;gap:6px"><div style="height:9px;border-radius:3px;background:${i === 5 ? '#8a96a3' : '#1d5fa8'};width:${Math.max(2, 100 * v / mx * 0.7)}%"></div><small><b>${pbN(v)}</b></small></div></div>`).join('');
+  const src = PB.rates.filter(r => r[6] === o.key), ov = S.cfg.bankProd.ov[o.key] || {};
+  return `<h3 style="margin-top:0">${esc(o.act)}</h3><div class="mut" style="font-size:12.5px">${esc(o.key)} · ${esc(o.pkg)} · ${esc(o.trade)} · per ${esc(o.unit)}</div>
+    <p style="margin:8px 0">${pbConf(o.conf)} <small class="mut">${esc(o.basis)}</small></p>
+    <div style="font-size:13px">Recommended <b>${pbN(o.srcRec)}</b> MH/${esc(o.unit)} = <b>${pbN(o.srcRec ? H / o.srcRec : null)}</b> ${esc(o.unit)}/man-day${o.srcCrew ? ' · typical crew ' + pbN(o.srcCrew, 1) : ''}</div>
+    ${o.note ? `<p style="font-size:13px;background:var(--chip);padding:6px 8px;border-radius:6px">${esc(o.note)}</p>` : ''}
+    <h4 style="margin:12px 0 4px">By source (MH/${esc(o.unit)})</h4>${bars || '<p class="mut">No source rate.</p>'}<small class="mut">Grey = Methvin tradesman-hours (shown, not used).</small>
+    <h4 style="margin:14px 0 4px">Your company rate</h4>
+    <div class="ql-ctl" style="flex-wrap:wrap"><label>MH / ${esc(o.unit)} <input type="number" data-pbomh min="0" step="0.01" value="${ov.mh || ''}" placeholder="${pbN(o.srcRec)}" style="width:80px"></label><label>Crew <input type="number" data-pbocrew min="0" step="0.5" value="${ov.crew || ''}" placeholder="${o.srcCrew ? pbN(o.srcCrew, 1) : ''}" style="width:64px"></label></div>
+    <input type="text" data-pbonote value="${esc(ov.note || '')}" placeholder="Note (project, method, source)" style="width:100%;margin-top:6px">
+    <div style="margin-top:6px;display:flex;gap:6px"><button class="btn sm primary" data-pbosave="${esc(o.key)}">Save company rate</button>${o.edited ? `<button class="btn sm" data-pboreset="${esc(o.key)}">Back to recommended</button>` : ''}</div>
+    <h4 style="margin:14px 0 4px">Contributing rates (${src.length})</h4><div style="max-height:260px;overflow:auto;font-size:12px">${src.slice(0, 80).map(r => `<div style="padding:3px 0;border-bottom:1px solid var(--line)"><b>${pbN(r[3])}</b> · ${esc(r[1])}<br><small class="mut">${esc(PB.fams[r[0]].split(' (')[0])} · ${esc(r[4])} · ${esc(r[5])}</small></div>`).join('') || '<span class="mut">None linked.</span>'}${src.length > 80 ? '<div class="mut">… and ' + (src.length - 80) + ' more in All source rates</div>' : ''}</div>`;
+}
+function pbAll(c, H) {
+  const q = c.pq.trim().toLowerCase(), MAX = 400, KN = {}; PB.keys.forEach(k => { KN[k[0]] = k[3]; });
+  const list = PB.rates.filter(r => (c.pfam === 'All' || String(r[0]) === String(c.pfam)) && (!q || (r[1] + ' ' + r[7] + ' ' + r[6]).toLowerCase().includes(q)));
+  const ctl = `<div class="ql-ctl" style="margin-bottom:8px"><label>Source ${bkSel('pbfam', String(c.pfam), [['All', 'All sources']].concat(PB.fams.map((f, i) => [String(i), f])))}</label>
+    <label><input type="search" data-pbq value="${esc(c.pq)}" placeholder="Search description or category" style="width:220px"></label></div>`;
+  const rows = list.slice(0, MAX).map(r => `<tr><td><small>${esc(PB.fams[r[0]].split(' (')[0])}</small></td><td>${esc(r[1])}<br><small class="mut">${esc(r[7])}</small></td><td>${esc(r[2])}</td><td class="nw"><b>${pbN(r[3])}</b></td><td class="nw">${pbN(r[3] ? H / r[3] : null)}</td><td><small>${esc(r[4])}</small></td><td><small class="mut">${esc(r[5])}</small></td><td>${r[6] ? `<button class="btn sm" data-pbgo="${esc(r[6])}" title="${esc(KN[r[6]] || '')}">${esc(r[6])}</button>` : ''}</td></tr>`).join('');
+  return `<section class="card" style="min-width:0">${ctl}<div class="mut" style="font-size:12.5px;margin-bottom:6px">${list.length.toLocaleString()} rate${list.length === 1 ? '' : 's'}${list.length > MAX ? ' (first ' + MAX + ' shown – narrow the search)' : ''} · duplicates across sheets removed · the key code links a rate to a key activity</div>
+    <div class="bk-tw"><table class="bk-t"><thead><tr><th>Source</th><th style="width:40%">Description</th><th>Unit</th><th>MH / unit</th><th>Unit / man-day</th><th>As published</th><th>Ref</th><th>Key</th></tr></thead><tbody>${rows || '<tr><td colspan="8" class="mut">Nothing matches.</td></tr>'}</tbody></table></div></section>`;
 }
 function bkLead() {
   return `<section class="card"><p class="mut" style="margin-top:0">Material lead times in days to first delivery on site (Al Habtoor manual, Section 6; minimum durations).</p><div class="bk-tw"><table class="bk-t"><thead><tr><th>Code</th><th>Material</th><th>Unit</th><th>Submittal</th><th>Approval</th><th>Procurement</th><th>Manufacture &amp; delivery</th><th>Total</th></tr></thead><tbody>
@@ -154,7 +212,11 @@ async function bkExport() {
     bkAll().map(o => [o.id, o.type, o.pred, o.pp, o.pt, o.ps, o.succ, o.sp, o.st, o.ss, o.std, o.fast, o.cons, o.strength, o.scope, o.why, o.gulf, o.note || '', o.srcType, o.src, o.page, o.link, o.ourUse, o.ourRel, o.ourLag, o.vs, o.edited ? 'Yes' : '']),
     [7, 16, 30, 13, 16, 16, 30, 13, 16, 16, 12, 10, 10, 12, 14, 36, 30, 24, 12, 30, 6, 24, 10, 9, 8, 16, 7]);
   sheet('Our projects', 'Company practice from the 14 sample projects', ['Predecessor', 'Pred. package', 'Pred. trade', 'Successor', 'Succ. package', 'Succ. trade', 'Projects with both', 'Projects linking', 'Verdict', 'Usual relation', 'Votes', 'Median lag', 'Places linked', 'Other way', 'Tool rule', 'Projects', 'Example'], BANK.prac, [26, 12, 16, 26, 12, 16, 9, 9, 20, 9, 16, 8, 8, 8, 10, 40, 60]);
-  sheet('Productivity', 'Production rates (Al Habtoor manual, Table 5.1)', ['Trade', 'Group', 'Description', 'Unit', 'Qty per day', 'Qty per hour', 'Crew'], BANK.prod, [18, 28, 50, 7, 10, 10, 8]);
+  const H = (S.cfg.bankProd || {}).hpd || 8;
+  sheet('Productivity key', 'Key activities, productivity bank data v' + PB.v + ' (your company rates applied; ' + H + ' h per man-day)', ['Code', 'Package', 'Trade', 'Activity', 'Unit', 'MH per unit', 'Unit per man-day', 'Crew', 'Unit per crew-day', 'Confidence', 'Basis', 'Recommended MH per unit', 'Your company rate', 'Your note'].concat(PB.fams.map(f => f.split(' (')[0] + ' MH/unit')).concat(['Note']),
+    pbKeys().map(o => [o.key, o.pkg, o.trade, o.act, o.unit, o.rec, o.rec ? +(H / o.rec).toFixed(3) : '', o.crew, o.rec && o.crew ? +(o.crew * H / o.rec).toFixed(3) : '', o.conf, o.basis, o.srcRec, o.edited ? 'Yes' : '', o.myNote || ''].concat(o.fam.map(v => v == null ? '' : v)).concat([o.note])),
+    [7, 12, 16, 44, 6, 9, 9, 7, 9, 12, 26, 11, 9, 24].concat(PB.fams.map(() => 11)).concat([60]));
+  sheet('Productivity rates', 'All source rates normalised to man-hours per unit', ['Source', 'Description', 'Category', 'Unit', 'MH per unit', 'As published', 'Reference', 'Key activity'], PB.rates.map(r => [PB.fams[r[0]], r[1], r[7], r[2], r[3], r[4], r[5], r[6]]), [30, 60, 26, 7, 10, 46, 18, 9]);
   sheet('Lead times', 'Material lead times, days (Al Habtoor manual, Section 6)', ['Code', 'Material', 'Unit', 'Submittal', 'Approval', 'Procurement', 'Manufacture & delivery', 'Total', 'Table'], BANK.lead, [9, 46, 7, 10, 10, 11, 13, 9, 9]);
   sheet('Sources', 'Sources', ['Source', 'Type', 'Used for', 'Link / note'], BANK.src, [60, 28, 60, 60]);
   download(new Blob([await wb.xlsx.writeBuffer()], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), 'Relationship_Bank_data_v' + BANK.v + '_tool_v' + E.VERSION + '.xlsx');
@@ -162,10 +224,17 @@ async function bkExport() {
 
 function bkRedraw() { autosave(); const y = window.scrollY; viewBank(); window.scrollTo(0, y); }
 document.addEventListener('click', e => {
-  if (S.step !== 'bank') return; const t = e.target.closest('[data-bkview],[data-bksel],[data-bknode],[data-bkadd],[data-bkx],[data-bksave],[data-bkreset],[data-bkdel],[data-bknsave],[data-bkncancel],[data-bkverd]'); if (!t) return;
+  if (S.step !== 'bank') return; const t = e.target.closest('[data-bkview],[data-bksel],[data-bknode],[data-bkadd],[data-bkx],[data-bksave],[data-bkreset],[data-bkdel],[data-bknsave],[data-bkncancel],[data-bkverd],[data-pbv],[data-pbsel],[data-pbosave],[data-pboreset],[data-pbgo]'); if (!t) return;
   const d = t.dataset, c = bkCfg();
   if (d.bkview) { c.view = d.bkview; S.bk.add = false; }
   else if (d.bkverd) c.verdict = d.bkverd;
+  else if (d.pbv) { pbCfg().pv = d.pbv; }
+  else if (d.pbsel) S.bk.pk = S.bk.pk === d.pbsel ? null : d.pbsel;
+  else if (d.pbgo) { const p = pbCfg(); p.pv = 'key'; p.ppkg = 'All'; p.pconf = 'All'; p.pq = ''; S.bk.pk = d.pbgo; }
+  else if (d.pbosave) { const n = s => +(($('[data-' + s + ']') || {}).value || 0), mh = n('pbomh'), crew = n('pbocrew'), note = (($('[data-pbonote]') || {}).value || '').trim();
+    pbCfg(); if (!(mh > 0) && !(crew > 0) && !note) { delete S.cfg.bankProd.ov[d.pbosave]; toast('Enter a rate or a crew', 'bad'); }
+    else { S.cfg.bankProd.ov[d.pbosave] = { mh: mh > 0 ? mh : 0, crew: crew > 0 ? crew : 0, note }; toast('Company rate saved', 'ok'); } }
+  else if (d.pboreset) { pbCfg(); delete S.cfg.bankProd.ov[d.pboreset]; toast('Back to the recommended rate', 'ok'); }
   else if (d.bksel) { S.bk.sel = d.bksel; S.bk.add = false; S.bk.node = null; }
   else if (d.bknode) { S.bk.node = S.bk.node === d.bknode ? null : d.bknode; S.bk.sel = null; S.bk.add = false; }
   else if ('bkadd' in d) { S.bk.add = true; S.bk.sel = null; if (!['lib', 'lanes', 'matrix'].includes(c.view)) c.view = 'lib'; }
@@ -186,10 +255,11 @@ document.addEventListener('click', e => {
 });
 document.addEventListener('change', e => {
   if (S.step !== 'bank') return; const d = e.target.dataset, c = bkCfg(), v = e.target.value;
-  if ('bktype' in d) c.type = v; else if ('bkpkg' in d) c.pkg = v; else if ('bkstr' in d) c.str = v; else if ('bksrc' in d) c.src = v; else if ('bkmx' in d) { c.mxPkg = v; c.mxTrade = ''; } else if ('bkmxt' in d) c.mxTrade = v; else return;
+  if ('bktype' in d) c.type = v; else if ('bkpkg' in d) c.pkg = v; else if ('bkstr' in d) c.str = v; else if ('bksrc' in d) c.src = v; else if ('bkmx' in d) { c.mxPkg = v; c.mxTrade = ''; } else if ('bkmxt' in d) c.mxTrade = v; else if ('pbpkg' in d) pbCfg().ppkg = v; else if ('pbconf' in d) pbCfg().pconf = v; else if ('pbfam' in d) pbCfg().pfam = v; else if ('pbhpd' in d) { pbCfg(); const h = +v; if (h > 0 && h <= 24) S.cfg.bankProd.hpd = h; } else return;
   bkRedraw();
 });
 document.addEventListener('input', e => {
-  if (S.step !== 'bank' || !('bkq' in e.target.dataset)) return; bkCfg().q = e.target.value; clearTimeout(S.bk.qt);
-  S.bk.qt = setTimeout(() => { const el = $('[data-bkq]'), pos = el ? el.selectionStart : 0; bkRedraw(); const n = $('[data-bkq]'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { } } }, 250);
+  if (S.step !== 'bank') return; const d = e.target.dataset, k = 'bkq' in d ? 'bkq' : 'pbq' in d ? 'pbq' : ''; if (!k) return;
+  if (k === 'bkq') bkCfg().q = e.target.value; else pbCfg().pq = e.target.value; clearTimeout(S.bk.qt);
+  S.bk.qt = setTimeout(() => { const el = $('[data-' + k + ']'), pos = el ? el.selectionStart : 0; bkRedraw(); const n = $('[data-' + k + ']'); if (n) { n.focus(); try { n.setSelectionRange(pos, pos); } catch (x) { } } }, 250);
 });

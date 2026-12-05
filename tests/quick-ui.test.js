@@ -124,6 +124,19 @@ const DIST = path.join(__dirname, '..', 'dist', 'index.html'), f = (name, txt) =
   await p.click('[data-bkview="lanes"]'); await p.waitForTimeout(100); ok(await p.evaluate(() => document.querySelectorAll('.bk-node').length > 20), 'bank: package lanes draw the activities');
   await p.click('[data-bkview="matrix"]'); await p.waitForTimeout(100); ok(await p.evaluate(() => document.querySelectorAll('.ql-cell[data-bksel]').length > 5 && !!document.querySelector('[data-bkmxt]')), 'bank: the matrix has cells and a trade picker');
   const [bx] = await Promise.all([p.waitForEvent('download'), p.click('[data-bkx]')]); ok(/^Relationship_Bank_data_v\d+_tool_v\d+\.\d+\.xlsx$/.test(bx.suggestedFilename()), 'bank: Excel export ' + bx.suggestedFilename());
+  // v9.67 productivity bank inside the Relationship bank
+  await p.evaluate(() => { S.cfg.bankProd = {}; S.bk.pk = null; }); await p.click('[data-bkview="prod"]'); await p.waitForTimeout(100);
+  ok(await p.evaluate(() => PB.keys.length === 61 && PB.rates.length > 3000 && document.querySelectorAll('[data-pbsel]').length === 61 && S.cfg.bankProd.hpd === 8), 'prod bank: 61 key activities listed, 8 h per day by default');
+  await p.click('[data-pbsel="CW02"]'); await p.waitForTimeout(100); ok(await p.evaluate(() => /Contributing rates \(\d+\)/.test(document.querySelector('.ql-side').innerText) && /Azmeel/.test(document.querySelector('.ql-side').innerText)), 'prod bank: an activity opens its sources and contributing rates');
+  await p.fill('[data-pbomh]', '1.5'); await p.fill('[data-pbocrew]', '6'); await p.click('[data-pbosave]'); await p.waitForTimeout(100);
+  ok(await p.evaluate(() => S.cfg.bankProd.ov.CW02.mh === 1.5 && pbKeys().find(o => o.key === 'CW02').rec === 1.5 && pbKeys().find(o => o.key === 'CW02').srcRec !== 1.5), 'prod bank: a company rate is saved in the settings and replaces the recommendation');
+  await p.fill('[data-pbhpd]', '10'); await p.dispatchEvent('[data-pbhpd]', 'change'); await p.waitForTimeout(100);
+  ok(await p.evaluate(() => S.cfg.bankProd.hpd === 10 && /6\.67/.test(document.querySelector('[data-pbsel="CW02"]').innerText)), 'prod bank: hours per day is a saved setting and drives output per day');
+  await p.selectOption('[data-pbconf]', 'High'); await p.waitForTimeout(100); ok(await p.evaluate(() => document.querySelectorAll('[data-pbsel]').length === PB.keys.filter(k => k[7] === 'High').length), 'prod bank: confidence filter');
+  await p.click('[data-pbv="all"]'); await p.waitForTimeout(100); await p.fill('[data-pbq]', 'plaster'); await p.waitForTimeout(500);
+  ok(await p.evaluate(() => { const n = document.querySelectorAll('.bk-t tbody tr').length; return n > 10 && n < 400; }), 'prod bank: all source rates can be searched');
+  await p.click('[data-pbgo]'); await p.waitForTimeout(100); ok(await p.evaluate(() => S.cfg.bank.pv === 'key' && !!S.bk.pk), 'prod bank: a rate links to its key activity');
+  await p.click('[data-pboreset="CW02"]').catch(() => {}); await p.click('[data-pbsel="CW02"]').catch(() => {});
   ok(!errs.length, 'no page errors: ' + errs.join(' | '));
   await b.close(); console.log('quick ui: ' + n + ' checks passed');
 })().catch(e => { console.error(e); process.exit(1); });

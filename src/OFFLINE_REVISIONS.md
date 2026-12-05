@@ -33,3 +33,4 @@
 | v9.64 OFFLINE R01 | 2026-12-04 | MEP first fix by place (walls / ceiling / floor), rules C28 and C29, panels as second fix, lift-pump and ceiling-rose fixes; includes v9.62 and v9.63 |
 | v9.65 OFFLINE R01 | 2026-12-05 | MEP fix stages follow the Al Habtoor manual (embedded, 1st, 2nd, wiring, boards, final), rules C1, C2, C6, C9, C16, C28–C31; published on the planner's instruction |
 | v9.66 OFFLINE R01 | 2026-12-05 | New section Relationship bank (Library, Package lanes, Trade matrix, Our projects, Productivity, Lead times), company relations and edits, Excel export |
+| v9.67 OFFLINE R01 | 2026-12-05 | Productivity bank v2 in the Relationship bank: 61 key activities with confidence, per-source values, company rates and hours per day; 3,815 source rates; Excel export |
