@@ -42,3 +42,4 @@
 | v9.74 OFFLINE R01 | 2026-12-06 | Delay analysis › Root causes (ranked origins, chain card), cause types and owners in Setup |
 | v9.75 OFFLINE R01 | 2026-12-06 | Quick review › Out of sequence (reasons, pattern cards, heat map, list with timeline, comments, trend, scorecard); includes v9.74 |
 | v9.76 OFFLINE R01 | 2026-12-06 | Delay analysis › Hidden changes (finish bridge, three finish dates, change cards, single changes valued one by one, Setup, Excel and Word) |
+| v9.77 OFFLINE R01 | 2026-12-06 | App icon (browser tab); install as an app works on the live site only |
