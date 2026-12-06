@@ -1,7 +1,7 @@
 """Builds dist/index.html (and dist/Baseline_Review_Tool_v<VERSION>.html) from src/ and the npm libraries."""
 import os, gzip, base64, json
 root = os.path.dirname(os.path.abspath(__file__)); src = os.path.join(root, 'src') + os.sep
-FILES = ['engine1','engine2','engine3','engine4','engine5','engine6','engine7','xerfields','engine8','engine9','engine10','engine11','engine12','engine13','engine14','engine15','engine16','engine17','engine18','engine19','engine20'] + ['app%d' % i for i in range(1, 49)]
+FILES = ['engine1','engine2','engine3','engine4','engine5','engine6','engine7','xerfields','engine8','engine9','engine10','engine11','engine12','engine13','engine14','engine15','engine16','engine17','engine18','engine19','engine20'] + ['app%d' % i for i in range(1, 50)]
 EFILES = [f for f in FILES if not f.startswith('app')]
 js = ''.join(open(src + f + '.js', encoding='utf-8').read() + '\n' for f in FILES)
 esrc = ''.join(open(src + f + '.js', encoding='utf-8').read() + '\n' for f in EFILES)
@@ -20,6 +20,10 @@ out = os.path.join(root, 'dist'); os.makedirs(out, exist_ok=True)
 for name in ('index.html', 'Baseline_Review_Tool_v' + VER + '.html'):
     open(os.path.join(out, name), 'w', encoding='utf-8').write(html)
 open(os.path.join(out, '_headers'), 'w').write(open(os.path.join(root, '_headers')).read())
+# app icon, manifest and service worker (v9.77): installable app
+import shutil; os.makedirs(os.path.join(out, 'icons'), exist_ok=True); PW = os.path.join(src, 'pwa')
+for f in os.listdir(PW): shutil.copy(os.path.join(PW, f), os.path.join(out, f) if f in ('manifest.webmanifest', 'sw.js') else os.path.join(out, 'icons', f))
+shutil.copy(os.path.join(PW, 'favicon-32.png'), os.path.join(out, 'favicon.ico'))
 print(len(html) // 1024, 'KB -> dist/index.html  v' + VER)
 # Offline check copies: python3 build.py --offline-rev N  ->  dist/Baseline_Review_Tool_v<VER>_OFFLINE_R<NN>.html
 # The revision shows in the version badge; index.html (the published file) never carries it.

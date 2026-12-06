@@ -1,3 +1,9 @@
+## v9.77 (2026-12-06) — App icon; install the tool as an app
+- New app icon (option A: Gantt bars with a check, navy and teal) in the browser tab, the sign-in page and on the phone / desktop when installed.
+- The tool can be installed as an app: web manifest (name "Baseline Review", standalone window, navy theme), icons 192 / 512 / maskable 512, Apple touch icon (180) and a service worker that only passes requests to the network, so the installed app always opens the latest published version and still asks for sign-in.
+- "Install app" button in the top bar when the browser offers installation (Chrome, Edge, Android); on iPhone / iPad it shows the steps (Share › Add to Home Screen).
+- The icon files, manifest and service worker are public (no sign-in needed), so the app can also be installed from the sign-in page; everything else still needs sign-in.
+
 ## v9.76 (2026-12-06) — Delay analysis: hidden changes (layouts A + C)
 - New "Hidden changes" section in the Delay analysis results (Option A and B): changes between two updates that pull the finish earlier on paper – links deleted between activities that still exist, original or remaining durations cut (remaining compared with what is left after the time worked), lags shortened, constraints and calendars changed.
 - Valuation: each kind of change is undone in a copy of the newer update and the schedule is recalculated; the days the chosen finish moves back are the days that kind recovered on paper. All kinds are also undone together (they can recover the same days), and the overlap is shown. The tool first checks its own recalculation against the P6 finish and warns when they differ.

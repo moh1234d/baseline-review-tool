@@ -41,7 +41,7 @@ export async function logPut(env, who, events) {
     if (!ev.length) return; const key = 'log:' + String(9e15 - now).padStart(16, '0') + ':' + Math.random().toString(36).slice(2, 8);
     await env.BRT_KV.put(key, JSON.stringify({ u: who.name, role: who.role, ev }), { expirationTtl: Math.max(1, Math.min(730, Math.round(+cfg.logDays || 90))) * 86400 }); } catch (e) { /* the log never blocks the tool */ }
 }
-const LOGIN_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Baseline Review Tool — sign in</title><style>
+const LOGIN_PAGE = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Baseline Review Tool — sign in</title><link rel="icon" type="image/svg+xml" href="/icons/icon.svg"><link rel="manifest" href="/manifest.webmanifest"><link rel="apple-touch-icon" href="/icons/apple-touch-icon.png"><meta name="theme-color" content="#1b2a41"><style>
 body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#eef1f5;font-family:'Segoe UI',Arial,sans-serif;color:#1d2433}
 form{background:#fff;border:1px solid #dde3ea;border-radius:14px;padding:26px 28px;width:min(360px,calc(100vw - 32px));box-sizing:border-box;box-shadow:0 10px 30px rgba(16,24,40,.08)}
 h1{font-size:19px;margin:0 0 4px}p{margin:0 0 16px;color:#5e6a7d;font-size:13px}label{display:block;font-size:12px;font-weight:600;margin:12px 0 4px}
@@ -159,6 +159,8 @@ export default {
   async fetch(request, env) {
     if (!env.BRT_PASSWORD) return new Response('Site is closed: no password has been set.', { status: 503 });
     const url = new URL(request.url), p = url.pathname;
+    // app icon, manifest and service worker are public, so the tool can be installed from the sign-in page too (v9.77)
+    if (p === '/manifest.webmanifest' || p === '/sw.js' || p === '/favicon.ico' || /^\/icons\/[\w.-]+\.(png|svg)$/.test(p)) return env.ASSETS.fetch(request);
     if (p.startsWith('/api/auth/') || p.startsWith('/api/admin/') || p === '/api/log') return auth(request, env, url);
     const who = await whoIs(request, env);
     if (!who) { if (p.startsWith('/api/') && p !== '/api/drive/callback') return JR({ error: 'Sign in first.' }, 401); return new Response(LOGIN_PAGE, { status: 200, headers: { 'content-type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store' } }); }

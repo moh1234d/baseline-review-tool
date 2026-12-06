@@ -8,6 +8,9 @@ let na = 0; const yes = (c, m) => { assert.ok(c, m); na++; }, eq = (a, b, m) => 
 eq((await w.fetch(new Request('https://x/'), { ASSETS: aenv.ASSETS })).status, 503, 'no secret -> closed');
 { const r = await call('/'); yes(r.status === 200 && /Sign in/.test(await r.text()), 'no session -> sign-in page, never the tool'); }
 eq((await call('/api/claude-status')).status, 401, 'API without session');
+for (const q of ['/manifest.webmanifest', '/sw.js', '/icons/icon-192.png', '/favicon.ico']) { const r = await call(q); yes(r.status === 200 && (await r.text()) === 'page', 'app icon / manifest public without session: ' + q); }
+{ const r = await call('/icons/tool.html'); yes(/Sign in/.test(await r.text()), 'icons route: only icon files are public'); }
+{ const t = await (await call('/')).text(); yes(/rel="manifest"/.test(t) && /apple-touch-icon/.test(t), 'sign-in page links the app icon and manifest'); }
 eq((await login('admin', 'wrong')).r.status, 401, 'wrong password');
 eq((await login('nobody', 'secret1')).r.status, 401, 'unknown user cannot use the admin password');
 const A = await login('Admin', 'secret1'); eq(A.r.status, 200, 'admin signs in (name not case-sensitive)'); yes(/HttpOnly/.test(A.r.headers.get('Set-Cookie')), 'cookie is HttpOnly');
