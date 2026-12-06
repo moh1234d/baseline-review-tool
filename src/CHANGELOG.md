@@ -1,3 +1,12 @@
+## v9.76 (2026-12-06) — Delay analysis: hidden changes (layouts A + C)
+- New "Hidden changes" section in the Delay analysis results (Option A and B): changes between two updates that pull the finish earlier on paper – links deleted between activities that still exist, original or remaining durations cut (remaining compared with what is left after the time worked), lags shortened, constraints and calendars changed.
+- Valuation: each kind of change is undone in a copy of the newer update and the schedule is recalculated; the days the chosen finish moves back are the days that kind recovered on paper. All kinds are also undone together (they can recover the same days), and the overlap is shown. The tool first checks its own recalculation against the P6 finish and warns when they differ.
+- Layout C: three finish dates on one line (previous update, reported, without hidden changes) and one card per kind of change; with several windows, a window selector and a "By window" table with the total.
+- Layout A: finish bridge from the previous finish through the delay in the window and each kind of change to the reported finish, and a table by kind of change with the biggest single changes, each valued one by one (changes near the critical path).
+- Setup › Hidden changes: "near critical" float limit (10 working days), how many single changes to value per window (10), and "run automatically after each delay analysis" (off – otherwise the "Value hidden changes" button runs it, with a progress bar).
+- Excel: "Hidden changes" sheet (every change with its window, kind, activity, before → after, float and days if undone); Word report: a section per window.
+- Assessment page: hidden-change valuation marked Done.
+
 ## v9.75 (2026-12-06) — Quick review: Out of sequence (progress updates; all three layouts)
 - New tab "Out of sequence" (and a scorecard area) when the file has actual dates. A relationship is out of sequence when the successor has progress the link does not allow yet: FS – started or finished while the predecessor is not finished; SS – started while the predecessor has not started; FF – finished while the predecessor is not finished.
 - Headline: activities out of sequence (and % of the progressed activities), relationships broken, finished before a predecessor started, still open (successor in progress) and open on the critical path; the P6 setting in the file (Retained logic / Progress override / Actual dates) and what it means for the forecast.

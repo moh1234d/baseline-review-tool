@@ -69,7 +69,7 @@ function viewSetup() {
   <section class="card"><h2>Working week by category</h2><p class="hint">Days per week the calendar must have. Categories come from the WBS (Confirmations).</p><div class="grid g4">
     ${['construction', 'engineering', 'mobilization', 'closeout', 'general', 'procurement', 'delivery', 'approval'].map(k => `<label class="f"><span>${({ approval: (esc(S.cfg.approverLabel || 'KEC / authority') + ' approvals (Fri &amp; Sat off)'), delivery: 'Material delivery', closeout: 'Close-out / handover', general: 'General' })[k] || k[0].toUpperCase() + k.slice(1)}</span><select data-p="calRules.${k}" data-t="int">${[5, 6, 7].map(n => `<option ${c.calRules[k] === n ? 'selected' : ''}>${n}</option>`).join('')}</select></label>`).join('')}
   </div></section>
-  ${svCard()}${typeof dlCauseCard === 'function' ? dlCauseCard() : ''}
+  ${svCard()}${typeof dlCauseCard === 'function' ? dlCauseCard() : ''}${typeof dlHcCard === 'function' ? dlHcCard() : ''}
   <section class="card"><h2>AI assistance <small>optional – never decides pass / fail</small></h2>
     <label class="sw"><input type="checkbox" data-p="ai.on" data-t="bool" ${c.ai.on ? 'checked' : ''}><span>Use Claude for this project</span></label>
     <div class="aiopts ${c.ai.on ? '' : 'off'}"><div class="grid">${fld('Claude API key (kept only while this page is open unless you tick Remember)', 'ai.key', 'password', 'autocomplete="off"')}</div>
