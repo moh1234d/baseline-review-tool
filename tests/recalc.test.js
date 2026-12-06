@@ -1,5 +1,5 @@
 const fs=require('fs');const dir=require('path').join(__dirname,'..','src')+'/';
-const files=['engine1','engine2','engine3','engine4','engine5','engine6','engine7','xerfields','engine8','engine9','engine10','engine11','engine12','engine13','engine14','engine15','engine16','engine18'];
+const files=['engine1','engine2','engine3','engine4','engine5','engine6','engine7','xerfields','engine8','engine9','engine10','engine11','engine12','engine13','engine14','engine15','engine16','engine18','engine19'];
 const code=files.map(f=>fs.readFileSync(dir+f+'.js','utf8')).join('\n')+'\nreturn E;';
 const E=new Function('window','document','localStorage',code)({},{},{});
 // day numbers: 2026-01-05 is Monday. day = epoch days
@@ -167,5 +167,25 @@ const assert=require('assert');let n=0;const eq=(name,got,want)=>{assert.strictE
  set.useBank=false;eq('v9.70 builder: bank can be switched off',E.bbDuration(B,B.items[0],'C').src,'placeholder');set.useBank=true;
  set.bankLab=false;eq('v9.70 builder: labour loading can be switched off',E.bbBuild(B).totLab,0);
  E.PB_DATA=null;
+}
+{ // v9.75 out-of-sequence check
+ const t=(id,name,status,o)=>Object.assign({id,code:id,name,status,type:'TT_Task',pre:[],succ:[],wbs:'W1',wbsPath:'P / L1 / Rooms',tfWd:5,es:null,ef:null,ts:null,te:null,as:null,af:null},o||{});
+ const dd=D('2026-06-01');
+ const A=t('A','Blockwork L1','TK_Active',{as:dd-20,es:dd-20,ef:dd+10}), B=t('B','Plaster L1','TK_Active',{as:dd-5,ef:dd+15,tfWd:0}),
+   C=t('C','Sprinkler pipes L1','TK_NotStart',{ts:dd-120,es:dd+3,ef:dd+8}), Dd=t('D','FHC installation L1','TK_Complete',{as:dd-60,af:dd-40}),
+   Ap=t('AP','Approval of tiles','TK_NotStart',{ts:dd-10,es:dd+1,ef:dd+2}), Ti=t('TI','Floor tiling L1','TK_Active',{as:dd-3,ef:dd+20,wbsPath:'P / L2 / Rooms',wbs:'W2'}),
+   Z1=t('Z1','Ceiling boards zone A','TK_NotStart',{ts:dd+5,es:dd+5,ef:dd+9,wbsPath:'P / Zone A',wbs:'ZA'}), Z2=t('Z2','Ceiling boards zone B','TK_Active',{as:dd-2,ef:dd+6,wbsPath:'P / Zone B',wbs:'ZB'});
+ const ln=(p,s,type)=>{s.pre.push({from:p,type,lagWd:0});p.succ.push({to:s,type});};
+ ln(A,B,'FS');ln(C,Dd,'FS');ln(Ap,Ti,'FS');ln(Z1,Z2,'FS');
+ const M={tasks:[A,B,C,Dd,Ap,Ti,Z1,Z2],dataDate:dd,so:{sched_retained_logic:'Y'}};
+ const R=E.oosCheck(M);const pat=c=>R.links.find(x=>x.t.code===c).pat;
+ eq('v9.75 oos: 4 links out of sequence',R.links.length,4);eq('v9.75 oos: 4 activities',R.acts,4);
+ eq('v9.75 oos: FS both running = logic stricter than the work',pat('B'),'strict');eq('v9.75 oos: successor finished, predecessor planned 4 months ago = never updated',pat('D'),'stale');
+ eq('v9.75 oos: approval predecessor',pat('TI'),'approval');eq('v9.75 oos: other zone started first = reversed order',pat('Z2'),'reversed');
+ eq('v9.75 oos: open on the critical path (retained logic)',R.holdingCrit,1);eq('v9.75 oos: retained logic holds the remaining work',R.links.find(x=>x.t.code==='B').hold>0,true);
+ eq('v9.75 oos: P6 setting read',R.setting,'Retained logic');
+ const R2=E.oosCheck(Object.assign({},M,{so:{sched_retained_logic:'N',sched_progress_override:'Y'}}));eq('v9.75 oos: progress override ignores the hold',R2.setting==='Progress override'&&R2.links.every(x=>x.hold===0),true);
+ const T=E.oosTrend(R,{links:R.links.slice(1),acts:3});eq('v9.75 oos: trend new / still',T.newN+'/'+T.still,'1/3');
+ eq('v9.75 oos: pair name drops the location',E.oosPairName('GF Floor/ Zone B / PLASTER PREPARATION - WET Area'),'PLASTER PREPARATION');
 }
 console.log(n+' checks passed');

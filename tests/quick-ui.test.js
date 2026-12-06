@@ -10,7 +10,7 @@ const DIST = path.join(__dirname, '..', 'dist', 'index.html'), f = (name, txt) =
   ok(await p.evaluate(() => S.qk.q.res.find(r => r.name === 'HOTEL WEIGHTAGE').isProgress), 'a resource named “weightage” is taken as the progress weight');
   ok(await p.evaluate(n => Math.round(S.qk.q.cash.total) === 1000 * n && S.qk.q.cash.used.length === 1, acts), 'the cash flow uses the BOQ only – the weight is not added to it');
   ok(await p.evaluate(() => S.qk.q.man.eqTasks === 0 && S.qk.q.man.labTasks > 0), 'the progress weight is not counted as equipment');
-  ok(await p.$('.qk-score') && await p.$('.qk-fix') && (await p.$$('.qk-tile')).length === 7, 'overview: score, Fix first and seven areas (v9.69: Productivity)');
+  ok(await p.$('.qk-score') && await p.$('.qk-fix') && (await p.$$('.qk-tile')).length === 7 + (await p.evaluate(() => oosScoreGroup() ? 1 : 0)), 'overview: score, Fix first and the areas (v9.69 Productivity, v9.75 Out of sequence on progress updates)');
   ok(await p.evaluate(() => { const G = qChecks(S.qk.q), s = qScore(G); return s.score >= 0 && s.score <= 100 && !s.w && G.flatMap(g => g.items).every(i => 'ragi'.includes(i.st)); }), 'every check is graded once the rules have run');
   ok(await p.evaluate(() => [...document.querySelectorAll('.qk-chart svg')].every(s => s.getBoundingClientRect().width <= s.closest('.card').getBoundingClientRect().width)), 'overview charts fit their cards');
   await p.click('.qk-tile [data-qtab="float"]'); await p.waitForTimeout(150); ok(await p.evaluate(() => S.qk.tab === 'float' && /L8 · /.test(document.querySelector('#q-body').innerText)), 'a tile opens its tab (float and durations)');
@@ -112,6 +112,15 @@ const DIST = path.join(__dirname, '..', 'dist', 'index.html'), f = (name, txt) =
   const bud = await p.evaluate(() => { const B = qmBudget(); return { res: S.qk.q.res.map(r => r.name + ':' + r.measure + ':' + r.cost), any: B.any, box: !!document.querySelector('[data-qmbud]'), share: /Share of budget/.test(document.querySelector('.qm-wk').textContent) }; });
   ok(bud.any && bud.box && bud.share, 'month board: budget on the bars and share of budget when the file has a budget (' + JSON.stringify(bud) + ')');
   const [md] = await Promise.all([p.waitForEvent('download'), p.click('[data-qmx="xlsx"]')]); ok(/_Activities_Mar_2026_v\d+\.\d+\.xlsx$/.test(md.suggestedFilename()), 'the month exports to Excel: ' + md.suggestedFilename());
+  // v9.75 Quick review > Out of sequence
+  await p.evaluate(() => { go('quick'); }); await p.waitForTimeout(150); await p.click('[data-qtab="oos"]'); await p.waitForTimeout(200);
+  ok(await p.evaluate(() => S.qk.tab === 'oos' && /Out of sequence/.test(document.querySelector('#q-body').innerText)), 'out of sequence: the tab opens');
+  { const st = await p.evaluate(() => { const M = S.M, ts = M.tasks.filter(t => !t.isMile && t.pre.some(l => l.type === 'FS' && l.from.status !== 'TK_Complete' && !l.from.isMile)); const t = ts[0]; if (!t) return null; t.status = 'TK_Active'; t.as = M.dataDate - 3; S.qk.oos = null; qRenderTab(); return oosRun().links.length; });
+    ok(st > 0 && (await p.$$('[data-oossel]')).length > 0 && (await p.$$('[data-oosv]')).length === 3, 'out of sequence: a progressed successor of an open FS predecessor is listed, with the three views');
+    for (const v of ['cards', 'map', 'reasons']) { await p.click(`[data-oosv="${v}"]`); await p.waitForTimeout(100); }
+    ok(await p.evaluate(() => S.cfg.oos.view === 'reasons' && !!document.querySelector('[data-ooscopy]')), 'out of sequence: views switch and comments for the contractor are offered');
+    await p.click('[data-oossel]'); await p.waitForTimeout(100); ok(!!(await p.$('.oos-det svg')), 'out of sequence: a row opens its two-bar timeline'); }
+  await p.evaluate(() => { S.qk.tab = 'over'; S.qk.oos = null; });
   // v9.68 Quick review > Productivity & manpower (layouts A + B)
   await p.evaluate(() => { go('quick'); }); await p.waitForTimeout(200); await p.click('[data-qtab="prod"]'); await p.waitForTimeout(200);
   ok(await p.evaluate(() => S.qk.tab === 'prod' && /No activity carries a quantity/.test(document.querySelector('#q-body').innerText)), 'productivity: a file without quantities says so (a BOQ cost resource is not a quantity)');

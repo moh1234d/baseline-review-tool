@@ -50,6 +50,8 @@ function qChecks(q) {
   if (m.labTasks) { let pm = m.months[0]; m.months.forEach(x => { if (x.lab > (pm ? pm.lab : 0)) pm = x; }); mp.push({ id: 'MP2', title: 'Peak labour', st: 'i', val: fmtN(Math.round(m.labPeak)), note: 'People on the busiest day; the monthly average peaks at ' + fmtN(Math.round(pm.lab)) + ' in ' + fmtM(pm.ym) + '.', tab: 'man' }); }
   if (S.cfg.projectType === 'infrastructure') mp.push({ id: 'MP3', title: 'Equipment loaded', st: m.eqTasks ? 'g' : 'r', val: m.eqTasks ? qkPct(m.eqTasks, m.nonMile) + '%' : 'None', note: fmtN(m.consNoEq.length) + ' construction activities have no equipment.', tab: 'man' });
   G.push({ name: 'Resources', tab: 'man', items: mp });
+  // out of sequence (v9.75): progress updates only
+  if (typeof oosScoreGroup === 'function') { try { const g = oosScoreGroup(); if (g) G.push(g); } catch (e) { console.error(e); } }
   // productivity against the bank (v9.69): counts in the score unless switched off in Settings
   if (typeof pbqRun === 'function' && S.cfg.qkProdTile !== 'no') { try {
     const P = pbqRun(), K = P.kpi, pr = [], base = K.fast + K.slow + K.ok, fp = base ? Math.round(K.fast / base * 100) : 0, fMax = qkNum('qkProdFastMax', 10), gMax = qkNum('qkProdGapMax', 33);

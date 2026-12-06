@@ -44,7 +44,7 @@ function viewQuick() {
 }
 function qRenderTab() {
   const q = S.qk.q; if (!q) return; document.querySelectorAll('[data-qtab]').forEach(b => b.classList.toggle('on', b.dataset.qtab === S.qk.tab));
-  const f = { over: qOver, cash: qCash, rel: qRel, float: qFloat, man: qMan, prod: qProd, codes: qCodes, cal: qCal, seq: qSeq, month: qMonth }[S.qk.tab]; $('#q-body').innerHTML = f(q);
+  const f = { over: qOver, cash: qCash, rel: qRel, float: qFloat, man: qMan, prod: qProd, oos: qOos, codes: qCodes, cal: qCal, seq: qSeq, month: qMonth }[S.qk.tab]; $('#q-body').innerHTML = f(q);
   if (['rel', 'float', 'over'].includes(S.qk.tab) && !S.qk.rules) setTimeout(() => { qRules(); if (['rel', 'float', 'over'].includes(S.qk.tab)) qRenderTab(); }, 30);
 }
 
@@ -289,6 +289,7 @@ async function qExport() {
   const al = S.M.tasks.map(t => [t.code, t.name, t.wbsPath, (S.M.cal[t.clndr] || {}).name || t.clndr, q.cal.keyOf(t)]); tableSheet('Calendar by activity', 'Calendar assigned to every activity', info, ['ID', 'Activity', 'WBS', 'Calendar', 'Category'], al, [28, 60, 50, 36, 18]);
   try { qscSheet(wb, tableSheet, info); } catch (e) { console.error(e); }
   try { qpbSheet(wb, tableSheet, info); } catch (e) { console.error(e); }
+  try { qOosSheet(wb, tableSheet, info); } catch (e) { console.error(e); }
   const buf = await wb.xlsx.writeBuffer(); download(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }), (S.cfg.projectName || 'Project').replace(/[^\w.-]+/g, '_') + '_Quick_Review_v' + E.VERSION + '.xlsx');
 }
 
