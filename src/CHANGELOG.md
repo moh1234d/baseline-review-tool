@@ -1,4 +1,4 @@
-## v9.78 (2026-12-07) — Relationship bank: Infrastructure groups and Skeleton sequence (Gulf practice)
+## v9.78 (2026-12-07) — Relationship bank: consultant review (logic fixes, Gulf practice, missing work packages)
 - Infrastructure now holds only construction works. Moved out (R321–R324):
   - CCTV inspection / deflection test → Testing & commissioning
   - Leak / pressure test → Testing & commissioning
@@ -12,6 +12,14 @@
     - Foundations → Backfill around foundations (FS) → Anti-termite treatment of the backfill under the slab on grade (FS) → Slab on grade (FS)
 - Infrastructure utilities order (R317–R319), Gulf practice deepest first: Sanitary sewer → Storm drainage → Water network → Dry utilities (was sewer → water → storm drainage).
 - Relationship bank › By package: each independent chain is drawn in its own row, so unrelated activities no longer look like one sequence; a link from an activity to itself (Structure (RC) floor to floor) no longer pushes it to the end of the chain.
+- Consultant review of the whole bank (538 relationships):
+  - Contradictions fixed: Power On ↔ electrical commissioning (R145/R147), waterproofing ↔ screed (R336/R337 split into wet areas and roof), final paint ↔ door leaves (R361/R362), bathtub ↔ wet-area waterproofing (R075/R076: membrane → flood test → tub → wall tiles), underfloor cooling chain (manifolds → tubing → test → slab → commissioning).
+  - Wrong order or type fixed: switchgear fixed to its base before cables (R256), pipework before water heater (R203), devices behind the final coat SS +3 / FF +3 instead of FF (R026, R055, R057, R059, R091, R093, R095), block work per floor 2–3 floors below the slab (R339), stage-level engineering / procurement links now soft checks (R329/R330), roads: sub-base → kerbs → base course → asphalt (R324/R325), Balady occupancy after the completion report (R312).
+  - Activities moved to the right trade: HVAC testing and condensate cleaning, air filters, chiller lifting (HVAC / testing), generator (Electrical), roof antenna (ELV), transformer earthing (Electrical).
+  - Clean-up: self-links named or fixed (R174, R335), duplicates removed (R233, R250), frost protection removed (R204). 142 book rows that are steps inside one activity are marked "Method step" and hidden unless "Show method steps" is ticked (saved).
+  - Hold points added: above-ceiling inspection before ceiling closure, lift shaft handover, post-tensioning stressing before de-propping, third-party lift certificate.
+  - 134 new relationships for missing work packages: enabling works, piling / shoring / dewatering, basement walls and floor cycle (pre-pour inspection), structural steel and precast, stone / GRC / BMU / external paint, gypsum partitions, marble and polishing, raised floors, joinery and kitchens, water tanks and booster pumps, LPG, kitchen extract, smoke control, earthing and lightning, emergency lighting, UPS, structured cabling and ELV, pools, BMS point-to-point, TAB, snagging, DLP, Saudi authorities (SEC, NWC, Civil Defence Salamah, Balady, telecom, district cooling), long-lead procurement chains (shop drawings → approval → order → delivery) for lifts, chillers, switchgear, facade, generators and fire pumps, external works, hotel operator sign-off and OS&E, and infrastructure (corridor earthworks, manholes, house connections, TSE, street lighting, marking and handover).
+  - Checked after the changes: no link from an activity to itself, no reversed pairs, no loops.
 
 ## v9.77 (2026-12-06) — App icon; install the tool as an app
 - New app icon (option A: Gantt bars with a check, navy and teal) in the browser tab, the sign-in page and on the phone / desktop when installed.

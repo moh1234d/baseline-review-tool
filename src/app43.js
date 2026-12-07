@@ -1,11 +1,11 @@
 /* ===== APP PART 43 (v9.66): Relationship Bank – its own section (Knowledge > Relationship bank).
    Three switchable views chosen by the planner: A library table with detail panel, B package lanes, C trade matrix;
    plus Our projects (practice of the 14 sample projects), Productivity (v9.67: productivity bank v2 from app44) and Lead times. Company relations and edits are saved in the settings. ===== */
-const BK_STR = { 'Mandatory': '#c0392b', 'Best practice': '#1d5fa8', 'Check (soft)': '#b45309' };
+const BK_STR = { 'Mandatory': '#c0392b', 'Best practice': '#1d5fa8', 'Check (soft)': '#b45309', 'Method step': '#7c8794' };
 const BK_VIEWS = [['lib', 'Library'], ['lanes', 'Package lanes'], ['matrix', 'Trade matrix'], ['prac', 'Our projects'], ['prod', 'Productivity'], ['lead', 'Lead times']];
 const BK_TYPES = [['All', 'All types'], ['Building', 'Building'], ['Hotel', 'Hotel'], ['Infrastructure', 'Infrastructure']];
 const BK_SRC = [['All', 'All sources'], ['Book', 'Books'], ['Web research', 'Web research'], ['Tool library', 'Tool rules'], ['Company', 'Company (yours)']];
-const BK_STRS = [['All', 'Any strength'], ['Mandatory', 'Mandatory'], ['Best practice', 'Best practice'], ['Check (soft)', 'Check']];
+const BK_STRS = [['All', 'Any strength'], ['Mandatory', 'Mandatory'], ['Best practice', 'Best practice'], ['Check (soft)', 'Check'], ['Method step', 'Method step']];
 S.bk = S.bk || { sel: null, add: false, node: null };
 function bkCfg() { S.cfg.bank = Object.assign({ view: 'lib', type: 'All', pkg: 'All', str: 'All', src: 'All', q: '', verdict: 'Common', mxPkg: '' }, S.cfg.bank || {}); S.cfg.bankUser = S.cfg.bankUser || []; S.cfg.bankEdit = S.cfg.bankEdit || {}; return S.cfg.bank; }
 // one relation as an object, with the planner's edits applied
@@ -18,7 +18,7 @@ function bkAll() { bkCfg(); return BANK.rel.concat(S.cfg.bankUser).map(bkObj); }
 function bkTypeOk(o, t) { if (t === 'All') return true; const x = String(o.type || ''); if (t === 'Infrastructure') return /^Infra/.test(x); if (t === 'Hotel') return /^Hotel|^Building/.test(x); return /^Building/.test(x); }
 function bkFilter(list, noPkg) {
   const c = bkCfg(), q = String(c.q || '').trim().toLowerCase();
-  return list.filter(o => bkTypeOk(o, c.type) && (noPkg || c.pkg === 'All' || o.pp === c.pkg || o.sp === c.pkg) && (c.str === 'All' || o.strength === c.str) && (c.src === 'All' || o.srcType === c.src)
+  return list.filter(o => bkTypeOk(o, c.type) && (noPkg || c.pkg === 'All' || o.pp === c.pkg || o.sp === c.pkg) && (c.str === 'All' ? (c.steps || o.strength !== 'Method step') : o.strength === c.str) && (c.src === 'All' || o.srcType === c.src)
     && (!q || [o.pred, o.succ, o.pt, o.st, o.ps, o.ss, o.why, o.src].join(' ').toLowerCase().includes(q)));
 }
 const bkPkgs = list => [...new Set(list.flatMap(o => [o.pp, o.sp]).filter(Boolean))].sort();
@@ -34,7 +34,7 @@ function viewBank() {
     <p>The reference for construction logic: ${BANK.rel.length} relations from the Al Habtoor Building Services Planning Manual, the MEP Guide, web research (Gulf focus) and the tool rules, each with package, trade and system, the standard relation and lag, and how the 14 sample projects link it.${nU ? ' ' + nU + ' company relation' + (nU > 1 ? 's' : '') + ' added.' : ''}${nE ? ' ' + nE + ' relation' + (nE > 1 ? 's' : '') + ' edited.' : ''}</p></header>`;
   const filt = ['lib', 'lanes', 'matrix'].includes(c.view) ? `<div class="ql-ctl">
       <label>Type ${bkSel('bktype', c.type, BK_TYPES)}</label><label>Package ${bkSel('bkpkg', c.pkg, [['All', 'All packages']].concat(pk.map(p => [p, p])))}</label>
-      <label>Strength ${bkSel('bkstr', c.str, BK_STRS)}</label><label>Source ${bkSel('bksrc', c.src, BK_SRC)}</label>
+      <label>Strength ${bkSel('bkstr', c.str, BK_STRS)}</label><label title="Steps inside one activity (from the source books) – hidden by default"><input type="checkbox" data-bksteps ${c.steps ? 'checked' : ''}> Show method steps</label><label>Source ${bkSel('bksrc', c.src, BK_SRC)}</label>
       <label><input type="search" data-bkq value="${esc(c.q || '')}" placeholder="Search activity, trade, reason" style="width:200px"></label></div>` : '';
   const bar = `<section class="card"><div class="ql-top"><div class="ql-ctl">${bkSeg('bkview', c.view, BK_VIEWS)}</div>
     <div class="ql-act"><button class="btn sm" data-bkadd>+ Add company relation</button><button class="btn sm" data-bkx>Export Excel</button></div></div>${filt ? '<div style="margin-top:10px">' + filt + '</div>' : ''}</section>`;
@@ -269,7 +269,7 @@ document.addEventListener('click', e => {
 document.addEventListener('change', e => {
   if (S.step !== 'bank') return; const d = e.target.dataset, c = bkCfg(), v = e.target.value;
   if (d.bklt) { const ed = S.cfg.bankLead = S.cfg.bankLead || {}, o = ed[d.bklt] = ed[d.bklt] || {}; if (d.f === 'note') o.note = v.trim(); else { const x = v === '' ? null : Math.max(0, Math.round(+v)); if (x == null || isNaN(x)) delete o[d.f]; else o[d.f] = x; } if (!['sub', 'app', 'proc', 'mfg', 'note'].some(k => o[k] != null && o[k] !== '')) delete ed[d.bklt]; bkRedraw(); return; }
-  if ('bktype' in d) c.type = v; else if ('bkpkg' in d) c.pkg = v; else if ('bkstr' in d) c.str = v; else if ('bksrc' in d) c.src = v; else if ('bkmx' in d) { c.mxPkg = v; c.mxTrade = ''; } else if ('bkmxt' in d) c.mxTrade = v; else if ('pbpkg' in d) pbCfg().ppkg = v; else if ('pbconf' in d) pbCfg().pconf = v; else if ('pbfam' in d) pbCfg().pfam = v; else if ('pbhpd' in d) { pbCfg(); const h = +v; if (h > 0 && h <= 24) S.cfg.bankProd.hpd = h; } else return;
+  if ('bksteps' in d) c.steps = e.target.checked; else if ('bktype' in d) c.type = v; else if ('bkpkg' in d) c.pkg = v; else if ('bkstr' in d) c.str = v; else if ('bksrc' in d) c.src = v; else if ('bkmx' in d) { c.mxPkg = v; c.mxTrade = ''; } else if ('bkmxt' in d) c.mxTrade = v; else if ('pbpkg' in d) pbCfg().ppkg = v; else if ('pbconf' in d) pbCfg().pconf = v; else if ('pbfam' in d) pbCfg().pfam = v; else if ('pbhpd' in d) { pbCfg(); const h = +v; if (h > 0 && h <= 24) S.cfg.bankProd.hpd = h; } else return;
   bkRedraw();
 });
 document.addEventListener('input', e => {
