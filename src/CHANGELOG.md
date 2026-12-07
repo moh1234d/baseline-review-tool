@@ -7,9 +7,11 @@
   - Under floor radiant cooling (R221–R222): the order is corrected. The PEX tubing is laid and pressure-tested before the slab on grade is poured, and kept under pressure during the pour. The tubing is now MEP / HVAC, not Skeleton.
   - Curing (R298): 7 days minimum (was 3) – usual in Gulf specifications for hot weather.
   - Striking and props (R296–R297): BS 8110 times added to the note (slab soffit 4 d, slab props 10 d, beam props 14 d); the project specification governs.
-  - New substructure steps (R396–R398): Excavation → Blinding concrete (SS +3) → Substructure waterproofing and protection screed (FS +1 d) → Foundations (FS).
+  - New substructure steps (R396–R402), with anti-termite treatment at both stages:
+    - Excavation → Anti-termite treatment of the soil under foundations (SS +3) → Blinding concrete (FS) → Substructure waterproofing and protection screed (FS +1 d) → Foundations (FS)
+    - Foundations → Backfill around foundations (FS) → Anti-termite treatment of the backfill under the slab on grade (FS) → Slab on grade (FS)
 - Infrastructure utilities order (R317–R319), Gulf practice deepest first: Sanitary sewer → Storm drainage → Water network → Dry utilities (was sewer → water → storm drainage).
-- Relationship bank › By package: each independent chain is drawn in its own row, so unrelated activities no longer look like one sequence.
+- Relationship bank › By package: each independent chain is drawn in its own row, so unrelated activities no longer look like one sequence; a link from an activity to itself (Structure (RC) floor to floor) no longer pushes it to the end of the chain.
 
 ## v9.77 (2026-12-06) — App icon; install the tool as an app
 - New app icon (option A: Gantt bars with a check, navy and teal) in the browser tab, the sign-in page and on the phone / desktop when installed.

@@ -96,7 +96,7 @@ function bkLanes(list) {
   for (const o of list) { if (o.pp && o.pp === o.sp) { if (!lanes.has(o.pp)) lanes.set(o.pp, []); lanes.get(o.pp).push(o); } else cross.push(o); }
   const html = [...lanes.entries()].sort((a, b) => b[1].length - a[1].length).map(([p, rs]) => {
     const nodes = [...new Set(rs.flatMap(o => [o.pred, o.succ]))], lay = new Map(nodes.map(n => [n, 0]));
-    for (let it = 0; it < nodes.length; it++) { let ch = false; for (const o of rs) { const v = lay.get(o.pred) + 1; if (v > lay.get(o.succ) && v < 60) { lay.set(o.succ, v); ch = true; } } if (!ch) break; }
+    for (let it = 0; it < nodes.length; it++) { let ch = false; for (const o of rs) { if (o.pred === o.succ) continue; const v = lay.get(o.pred) + 1; if (v > lay.get(o.succ) && v < 60) { lay.set(o.succ, v); ch = true; } } if (!ch) break; }
     // v9.78: one row per connected chain – unrelated chains no longer share columns (they looked like one sequence)
     const grp = new Map(nodes.map(n => [n, n])), root = n => { while (grp.get(n) !== n) n = grp.get(n); return n; };
     for (const o of rs) grp.set(root(o.pred), root(o.succ));
