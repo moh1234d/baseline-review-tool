@@ -1,3 +1,16 @@
+## v9.78 (2026-12-07) — Relationship bank: Infrastructure groups and Skeleton sequence (Gulf practice)
+- Infrastructure now holds only construction works. Moved out (R321–R324):
+  - CCTV inspection / deflection test → Testing & commissioning
+  - Leak / pressure test → Testing & commissioning
+  - Utilities installed, tested and accepted → Milestones & authorities
+- Skeleton, checked against Gulf practice:
+  - Under floor radiant cooling (R221–R222): the order is corrected. The PEX tubing is laid and pressure-tested before the slab on grade is poured, and kept under pressure during the pour. The tubing is now MEP / HVAC, not Skeleton.
+  - Curing (R298): 7 days minimum (was 3) – usual in Gulf specifications for hot weather.
+  - Striking and props (R296–R297): BS 8110 times added to the note (slab soffit 4 d, slab props 10 d, beam props 14 d); the project specification governs.
+  - New substructure steps (R396–R398): Excavation → Blinding concrete (SS +3) → Substructure waterproofing and protection screed (FS +1 d) → Foundations (FS).
+- Infrastructure utilities order (R317–R319), Gulf practice deepest first: Sanitary sewer → Storm drainage → Water network → Dry utilities (was sewer → water → storm drainage).
+- Relationship bank › By package: each independent chain is drawn in its own row, so unrelated activities no longer look like one sequence.
+
 ## v9.77 (2026-12-06) — App icon; install the tool as an app
 - New app icon (option A: Gantt bars with a check, navy and teal) in the browser tab, the sign-in page and on the phone / desktop when installed.
 - The tool can be installed as an app: web manifest (name "Baseline Review", standalone window, navy theme), icons 192 / 512 / maskable 512, Apple touch icon (180) and a service worker that only passes requests to the network, so the installed app always opens the latest published version and still asks for sign-in.

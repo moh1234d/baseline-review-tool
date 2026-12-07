@@ -97,9 +97,13 @@ function bkLanes(list) {
   const html = [...lanes.entries()].sort((a, b) => b[1].length - a[1].length).map(([p, rs]) => {
     const nodes = [...new Set(rs.flatMap(o => [o.pred, o.succ]))], lay = new Map(nodes.map(n => [n, 0]));
     for (let it = 0; it < nodes.length; it++) { let ch = false; for (const o of rs) { const v = lay.get(o.pred) + 1; if (v > lay.get(o.succ) && v < 60) { lay.set(o.succ, v); ch = true; } } if (!ch) break; }
-    const cols = []; for (const n of nodes) { const l = lay.get(n); (cols[l] = cols[l] || []).push(n); }
+    // v9.78: one row per connected chain – unrelated chains no longer share columns (they looked like one sequence)
+    const grp = new Map(nodes.map(n => [n, n])), root = n => { while (grp.get(n) !== n) n = grp.get(n); return n; };
+    for (const o of rs) grp.set(root(o.pred), root(o.succ));
+    const chains = new Map(); for (const n of nodes) { const r = root(n); if (!chains.has(r)) chains.set(r, []); chains.get(r).push(n); }
     const mand = new Set(rs.filter(o => o.strength === 'Mandatory').flatMap(o => [o.pred + '|' + o.succ]));
-    const colHtml = cols.filter(Boolean).map(cl => `<div class="bk-col">${cl.map(n => `<button class="bk-node ${S.bk.node === n ? 'on' : ''}" data-bknode="${esc(n)}" title="${esc(n)}">${esc(n)}</button>`).join('')}</div>`).join('<div class="bk-arr">→</div>');
+    const colHtml = [...chains.values()].sort((a, b) => b.length - a.length).map(ch => { const cols = []; for (const n of ch) { const l = lay.get(n); (cols[l] = cols[l] || []).push(n); }
+      return `<div class="bk-chain">${cols.filter(Boolean).map(cl => `<div class="bk-col">${cl.map(n => `<button class="bk-node ${S.bk.node === n ? 'on' : ''}" data-bknode="${esc(n)}" title="${esc(n)}">${esc(n)}</button>`).join('')}</div>`).join('<div class="bk-arr">→</div>')}</div>`; }).join('');
     return `<section class="card"><div class="ql-ch"><h3 style="margin:0">${esc(p)}</h3><small class="mut">${rs.length} relation${rs.length === 1 ? '' : 's'} · ${[...mand].length} mandatory</small></div>
       <div class="bk-lane">${colHtml}</div>
       <details><summary class="mut" style="font-size:12.5px;cursor:pointer">Links in this package</summary><div class="bk-links">${rs.map(o => `<div class="bk-li" data-bksel="${esc(o.id)}">${esc(o.pred)} → ${esc(o.succ)} <b>${esc(o.std || '')}</b> ${bkStr(o.strength)}</div>`).join('')}</div></details></section>`;
