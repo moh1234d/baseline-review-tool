@@ -44,3 +44,4 @@
 | v9.76 OFFLINE R01 | 2026-12-06 | Delay analysis › Hidden changes (finish bridge, three finish dates, change cards, single changes valued one by one, Setup, Excel and Word) |
 | v9.77 OFFLINE R01 | 2026-12-06 | App icon (browser tab); install as an app works on the live site only |
 | v9.78 OFFLINE R01 | 2026-12-07 | Relationship bank: CCTV / leak test / utilities accepted out of Infrastructure; Skeleton and utilities order per Gulf practice; chains drawn separately |
+| v9.78 OFFLINE R02 | 2026-12-07 | Anti-termite treatment (soil under foundations; backfill under slab on grade) added to the substructure sequence |
