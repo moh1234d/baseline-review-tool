@@ -1,3 +1,6 @@
+## v9.79 (2026-12-10) — Charts: every month labelled
+- Monthly bar charts (manpower histogram, equipment, cash flow and S-curve bars) now label every month on the x axis instead of every second or third month. On long projects the labels get smaller and turn upright so they still fit.
+
 ## v9.78 (2026-12-07) — Relationship bank: consultant review (logic fixes, Gulf practice, missing work packages)
 - Infrastructure now holds only construction works. Moved out (R321–R324):
   - CCTV inspection / deflection test → Testing & commissioning
