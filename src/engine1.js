@@ -134,7 +134,11 @@ E.buildModel = function (T) {
   M.asg = [];
   for (const r of T.TASKRSRC.r) {
     const t = M.byId[r.task_id]; if (!t) continue;
-    const a = { task: t, rsrc: r.rsrc_id, qty: parseFloat(r.target_qty || '0') || 0, price: parseFloat(r.cost_per_qty || '0') || 0, cost: parseFloat(r.target_cost || '0') || 0, start: E.pd(r.target_start_date), end: E.pd(r.target_end_date) };
+    const a = { task: t, rsrc: r.rsrc_id, qty: parseFloat(r.target_qty || '0') || 0, price: parseFloat(r.cost_per_qty || '0') || 0, cost: parseFloat(r.target_cost || '0') || 0, start: E.pd(r.target_start_date), end: E.pd(r.target_end_date),
+      // v9.82: actual and remaining for the cash flow (Remaining / Actual + remaining)
+      actCost: (parseFloat(r.act_reg_cost || '0') || 0) + (parseFloat(r.act_ot_cost || '0') || 0), actQty: (parseFloat(r.act_reg_qty || '0') || 0) + (parseFloat(r.act_ot_qty || '0') || 0),
+      remCost: r.remain_cost == null ? null : parseFloat(r.remain_cost || '0') || 0, remQty: r.remain_qty == null ? null : parseFloat(r.remain_qty || '0') || 0,
+      as: E.pd(r.act_start_date), af: E.pd(r.act_end_date), rs: E.pd(r.restart_date), re: E.pd(r.reend_date) };
     t.asg.push(a); M.asg.push(a);
   }
   // project start / finish

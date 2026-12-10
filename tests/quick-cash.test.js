@@ -23,7 +23,20 @@ const path = require('path'), assert = require('assert'), fs = require('fs'), os
   ok(await p.evaluate(() => /qflt-pill/.test(document.querySelector('.qflt').innerHTML) && !!document.querySelector('[data-qflt-clr],[data-qfltclr]')), 'filter label and Clear filter shown');
   // SAR / % switch (saved)
   await p.click('[data-qcu="pct"]'); await p.waitForTimeout(250);
-  ok(await p.evaluate(() => S.cfg.qkCashUnit === 'pct' && /monthly % of its budget/.test(document.querySelector('#qc-chart').innerHTML)), '% of budget view (saved setting)');
+  ok(await p.evaluate(() => S.cfg.qkCashUnit === 'pct' && /monthly % of the total/.test(document.querySelector('#qc-chart').innerHTML)), '% of budget view (saved setting)');
+  // v9.82: budgeted / remaining / actual + remaining, in SAR / units / %
+  const prog = await p.evaluate(() => qcHasProg());
+  if (prog) {
+    await p.click('[data-qcu="sar"]'); await p.click('[data-qcb="rem"]'); await p.waitForTimeout(300);
+    const R = await p.evaluate(() => { const X = S.qk.cashX; return { b: X.basis, rem: X.remTot, act: X.actTot, bud: X.budTot, first: qcMonths(X)[0].ym, dd: E.ym(X.dd), title: document.querySelector('#qc-chart h2').innerText }; });
+    ok(R.b === 'rem' && R.rem > 0 && /^Remaining cost by month/.test(R.title) && R.first === R.dd, 'Remaining view starts at the data date (' + R.first + ')');
+    ok(R.act + R.rem > 0, 'actual and remaining found');
+    await p.click('[data-qcb="ar"]'); await p.waitForTimeout(300);
+    ok(await p.evaluate(() => { const h = document.querySelector('#qc-chart').innerHTML; return /Actual to date/.test(h) && /Data date/.test(h) && /Baseline cumulative %/.test(h); }), 'Actual + remaining: stacked bars, baseline outline and data date');
+    await p.click('[data-qcu="units"]'); await p.waitForTimeout(300);
+    ok(await p.evaluate(() => S.qk.cashX.units === true && /units/.test(document.querySelector('#qc-chart h2').innerText) && S.cfg.qkCashBasis === 'ar' && S.cfg.qkCashUnit === 'units'), 'Units view (saved settings)');
+    await p.click('[data-qcu="pct"]'); await p.click('[data-qcb="bud"]'); await p.waitForTimeout(250);
+  } else ok(await p.evaluate(() => document.querySelector('[data-qcb="rem"]').disabled), 'baseline: Remaining greyed out');
   // manpower follows the same filter
   await p.click('[data-qtab="man"]'); await p.waitForTimeout(300);
   ok(await p.evaluate(() => document.querySelector('.qflt [data-qflt="grp"]').value === qFlt().grp && document.querySelector('#qmv-res').innerText.includes(qFlt().grp)), 'manpower tab uses the same filter');

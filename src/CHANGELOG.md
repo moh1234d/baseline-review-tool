@@ -1,3 +1,12 @@
+## v9.82 (2026-12-10) — Cash flow: budgeted, remaining or actual + remaining; in SAR, units or %
+- New "Show" switch on the cash flow (saved, also in Setup): Budgeted (as before) · Remaining · Actual + remaining. Remaining and Actual + remaining need a progress update; on a baseline they are greyed out.
+- Remaining: the remaining cost / units of each assignment (from the XER; budget − actual where blank) spread over its forecast dates from the data date. The chart starts at the data date. Figures: remaining and % of budget, months left, busiest month, average needed per month, best month achieved so far, and a warning when a coming month needs more than 1.5× the best month achieved.
+- Actual + remaining: grey actual to date and orange remaining stacked by month, the baseline budget of each month as a dashed outline, cumulative % at completion against the baseline cumulative %, data date marked. Figures: actual to date and planned to date (both as % of budget), remaining, cost at completion against budget, forecast finish against the baseline finish.
+- Values switch: SAR · Units (the resource's own units, e.g. weightage or hours) · %.
+- The contractor / package and plot / building filter applies to all three views; the "by contractor / package" table follows the chosen view.
+- Monthly table, CSV, copy and Excel follow the view (Actual + remaining: budget, actual, remaining, actual + remaining, cumulative % and baseline cumulative %). Export file names carry the view (bud / rem / ar), units, filter and version.
+- Model: actual and remaining cost / units and the actual / resume dates of each resource assignment are now read from the XER.
+
 ## v9.81 (2026-12-10) — Quick review: filter by contractor / package and plot / building; cash flow in SAR or %; export
 - One filter bar at the top of the Cash flow and Manpower tabs: Plot / building and Contractor / package. Both tabs follow the same choice; a label shows what is selected, with Clear filter.
 - Where the lists come from (saved, also in Setup): Auto, a WBS level, an activity code or the activity ID. Auto contractor / package = an activity code named contractor / sub-contractor / vendor / responsibility / package (Hilton, BR: "KECH - Contractor"; Cluster D2: "WORK PACKAGE"), else a WBS level whose names look like packages (RSG: PACKAGE-01 / 02). A drop-down only appears when the schedule has more than one value.
