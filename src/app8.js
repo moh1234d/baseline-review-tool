@@ -50,7 +50,7 @@ function qRenderTab() {
 
 /* ---------- charts (plain SVG, fixed colours so they also export as PNG) ---------- */
 function qBarSVG(months, series, line, o) {
-  o = o || {}; const W = o.w || 1060, H = o.h || 380, L = 64, R = line ? 56 : 20, Tp = 34, B = 78, iw = W - L - R, ih = H - Tp - B, n = months.length || 1, fmt = o.fmt || fmtN, lab = o.lab || fmt;
+  o = o || {}; const W = o.w || 1060, H = o.h || 380, L = 64, R = line || o.line2 ? 56 : 20, Tp = 34, B = 78, iw = W - L - R, ih = H - Tp - B, n = months.length || 1, fmt = o.fmt || fmtN, lab = o.lab || fmt;
   const mx = Math.max(1e-9, ...months.map(m => Math.max(...series.map(s => m[s.key] || 0))));
   const pw = Math.pow(10, Math.floor(Math.log10(mx / 4))), f = mx / 4 / pw, step = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * pw, nt = Math.max(1, Math.ceil(mx / step - 1e-9)), top = step * nt;
   const bw = iw / n, gw = bw * 0.78, sw = gw / series.length, vert = series.length > 1 || sw < 34;
@@ -65,7 +65,12 @@ function qBarSVG(months, series, line, o) {
     if (i % xs === 0) s += `<text x="${(L + i * bw + bw / 2).toFixed(1)}" y="${H - B + 16}" text-anchor="end" fill="#5b6b7b" font-size="${xf}" transform="rotate(${xr} ${(L + i * bw + bw / 2).toFixed(1)} ${H - B + 16})">${fmtM(m.ym)}</text>`; });
   if (line) { const pts = months.map((m, i) => [L + i * bw + bw / 2, Tp + ih - ih * (m[line.key] || 0) / 100, m[line.key] || 0]); s += `<polyline fill="none" stroke="${line.color}" stroke-width="2.4" points="${pts.map(p => p[0].toFixed(1) + ',' + p[1].toFixed(1)).join(' ')}"/>`;
     pts.forEach((p, i) => { s += `<circle cx="${p[0].toFixed(1)}" cy="${p[1].toFixed(1)}" r="3" fill="${line.color}"/>`; if (n <= 18 || i % 2 === 0 || i === n - 1) s += `<text x="${p[0].toFixed(1)}" y="12" text-anchor="middle" fill="${line.color}" font-size="10.5" font-weight="700">${p[2].toFixed(0)}%</text>`; }); s += `<text x="${L - 6}" y="12" text-anchor="end" fill="#5b6b7b" font-size="10">Cum. %</text>`; }
-  let lx = L; series.map(se => [se.color, se.label]).concat(line ? [[line.color, line.label]] : []).forEach(([c, t]) => { s += `<rect x="${lx}" y="${H - 16}" width="12" height="9" fill="${c}"/><text x="${lx + 17}" y="${H - 8}" fill="#1b2a41">${esc(t)}</text>`; lx += 17 + t.length * 6.3 + 28; });
+  if (o.line2) { // v9.80: a second quantity on its own right-hand scale (e.g. all labour behind one resource)
+    const L2 = o.line2, m2 = Math.max(1e-9, ...months.map(m => m[L2.key] || 0)), p2 = Math.pow(10, Math.floor(Math.log10(m2 / 4))), f2 = m2 / 4 / p2, st2 = (f2 <= 1 ? 1 : f2 <= 2 ? 2 : f2 <= 2.5 ? 2.5 : f2 <= 5 ? 5 : 10) * p2, n2 = Math.max(1, Math.ceil(m2 / st2 - 1e-9)), t2 = st2 * n2;
+    for (let i = 0; i <= n2; i++) { const y = Tp + ih - ih * i / n2; s += `<text x="${W - R + 6}" y="${(y + 4).toFixed(1)}" fill="${L2.color}" font-size="10.5">${fmt(st2 * i)}</text>`; }
+    s += `<text x="${W - 4}" y="${Tp - 10}" text-anchor="end" fill="${L2.color}" font-size="10">${esc(L2.axis || '')}</text>`;
+    s += `<polyline fill="none" stroke="${L2.color}" stroke-width="1.8" stroke-dasharray="6 4" points="${months.map((m, i) => (L + i * bw + bw / 2).toFixed(1) + ',' + (Tp + ih - ih * (m[L2.key] || 0) / t2).toFixed(1)).join(' ')}"/>`; }
+  let lx = L; series.map(se => [se.color, se.label]).concat(line ? [[line.color, line.label]] : []).concat(o.line2 ? [[o.line2.color, o.line2.label, 1]] : []).forEach(([c, t, dash]) => { if (dash) { s += `<line x1="${lx}" x2="${lx + 18}" y1="${H - 12}" y2="${H - 12}" stroke="${c}" stroke-width="2" stroke-dasharray="5 3"/><text x="${lx + 23}" y="${H - 8}" fill="#1b2a41">${esc(t)}</text>`; lx += 23 + t.length * 6.3 + 28; return; } s += `<rect x="${lx}" y="${H - 16}" width="12" height="9" fill="${c}"/><text x="${lx + 17}" y="${H - 8}" fill="#1b2a41">${esc(t)}</text>`; lx += 17 + t.length * 6.3 + 28; });
   (o.marks || []).forEach(mk => { const x = L + mk.pos * bw; s += `<line x1="${x.toFixed(1)}" x2="${x.toFixed(1)}" y1="${Tp}" y2="${Tp + ih}" stroke="#b4452a" stroke-width="1.4" stroke-dasharray="5 4"/><text x="${(x + 4).toFixed(1)}" y="${Tp + 12}" fill="#b4452a" font-size="10.5" font-weight="700">${esc(mk.label)}</text>`; });
   return s + '</svg>';
 }
@@ -133,10 +138,7 @@ function qMan(q) {
   if (!m.labTasks) h += `<p class="bad">No labour is assigned to any activity.${m.labDict ? ' The resource list has ' + m.labDict + ' labour resource(s), but none carries hours on an activity.' : ' There is no labour resource in the resource list.'}</p>`;
   if (!m.eqTasks && eqNeeded) h += `<p class="bad">No equipment is assigned to any activity (project type is infrastructure).</p>`;
   h += `<p class="hint">People per day = assigned hours ÷ working days of the activity ÷ hours per day.</p></section>`;
-  if (m.labTasks || m.eqTasks) h += `<section class="card"><h2>Manpower histogram <small>average per working day, by month</small></h2><div class="dg">${qManSVG(q)}</div><div class="actions"><button class="btn sm" data-qx="manpng">Download chart (PNG)</button></div></section>`;
-  const rr = q.res.filter(r => ['RT_Labor', 'RT_Equip'].includes(r.type)).map(r => `<tr><td>${esc(r.name)}${r.isProgress ? ' <span class="mut">· progress weight, not counted</span>' : ''}</td><td>${esc(r.typeName)}</td>${qtd(fmtN(r.tasks), 1)}${qtd(fmtN(Math.round(r.qty)), 1)}${qtd(fmtN(Math.round(r.cost)), 1)}</tr>`);
-  h += `<section class="card"><h2>Resources assigned</h2>${rr.length ? qtbl(['Resource', 'Type', 'Activities', 'Units (hours)', 'Cost (SAR)'], rr, { num: [2, 3, 4], h: 280 }) : '<p class="hint">No labour or equipment resource is assigned to any activity.</p>'}
-  <p class="hint">Other resources used: ${q.res.filter(r => !['RT_Labor', 'RT_Equip'].includes(r.type)).map(r => esc(r.name) + ' (' + esc(r.typeName || 'untyped') + ')').join(', ') || 'none'}.</p></section>`;
+  h += qManBlock(q); // v9.80: resources by year and plot / building, histogram by resource (app50)
   const list = (t, arr) => `<details><summary>${t}: ${fmtN(arr.length)}</summary>${qtbl(['ID', 'Activity', 'WBS'], arr.slice(0, 200).map(x => `<tr><td class="nw">${esc(x.code)}</td><td>${esc(x.name)}</td><td>${esc(x.wbsPath)}</td></tr>`), { h: 300 })}${arr.length > 200 ? '<p class="hint">First 200 shown; the Excel download has all.</p>' : ''}</details>`;
   h += `<section class="card"><h2>Activities without resources</h2>${list('Construction activities without labour (' + pct(m.consNoLab.length, m.cons) + ' of ' + fmtN(m.cons) + ')', m.consNoLab)}${eqNeeded ? list('Construction activities without equipment (survey / leakage tests exempt)', noEq) : ''}${list('Activities with no resource at all', m.noAny)}</section>`;
   return h;

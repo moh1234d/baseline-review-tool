@@ -1,3 +1,9 @@
+## v9.80 (2026-12-10) — Quick review › Manpower: resources by year and plot / building, histogram by resource
+- Resources assigned: year chips (All years / each year of the schedule) show activities, hours, share of that year's hours (labour and equipment each on their own), and each resource's peak month (average people per working day). Cost shows only when the schedule has resource cost.
+- Plot / building filter on the table and the histogram (one choice drives both). Where the plot / building comes from is a saved setting (Setup, or "change" on the tab): Auto, a WBS level, an activity code, or the first parts of the activity ID. Auto picks the activity code or WBS level whose values name plots, buildings, towers or villas and carry the most labour; tested on Cluster D2 (WBS level 1: Plot 148 / 149 / 150), CCA (code CCAD BUILDING), Final Rev 02 (WBS level 4: Tower 1–4) and Dareen (WBS level 1: Plot 04–11).
+- Manpower histogram: Resource drop-down (All labour, All equipment, or one resource); clicking a row in the table does the same. One resource shows as bars, with all labour (or equipment) of the same plot as a dashed line on its own right-hand scale. All plots + all labour gives exactly the same histogram as before. The PNG download saves the chart as shown.
+- Every month labelled on the x axis (from v9.79).
+
 ## v9.79 (2026-12-10) — Charts: every month labelled
 - Monthly bar charts (manpower histogram, equipment, cash flow and S-curve bars) now label every month on the x axis instead of every second or third month. On long projects the labels get smaller and turn upright so they still fit.
 
