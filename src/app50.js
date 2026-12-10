@@ -2,11 +2,11 @@
    Saved setting: S.cfg.qkPlotSrc (where the plot / building comes from). View choices (plot, resource, year) stay for the session. ===== */
 function qmvState() { const q = S.qk.q; if (!S.qk.mv || S.qk.mv.q !== q) S.qk.mv = { q, plot: '', res: '', year: 'all' }; return S.qk.mv; }
 function qmvData() {
-  const q = S.qk.q, st = qmvState(), src = S.cfg.qkPlotSrc || 'auto', key = [src, st.plot, st.res, st.year, st.eq ? 1 : 0].join('|');
+  const q = S.qk.q, st = qmvState(), F = qFlt(), src = S.cfg.qkPlotSrc || 'auto'; st.plot = F.plot; const key = [src, S.cfg.qkGrpSrc, F.plot, F.grp, st.res, st.year, st.eq ? 1 : 0].join('|');
   if (st.cache && st.key === key) return st.cache;
   if (!st.keyer || st.keySrc !== src) { st.keyer = E.plotKeyer(S.M, src); st.keySrc = src; }
   const prog = (q.res.find(r => r.isProgress) || {}).id;
-  st.cache = E.manView(S.M, q, { keyer: st.keyer, plot: st.plot, res: st.res, year: st.year, type: st.eq ? 'RT_Equip' : 'RT_Labor', progId: prog }); st.key = key; return st.cache;
+  st.cache = E.manView(S.M, q, { keyer: st.keyer, plot: st.plot, keep: F.grp ? (t => F.G.of(t) === F.grp) : null, res: st.res, year: st.year, type: st.eq ? 'RT_Equip' : 'RT_Labor', progId: prog }); st.key = key; return st.cache;
 }
 const QMV_F = { fmt: v => v >= 100 ? String(Math.round(v)) : (Math.round(v * 10) / 10).toString(), lab: v => v >= 10 ? String(Math.round(v)) : (Math.round(v * 10) / 10).toString() };
 function qmvSVG(V) {
@@ -23,15 +23,15 @@ function qManBlock(q) {
   const resOpts = (t, lbl) => { const rs = V.rows.filter(r => r.type === t && !r.isProgress); return rs.length ? `<optgroup label="${lbl}">${rs.map(r => `<option value="${esc(r.id)}" ${String(r.id) === String(st.res) ? 'selected' : ''}>${esc(r.name)}</option>`).join('')}</optgroup>` : ''; };
   const resSel = `<label class="qmv-l">Resource <select data-qmv="res"><option value="">All labour</option><option value="__eq" ${st.eq && !st.res ? 'selected' : ''}>All equipment</option>${resOpts('RT_Labor', 'Labour')}${resOpts('RT_Equip', 'Equipment')}</select></label>`;
   const pl = st.plot ? plots.find(p => p.p === st.plot) : null;
-  const showing = `<p class="hint" style="margin:-4px 0 8px">Showing <b>${esc(st.plot || 'all plots')}</b> · ${esc(yr)}${pl ? ' · ' + Math.round(pl.share * 100) + ' % of all labour hours' : ''} · plot / building read from <b>${esc(V.keyer.label)}</b>${(S.cfg.qkPlotSrc || 'auto') === 'auto' ? ' (auto)' : ''} – <a href="#" data-qmvset="1">change</a></p>`;
+  const showing = `<p class="hint" style="margin:-4px 0 8px">Showing <b>${esc(qFltLabel())}</b> · ${esc(yr)}${pl && !qFlt().grp ? ' · ' + Math.round(pl.share * 100) + ' % of all labour hours' : ''}</p>`;
   const hasCost = labRows.some(r => r.cost > 0), yh = st.year === 'all' ? '' : ' in ' + st.year;
   const rows = labRows.map(r => `<tr class="${String(r.id) === String(st.res) ? 'qmv-on' : ''}" data-qmvr="${esc(r.id)}" style="cursor:pointer" title="Show this resource in the histogram"><td>${esc(r.name)}</td><td>${esc(r.typeName)}</td>${qtd(fmtN(r.tasks), 1)}${qtd(fmtN(Math.round(r.hours)), 1)}<td><span class="qmv-bar" style="width:${Math.max(2, Math.round(r.share * 160))}px;background:${r.type === 'RT_Equip' ? '#b45309' : '#0b7a75'}"></span> <small class="mut">${Math.round(r.share * 100)} %</small></td><td class="n nw">${r.peak ? fmtM(r.peak.ym) + ' · ' + fmtN(Math.round(r.peak.v)) : '–'}</td>${hasCost ? qtd(fmtN(Math.round(r.cost)), 1) : ''}</tr>`);
   const prog = q.res.filter(r => r.isProgress && ['RT_Labor', 'RT_Equip'].includes(r.type));
   const setBox = st.showSet ? `<div class="qmv-set"><label>Read plot / building from ${qmvSrcSel()}</label><small class="mut">${V.plots.length} value${V.plots.length === 1 ? '' : 's'} found. Saved for all projects (also in Setup).</small></div>` : '';
-  let h = `<section class="card" id="qmv-res"><h2>Resources assigned <span class="qmv-ctl">${plotSel}${yearSeg}</span></h2>${showing}${setBox}
+  let h = qFltBar() + `<section class="card" id="qmv-res"><h2>Resources assigned <span class="qmv-ctl">${yearSeg}</span></h2>${showing}
     ${rows.length ? qtbl(['Resource', 'Type', 'Activities' + yh, 'Hours' + yh, 'Share of ' + (st.year === 'all' ? '' : st.year + ' ') + 'hours (same type)', 'Peak month · avg / day', ...(hasCost ? ['Cost (SAR)'] : [])], rows, { num: [2, 3, 5, ...(hasCost ? [6] : [])], h: 320 }) : '<p class="hint">No labour or equipment hours in this selection.</p>'}
     <p class="hint">Click a resource to show it in the histogram.${prog.length ? ' Not counted (progress weight): ' + prog.map(r => esc(r.name)).join(', ') + '.' : ''} Other resources used: ${q.res.filter(r => !['RT_Labor', 'RT_Equip'].includes(r.type)).map(r => esc(r.name) + ' (' + esc(r.typeName || 'untyped') + ')').join(', ') || 'none'}.</p></section>`;
-  h += `<section class="card" id="qmv-hist"><h2>Manpower histogram <small>average per working day, by month</small><span class="qmv-ctl">${plotSel}${resSel}</span></h2><div class="dg">${V.months.length ? qmvSVG(V) : '<p class="hint">No hours in this selection.</p>'}</div>
+  h += `<section class="card" id="qmv-hist"><h2>Manpower histogram <small>average per working day, by month</small><span class="qmv-ctl">${resSel}</span></h2><div class="dg">${V.months.length ? qmvSVG(V) : '<p class="hint">No hours in this selection.</p>'}</div>
     <div class="actions"><button class="btn sm" data-qmvpng="1">Download chart (PNG)</button></div></section>`;
   return h;
 }
@@ -43,7 +43,7 @@ function qmvSrcSel() {
   if (!opts.some(o => o[0] === cur)) opts.splice(1, 0, [cur, cur]);
   return `<select data-qmvsrc="1">${opts.map(([v, t]) => `<option value="${esc(v)}" ${v === cur ? 'selected' : ''}>${esc(dtr(t, 90))}</option>`).join('')}</select>`;
 }
-function qmvRedraw() { const a = document.getElementById('qmv-res'), b = document.getElementById('qmv-hist'); if (!a || !b) return; const tmp = document.createElement('div'); tmp.innerHTML = qManBlock(S.qk.q); a.replaceWith(tmp.children[0]); b.replaceWith(tmp.children[0]); }
+function qmvRedraw() { qRenderTab(); }
 document.addEventListener('change', e => {
   const t = e.target; if (!t.dataset) return; const st = S.qk && S.qk.mv; if (!st) return;
   if (t.dataset.qmv === 'plot') { st.plot = t.value; qmvRedraw(); }

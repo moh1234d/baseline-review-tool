@@ -52,7 +52,7 @@ E.manView = function (M, q, opt) {
   const pOf = t => { let v = plotOf.get(t); if (v == null) plotOf.set(t, v = K.of(t) || '(not set)'); return v; };
   const R0 = M.rsrc[opt.res] || null, ty0 = R0 ? R0.type : (opt.type || 'RT_Labor'), plots = new Map(); sp.forEach(x => { const p = pOf(x.t); if (!plots.has(p)) plots.set(p, 0); if (x.type === ty0) plots.set(p, plots.get(p) + x.a.qty); }); // plots with any labour or equipment
   const R = M.rsrc[opt.res] || null, type = R ? R.type : (opt.type || 'RT_Labor');
-  const inP = x => !opt.plot || pOf(x.t) === opt.plot, inY = d => opt.year === 'all' || !opt.year || E.ym(d).slice(0, 4) === String(opt.year);
+  const inP = x => (!opt.plot || pOf(x.t) === opt.plot) && (!opt.keep || opt.keep(x.t)), inY = d => opt.year === 'all' || !opt.year || E.ym(d).slice(0, 4) === String(opt.year);
   // daily totals for the chosen plot and type (the denominator and the dashed line) and for the chosen resource
   let d0 = Infinity, d1 = -Infinity; sp.forEach(x => { if (x.days.length) { if (x.days[0] < d0) d0 = x.days[0]; if (x.days[x.days.length - 1] > d1) d1 = x.days[x.days.length - 1]; } });
   if (!isFinite(d0)) return { months: [], rows: [], plots: [], years: [], type, keyer: K };

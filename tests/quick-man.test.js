@@ -20,11 +20,11 @@ const path = require('path'), assert = require('assert'), { project } = require(
   ok(await p.evaluate(() => !!S.qk.mv.res && /stroke-dasharray="6 4"/.test(document.querySelector('#qmv-hist').innerHTML) && !!document.querySelector('#qmv-res tr.qmv-on')), 'clicking a resource shows it with the all-labour line on the right scale');
   ok(await p.evaluate(() => qmvData().months.every(m => m.sel <= m.all + 1e-9)), 'one resource never exceeds all labour');
   // plot / building from WBS level 1 (saved setting)
-  await p.click('[data-qmvset]'); await p.waitForTimeout(120); await p.selectOption('[data-qmvsrc]', 'wbs:1'); await p.waitForTimeout(200);
-  ok(await p.evaluate(() => S.cfg.qkPlotSrc === 'wbs:1' && /WBS level 1/.test(document.querySelector('#qmv-res').innerText)), 'plot / building source saved and shown');
-  const plots = await p.$$eval('#qmv-res [data-qmv="plot"] option', a => a.map(x => x.value));
+  await p.click('[data-qfltset]'); await p.waitForTimeout(150); await p.selectOption('[data-qfltsrc="qkPlotSrc"]', 'wbs:1'); await p.waitForTimeout(300);
+  ok(await p.evaluate(() => S.cfg.qkPlotSrc === 'wbs:1' && /WBS level 1/.test(document.querySelector('.qflt').innerText)), 'plot / building source saved and shown');
+  const plots = await p.$$eval('.qflt [data-qflt="plot"] option', a => a.map(x => x.value));
   if (plots.length > 1) { const all = await p.evaluate(() => qmvData().rows.reduce((s, r) => s + r.hours, 0)); let sum = 0;
-    for (const v of plots.slice(1)) { await p.selectOption('#qmv-res [data-qmv="plot"]', v); await p.waitForTimeout(120); sum += await p.evaluate(() => qmvData().rows.reduce((s, r) => s + r.hours, 0)); }
+    for (const v of plots.slice(1)) { await p.selectOption('.qflt [data-qflt="plot"]', v); await p.waitForTimeout(120); sum += await p.evaluate(() => qmvData().rows.reduce((s, r) => s + r.hours, 0)); }
     ok(Math.abs(sum - all) < 1e-3 * Math.max(1, all), 'hours by plot add up to all plots (' + plots.length + ' options)'); } else ok(true, 'single WBS root – no plot list');
   await p.evaluate(() => go('setup')); await p.waitForTimeout(150); ok(!!(await p.$('select[data-p="qkPlotSrc"]')), 'Setup has the plot / building source');
   ok(!errs.length, 'no page errors: ' + errs.join(' | '));

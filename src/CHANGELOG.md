@@ -1,3 +1,13 @@
+## v9.81 (2026-12-10) — Quick review: filter by contractor / package and plot / building; cash flow in SAR or %; export
+- One filter bar at the top of the Cash flow and Manpower tabs: Plot / building and Contractor / package. Both tabs follow the same choice; a label shows what is selected, with Clear filter.
+- Where the lists come from (saved, also in Setup): Auto, a WBS level, an activity code or the activity ID. Auto contractor / package = an activity code named contractor / sub-contractor / vendor / responsibility / package (Hilton, BR: "KECH - Contractor"; Cluster D2: "WORK PACKAGE"), else a WBS level whose names look like packages (RSG: PACKAGE-01 / 02). A drop-down only appears when the schedule has more than one value.
+- Cash flow for the filter: chart, cumulative %, budget, share of the total, months, first half of time and peak month for the selection. With no filter the figures are exactly as before.
+- SAR | % of budget switch (saved): % = each month's share of the selection's own budget (adds up to 100 %).
+- New table "Budget by contractor / package": budget, share, start → finish, peak month, spent by half time (back-loading); click a row to filter. Activities without a value show as "Other / not coded".
+- Monthly table now has % of budget next to SAR.
+- Export menu: PNG as shown / in SAR / in % / both (with title, filter, data date and version); Excel workbook (Monthly SAR / % / cumulative with the chart, By contractor × month in SAR and in %, Summary); CSV of the monthly figures; copy the monthly table. "Apply current filter" exports only the selection. File names carry the filter and the version.
+- The plot / building drop-down moved from the Manpower cards into the shared filter bar.
+
 ## v9.80 (2026-12-10) — Quick review › Manpower: resources by year and plot / building, histogram by resource
 - Resources assigned: year chips (All years / each year of the schedule) show activities, hours, share of that year's hours (labour and equipment each on their own), and each resource's peak month (average people per working day). Cost shows only when the schedule has resource cost.
 - Plot / building filter on the table and the histogram (one choice drives both). Where the plot / building comes from is a saved setting (Setup, or "change" on the tab): Auto, a WBS level, an activity code, or the first parts of the activity ID. Auto picks the activity code or WBS level whose values name plots, buildings, towers or villas and carry the most labour; tested on Cluster D2 (WBS level 1: Plot 148 / 149 / 150), CCA (code CCAD BUILDING), Final Rev 02 (WBS level 4: Tower 1–4) and Dareen (WBS level 1: Plot 04–11).
