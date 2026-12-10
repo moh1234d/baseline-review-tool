@@ -48,3 +48,4 @@
 | v9.78 OFFLINE R03 | 2026-12-07 | Consultant review of the relationship bank: contradictions and wrong orders fixed, trades corrected, method steps hidden, hold points and 134 relationships for missing work packages added |
 | v9.79 OFFLINE R01 | 2026-12-10 | Monthly charts label every month on the x axis |
 | v9.80 OFFLINE R01 | 2026-12-10 | Quick review › Manpower: year chips, plot / building filter (auto-detected, saved setting), histogram for one resource with all labour on a right scale; includes v9.79 month labels |
+| v9.81 OFFLINE R01 | 2026-12-10 | Quick review: shared filter (contractor / package, plot / building) for Cash flow and Manpower; SAR / % switch; budget by contractor; export PNG / Excel / CSV / copy |
