@@ -14,7 +14,9 @@ E.wsSample = function (codes, want) {
    % complete of an activity = by its own percent complete type: Physical = phys % entered; Units = actual / (actual + remaining) units of the
    weight assignment; Duration = (original − remaining) / original. Completed = 100 %, not started = 0 %.
    progress = sum(weight × % complete) / sum(weight). Returns { pct, basis: 'weight'|'cost'|'duration', rsrc } */
-E.wsProgress = function (M, o) {
+/* the weighting itself, shared by Project files and the look-ahead: { mode, pid, rsrc, w(t), pct(t) } */
+E.wsWeigh = function (M, o) {
+  if (M._wsWeigh && M._wsWeigh.rx === (o && o.rx)) return M._wsWeigh;
   o = o || {}; const raw = new Map(); for (const r of ((M.T && M.T.TASK && M.T.TASK.r) || [])) raw.set(String(r.task_id), r);
   let pid = null; try { pid = E.suggestResources(M, { progressRegex: o.rx }).progress; } catch (e) { }
   const live = t => t.type !== 'TT_WBS' && t.type !== 'TT_LOE';
@@ -25,8 +27,12 @@ E.wsProgress = function (M, o) {
     if (ty === 'CP_Phys') { const v = parseFloat(r.phys_complete_pct); return isNaN(v) ? 0 : Math.max(0, Math.min(100, v)); }
     if (ty === 'CP_Units') { const as = (t.asg || []).filter(a => mode === 'weight' ? a.rsrc === pid : true); let ac = 0, at = 0; for (const a of as) { const rem = a.remQty == null ? Math.max(0, a.qty - a.actQty) : a.remQty; ac += a.actQty; at += a.actQty + rem; } if (at > 0) return Math.max(0, Math.min(100, ac / at * 100)); }
     const du = +t.durWd || 0; return du > 0 ? Math.max(0, Math.min(100, (1 - Math.max(0, +t.remWd || 0) / du) * 100)) : 0; };
-  let W = 0, D = 0; for (const t of M.tasks) { if (!live(t)) continue; const w = mode === 'duration' ? (t.type === 'TT_Task' || t.type === 'TT_Rsrc' ? +t.durWd || 0 : 0) : wOf(t, mode); if (!(w > 0)) continue; W += w; D += w * pctOf(t) / 100; }
-  return { pct: W ? Math.round(D / W * 1000) / 10 : 0, basis: mode, rsrc: mode === 'weight' && M.rsrc[pid] ? M.rsrc[pid].name : '' };
+    const w = t => !live(t) ? 0 : mode === 'duration' ? (t.type === 'TT_Task' || t.type === 'TT_Rsrc' ? +t.durWd || 0 : 0) : wOf(t, mode);
+  return (M._wsWeigh = { rx: o && o.rx, mode, pid, rsrc: mode === 'weight' && M.rsrc[pid] ? M.rsrc[pid].name : '', w, pct: pctOf });
+};
+E.wsProgress = function (M, o) {
+  const G = E.wsWeigh(M, o); let W = 0, D = 0; for (const t of M.tasks) { const w = G.w(t); if (!(w > 0)) continue; W += w; D += w * G.pct(t) / 100; }
+  return { pct: W ? Math.round(D / W * 1000) / 10 : 0, basis: G.mode, rsrc: G.rsrc };
 };
 E.wsPct = (M, o) => E.wsProgress(M, o).pct;
 /* a readable project name from the top WBS node: the parts that name the update, revision or date are dropped */
@@ -74,8 +80,10 @@ E.wsRoles = function (files, o) {
     quick: [cur || base].filter(Boolean),
     compare: prev && cur ? [prev, cur] : base && cur ? [base, cur] : [],
     delay: (base || ups[0]) && ups.filter(f => f !== (base || ups[0])).length ? [base || ups[0], ...ups.filter(f => f !== (base || ups[0]) && dd(f) <= dd(cur))] : [],
-    recovery: (base || prev) && cur ? [base || prev, cur] : []
+    recovery: (base || prev) && cur ? [base || prev, cur] : [],
+    la: [cur || base].filter(Boolean)
   };
+  use.lar = use.la;
   return { base, cur, prev, ups, role, use, latest: cur || base };
 };
 E.WS_ROLE_LABEL = { base: 'Baseline', upd: 'Update', prev: 'Previous', cur: 'Current', extra: 'Extra (not used)', doc: 'Document' };

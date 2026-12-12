@@ -19,7 +19,7 @@ const wsShort = n => String(n || '').replace(/\.(xer|txt)$/i, '');
 const WS_ROLE_CLS = { base: 'b', cur: 'c', prev: 'p', upd: 'u', extra: 'x', doc: 'x' };
 const wsRolePill = r => `<span class="ws-role ws-${WS_ROLE_CLS[r] || 'u'}">${esc(E.WS_ROLE_LABEL[r] || r)}</span>`;
 /* which file roles each page takes */
-const WS_PAGES = { quick: ['Quick review', 'Current update (or the baseline if no update)'], compare: ['Schedule comparison', 'Previous → Current'], delay: ['Delay analysis', 'Baseline + every update up to Current'], recovery: ['Recovery planner', 'Baseline (or Previous) → Current'] };
+const WS_PAGES = { quick: ['Quick review', 'Current update (or the baseline if no update)'], compare: ['Schedule comparison', 'Previous → Current'], delay: ['Delay analysis', 'Baseline + every update up to Current'], recovery: ['Recovery planner', 'Baseline (or Previous) → Current'], la: ['Look-ahead planner', 'Current update'], lar: ['Look-ahead planner', 'Current update'] };
 
 async function wsInit() {
   if (!window.indexedDB) { WS.ready = true; return; }
@@ -113,6 +113,7 @@ const wsPageShas = step => { const sh = o => o && o.file && o.file._brtSha;
   if (step === 'compare') return S.cmp && S.cmp.A && S.cmp.B ? [sh(S.cmp.A), sh(S.cmp.B)] : S.cmp && (S.cmp.A || S.cmp.B) ? ['x'] : [];
   if (step === 'delay') return S.dl && S.dl.base ? [sh(S.dl.base), ...S.dl.ups.map(sh)] : S.dl && S.dl.ups.length ? ['x'] : [];
   if (step === 'recovery') return S.rp && S.rp.A && S.rp.B ? [sh(S.rp.A), sh(S.rp.B)] : S.rp && (S.rp.A || S.rp.B) ? ['x'] : [];
+  if (step === 'la' || step === 'lar') return S.la && S.la.M && S.la.file ? [S.la.file._brtSha] : [];
   return []; };
 /* 'project' = the page shows the project's files, 'other' = files chosen on the page, 'none' = nothing loaded, 'wait' = project lacks the files */
 function wsPageState(step) {
@@ -132,6 +133,7 @@ async function wsFill(step, force) {
     else if (step === 'compare') { S.cmp.A = null; S.cmp.B = null; S.cmp.res = null; await loadCmp('A', files[0]); await loadCmp('B', files[1]); }
     else if (step === 'delay') { S.dl.base = null; S.dl.ups = []; S.dl.res = null; S.dl.upSel = ''; await loadDl('base', [files[0]]); if (files.length > 1) await loadDl('up', files.slice(1)); }
     else if (step === 'recovery') { S.rp = { paths: null, pathIdx: 0 }; await rpLoad('A', files[0]); await rpLoad('B', files[1]); }
+    else if (step === 'la' || step === 'lar') { await laLoad(files[0]); WS.src.la = WS.src.lar = files.map(f => f._brtSha).join('|'); if (S.la.step === 1) S.la.step = 2; if (S.step === step) viewLa(); }
     WS.src[step] = key; toast(WS_PAGES[step][0] + ': using ' + p.name + ' – ' + use.map(f => wsShort(f.name)).join(' → '), 'ok');
   } catch (e) { console.error(e); toast(e.message, 'bad'); }
   finally { WS.busy = ''; wsBar(); }
@@ -202,7 +204,7 @@ function viewWs() {
   const roleSel = f => `<select data-wsrole="${esc(f.sha)}" title="Role">${[['auto', 'Automatic (' + E.WS_ROLE_LABEL[R.role[f.sha]] + ')'], ['base', 'Baseline'], ['upd', 'Update'], ['prev', 'Previous'], ['cur', 'Current'], ['extra', 'Extra (not used)']].map(([k, l]) => `<option value="${k}" ${(f.role || 'auto') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
   const inMem = f => WS.mem.has(f.sha) ? '<span class="ws-ok" title="Read in this session – pages use it without reading it again">✓ read</span>' : '<span class="hint" title="Read when a page first needs it">kept</span>';
   const rows = xs.map(f => `<tr><td>${wsRolePill(R.role[f.sha])}</td><td><b title="${esc(f.name)}">${esc(dtr(f.name, 54))}</b><small class="ws-sub">${esc(wsSz(f.size))}${f.drive ? ' · ☁ in Drive' : ''}</small></td><td>${esc(wsFd(f.sig && f.sig.dd))}</td><td class="n" title="${esc(wsBasis(f.sig))}">${f.sig ? f.sig.pct + '%' : '–'}<small class="ws-sub">${f.sig ? esc(f.sig.pctBasis === 'weight' ? dtr(f.sig.pctRsrc || 'weightage', 22) : f.sig.pctBasis === 'cost' ? 'by cost' : 'by duration') : ''}</small></td><td class="n">${f.sig ? f.sig.n.toLocaleString('en-US') : '–'}</td><td>${esc(wsFd(f.sig && f.sig.finish))}</td><td>${inMem(f)}</td><td>${roleSel(f)}</td><td><button type="button" class="btn sm ghost" data-wsdel="${esc(f.sha)}" title="Remove from the project">✕</button></td></tr>`).join('');
-  const use = Object.entries(WS_PAGES).map(([k, [t, need]]) => { const u = R.use[k] || []; return `<tr><td><button type="button" class="linkbtn" data-go="${k}">${esc(t)}</button></td><td>${u.length ? u.map(f => wsRolePill(R.role[f.sha]) + ' <small>' + esc(dtr(wsShort(f.name), 26)) + '</small>').join(' <i class="ws-arw">→</i> ') : '<span class="hint">needs ' + esc(need) + '</span>'}</td></tr>`; }).join('');
+  const use = Object.entries(WS_PAGES).filter(([k]) => k !== 'lar').map(([k, [t, need]]) => { const u = R.use[k] || []; return `<tr><td><button type="button" class="linkbtn" data-go="${k}">${esc(t)}</button></td><td>${u.length ? u.map(f => wsRolePill(R.role[f.sha]) + ' <small>' + esc(dtr(wsShort(f.name), 26)) + '</small>').join(' <i class="ws-arw">→</i> ') : '<span class="hint">needs ' + esc(need) + '</span>'}</td></tr>`; }).join('');
   $('#main').innerHTML = head + projBar + `<section class="card"><h2>Schedules <small>sorted by data date · roles set automatically, change any of them</small></h2>${xs.length ? `<div class="scroll"><table class="tbl ws-tbl"><thead><tr><th>Role</th><th>File</th><th>Data date</th><th class="n">Progress</th><th class="n">Activities</th><th>Finish</th><th>Read</th><th>Set role</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="hint">No schedule yet.</p>'}
     <p class="hint" style="margin:8px 0 0">Baseline = the file you mark, or the earliest one with no progress (≤ ${c.baseMax}%). Updates follow by data date: the newest is <b>Current</b>, the one before is <b>Previous</b>. Progress is weighted as in P6: each activity's weight (budgeted units of the progress weightage resource – the one Quick review uses – or, without one, its budgeted cost) × its % complete by its own % complete type (physical, units or duration), over the total weight.</p></section>
     <div class="ws-grid"><section class="card"><h2>Which page uses what</h2><table class="tbl compact ws-use"><tbody>${use}</tbody></table><p class="hint">Each page loads these by itself when you open it. On a page, <b>Use other files…</b> lets you pick other files with the page’s own buttons.</p></section>

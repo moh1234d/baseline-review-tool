@@ -1,0 +1,151 @@
+/* ===== ENGINE PART 24 (v9.84): look-ahead planner – procurement, manpower & mobilisation, open fronts; freeze; compare with a later update ===== */
+/* Days are the model's day numbers (calendar days). Every limit comes from the settings (cfg), none is fixed here. */
+E.LA_DEF = {
+  procWeeks: 12, manWeeks: 4, frontWeeks: 3,      // window lengths
+  siteBuf: 30,      // material on site at least … days before installation (category buffers below override it)
+  redBuf: 7,        // red when the expected delivery leaves less than … days before installation
+  warnDays: 14,     // yellow when the order-by date is less than … days away
+  apprDays: 14,     // approval time added before ordering when the material is not approved yet
+  mobLead: 14,      // red when a contractor not yet on site starts in less than … days
+  ramp: 25,         // manpower: yellow when a week needs more than …% over the current week (or over the manpower on site)
+  frontTight: 3,    // open fronts: yellow when the predecessor finishes less than … days before the start
+  hpd: 8, wdw: 6,   // hours per man-day, working days per week
+  minSlip: 1,       // compare: list activities that slipped at least … days
+  cats: [
+    { key: 'long', label: 'Long lead', rx: 'lift|elevator|escalator|chiller|generator|switch ?gear|transformer|fa[cç]ade|curtain ?wall|cladding|glazing|AHU|air handling|cooling tower|pump|kitchen equipment|BMS|fire alarm panel|MDB|SMDB|bus ?duct', buf: 60 },
+    { key: 'short', label: 'Bulk / local', rx: 'cement|sand|aggregate|\\bblock|CMU|rebar|reinforc|steel bar|mesh|screed|plaster|paint|gypsum|ready ?mix|concrete|mortar|primer', buf: 14 }]
+};
+E.laCfg = c => { const d = JSON.parse(JSON.stringify(E.LA_DEF)), o = Object.assign(d, c || {}); if (!Array.isArray(o.cats)) o.cats = d.cats; return o; };
+E.LA_PROC_WBS = /procure|material|long lead|supply chain|purchas/i;
+E.LA_PROC_NAME = /\b(deliver(y|ies|ed)?|supply of|procure\w*|purchas\w*|P\.?O\.?\b|fabricat\w*|manufactur\w*|submittal|submission|material approval|approval of material|shop drawing|sample)/i;
+E.LA_INSTALL = /install|\bfix(ing)?\b|erect|laying|\blay\b|apply|application|testing|test\b|commission|\bcast|pour|tiling|painting|plaster(ing)? -|grout/i;
+E.LA_NOT_PROC = /engineering\s*\/\s*procurement|\bEPC\b|design (and|&) build|construction of/i;
+E.laIsProc = t => t && t.type !== 'TT_WBS' && !t.isMile && !E.LA_NOT_PROC.test(t.name) && (E.LA_PROC_WBS.test(t.wbsPath || '') || (E.LA_PROC_NAME.test(t.name) && !E.LA_INSTALL.test(t.name)));
+E.laStep = n => /deliver/i.test(n) ? 'deliver' : /fabricat|manufactur|production/i.test(n) ? 'fab' : /purchas|\bP\.?O\.?\b|order/i.test(n) ? 'order' : /approv/i.test(n) ? 'approve' : /submi|shop drawing|sample/i.test(n) ? 'submit' : 'other';
+const laDone = t => t.status === 'TK_Complete', laStarted = t => t.status !== 'TK_NotStart';
+const laT = (M, c) => (M.byCode[c] || [])[0];
+const laEnd = t => laDone(t) ? (t.af != null ? t.af : t.ef) : t.ef, laStart = t => laStarted(t) && t.as != null ? t.as : t.es;
+E.laMatName = n => String(n || '').replace(/"{2,}/g, '"').replace(/^\s*(completion of\s+)?(delivery|supply|procurement|purchas\w*|fabrication|manufactur\w*)\s+(of|for)\s+/i, '').replace(/\s*-\s*(delivery|supply|procurement)\s*$/i, '').trim();
+/* bank lead time for a material name: lead = [{ code, name, apr (submit + approve), rem (procure + manufacture & deliver) }] */
+E.laLeadMatch = (name, lead) => {
+  if (!lead || !lead.length) return null; const tok = s => String(s).toLowerCase().replace(/[^a-z0-9 ]+/g, ' ').split(/\s+/).filter(w => w.length >= 4).map(w => w.replace(/(ies|es|s)$/, ''));
+  const A = new Set(tok(name)); let best = null; for (const L of lead) { const B = tok(L.name); if (!B.length) continue; let hit = 0; for (const b of B) if (A.has(b)) hit++; const sc = hit / B.length; if (hit && (!best || sc > best.sc)) best = { L, sc }; }
+  return best && best.sc >= 0.5 ? best.L : null;
+};
+E.LA_OFFSITE = /engineering|design|drawing|submittal|submission|shop dwg|approval|production|mock ?-?up|sample/i;
+E.laCat = (txt, cfg) => { for (const c of cfg.cats || []) { try { if (c.rx && new RegExp(c.rx, 'i').test(txt)) return c; } catch (e) { } } return null; };
+
+/* ---------- build ---------- keep(t) = filter (contractor / plot); grpOf(t) = contractor or package label */
+E.laBuild = function (M, cfg, o) {
+  cfg = E.laCfg(cfg); o = o || {}; const dd = M.dataDate, keep = o.keep || (() => true), grpOf = o.grpOf || (() => ''), plotOf = o.plotOf || (() => '');
+  const live = t => t.type !== 'TT_WBS' && t.type !== 'TT_LOE';
+  const isProc = new Map(); for (const t of M.tasks) isProc.set(t, E.laIsProc(t));
+  /* --- procurement: each procurement activity linked to construction work --- */
+  const pEnd = dd + cfg.procWeeks * 7, proc = [];
+  for (const d of M.tasks) {
+    if (!isProc.get(d)) continue;
+    const uses = (d.succ || []).filter(l => l.type !== 'FF' && l.type !== 'SF').map(l => l.to).filter(s => s && live(s) && !s.isMile && !isProc.get(s));
+    if (!uses.length) continue; const todo = uses.filter(s => !laStarted(s) && keep(s)); if (!todo.length) continue;
+    const running = uses.some(s => laStarted(s)); // installation already under way while deliveries continue (staged delivery)
+    const first = todo.slice().sort((a, b) => a.es - b.es)[0], need = first.es; if (need == null || need > pEnd) continue;
+    // the chain before it (submittal → approval → order → fabrication), up to 6 steps back
+    const chain = [], seen = new Set([d]); let q = [d];
+    for (let k = 0; k < 6 && q.length; k++) { const nx = []; for (const x of q) for (const l of x.pre || []) { const p = l.from; if (p && !seen.has(p) && isProc.get(p)) { seen.add(p); chain.push(p); nx.push(p); } } q = nx; }
+    const all = [d].concat(chain), st = k => all.filter(x => E.laStep(x.name) === k), any = (k, f) => st(k).some(f);
+    const dStep = E.laStep(d.name), delivered = laDone(d) && (dStep === 'deliver' || dStep === 'other' || dStep === 'fab');
+    const ordered = delivered || any('order', laDone) || any('fab', laStarted) || any('deliver', laStarted) || (dStep !== 'submit' && dStep !== 'approve' && laStarted(d));
+    const approved = ordered || any('approve', laDone);
+    const submitted = approved || any('submit', laStarted) || any('approve', laStarted);
+    const expected = laEnd(d), txt = d.name + ' ' + first.name, cat = E.laCat(txt, cfg), buf = cat ? +cat.buf : +cfg.siteBuf;
+    const reqSite = need - buf, mat = E.laMatName(d.name), bank = E.laLeadMatch(mat, cfg.lead);
+    // remaining lead time to delivery when not ordered: the bank (procure + manufacture & deliver), else the open steps in the schedule
+    let leadRem = null, leadSrc = '';
+    if (!ordered) { if (bank) { leadRem = bank.rem + (approved ? 0 : (+bank.apr || +cfg.apprDays)); leadSrc = 'bank ' + bank.code; }
+      else { const open2 = all.filter(x => !laDone(x) && ['order', 'fab', 'deliver', 'other'].includes(E.laStep(x.name))); if (open2.length) { leadRem = Math.round(open2.reduce((a, x) => a + (+x.durCal || 0), 0)) + (approved ? 0 : +cfg.apprDays); leadSrc = 'schedule'; } } }
+    const orderBy = leadRem != null ? reqSite - leadRem : null;
+    const status = delivered ? 'Delivered' : running && !laDone(d) ? 'Staged delivery' : laStarted(d) && dStep === 'deliver' ? 'Delivery in progress' : any('fab', laStarted) ? 'In fabrication' : ordered ? 'Ordered' : approved ? 'Approved – not ordered' : submitted ? 'Submitted – not approved' : chain.length || dStep !== 'other' ? 'Not submitted' : 'No procurement steps in the schedule';
+    let flag = 'g', why = delivered ? 'Delivered ' + E.fmtDate(expected) : 'On track – on site ' + Math.round(need - expected) + ' days before installation';
+    if (!delivered && running) { flag = expected > need ? 'y' : 'g'; why = expected > need ? 'Installation running while deliveries continue to ' + E.fmtDate(expected) + ' – confirm the next batch is on site before ' + E.fmtDate(need) : 'Staged delivery – installation already running; next area starts ' + E.fmtDate(need); }
+    else if (!delivered) {
+      if (expected > need - cfg.redBuf) { flag = 'r'; why = expected > need ? 'Delivery ' + Math.round(expected - need) + ' days after installation starts' : 'Only ' + Math.round(need - expected) + ' days between delivery and installation (needs ' + buf + ')'; }
+      else if (!ordered && orderBy != null && dd > orderBy) { flag = 'r'; why = 'Not ordered – order-by date passed ' + E.fmtDate(orderBy) + ' (' + leadSrc + ')'; }
+      else if (expected > reqSite) { flag = 'y'; why = 'On site ' + Math.round(need - expected) + ' days before installation – the rule is ' + buf; }
+      else if (!ordered && orderBy != null && orderBy - dd < cfg.warnDays) { flag = 'y'; why = 'Order by ' + E.fmtDate(orderBy) + ' (' + Math.round(orderBy - dd) + ' days)'; }
+      else if (status === 'No procurement steps in the schedule') { flag = 'y'; why = 'No submittal / order / delivery steps to confirm the date'; }
+    }
+    proc.push({ running, id: d.id, code: d.code, name: mat || d.name, act: d.name, use: first.name, useCode: first.code, grp: grpOf(first), plot: plotOf(first), need, reqSite, buf, cat: cat ? cat.label : 'Standard', expected, delivered, ordered, approved, status, orderBy, leadRem, leadSrc, flag, why, crit: (first.tfWd != null && first.tfWd <= 0) });
+  }
+  proc.sort((a, b) => 'rgy'.indexOf(a.flag) - 'rgy'.indexOf(b.flag) || a.need - b.need);
+  /* --- manpower by week (labour, remaining part of each assignment) --- */
+  const W = cfg.manWeeks, weeks = []; for (let k = 0; k < W; k++) weeks.push({ k, from: dd + 7 * k, to: dd + 7 * k + 6, tot: 0, by: {} });
+  const days = E.asgDaysPart(M, 'rem'), byRes = {};
+  for (const a of M.asg) {
+    const r = M.rsrc[a.rsrc]; if (!r || r.type !== 'RT_Labor') continue; const t = a.task; if (!keep(t)) continue; const ds = days.get(a); if (!ds || !ds.length) continue;
+    const rem = a.remQty != null ? a.remQty : Math.max(0, a.qty - a.actQty); if (!(rem > 0)) continue; const per = rem / ds.length, g = grpOf(t) || '(no contractor code)';
+    for (const dy of ds) { const k = Math.floor((dy - dd) / 7); if (k < 0 || k >= W) continue; const md = per / cfg.hpd; weeks[k].tot += md; weeks[k].by[g] = (weeks[k].by[g] || 0) + md; byRes[r.name] = byRes[r.name] || new Array(W).fill(0); byRes[r.name][k] += md; }
+  }
+  weeks.forEach(w => { w.men = w.tot / cfg.wdw; w.byMen = {}; for (const g in w.by) w.byMen[g] = w.by[g] / cfg.wdw; });
+  const base = o.onSite > 0 ? +o.onSite : weeks[0] ? weeks[0].men : 0;
+  weeks.forEach(w => { w.gap = w.men - base; w.flag = base > 0 && w.men > base * (1 + cfg.ramp / 100) ? (o.onSite > 0 && w.men > base * (1 + 2 * cfg.ramp / 100) ? 'r' : 'y') : 'g'; });
+  const trades = Object.entries(byRes).map(([n, v]) => ({ name: n, men: v.map(x => x / cfg.wdw) })).sort((a, b) => Math.max(...b.men) - Math.max(...a.men));
+  /* --- mobilisation: contractors / packages not yet on site that start inside the window --- */
+  const grp = {}; for (const t of M.tasks) { if (!live(t) || t.isMile || isProc.get(t) || !keep(t)) continue; const g = grpOf(t); if (!g) continue; const x = grp[g] = grp[g] || { started: false, first: null };
+    if (laStarted(t)) x.started = true; else if (!x.first || t.es < x.first.es) x.first = t; }
+  const mob = []; for (const g in grp) { const x = grp[g]; if (x.started || !x.first || x.first.es > dd + W * 7) continue; const d2 = Math.round(x.first.es - dd);
+    mob.push({ grp: g, act: x.first.name, code: x.first.code, start: x.first.es, days: d2, flag: d2 < cfg.mobLead ? 'r' : 'y', why: d2 < cfg.mobLead ? 'Starts in ' + d2 + ' days – no activity started yet (mobilisation needs ' + cfg.mobLead + ')' : 'Not on site yet – confirm the mobilisation notice' }); }
+  mob.sort((a, b) => a.start - b.start);
+  /* --- open fronts: activities starting in the window and whether their front is open --- */
+  const fEnd = dd + cfg.frontWeeks * 7, fronts = [];
+  for (const t of M.tasks) {
+    if (!live(t) || t.isMile || isProc.get(t) || laStarted(t) || t.es == null || t.es >= fEnd || t.es < dd - 1 || !keep(t)) continue;
+    if (E.LA_OFFSITE.test(t.name) || /^(engineering|design)/i.test(t.wbsPath || '')) continue; // site work only
+    let worst = null, matWait = null;
+    for (const l of t.pre || []) { const p = l.from; if (!p || p.type === 'TT_WBS' || l.type === 'FF' || l.type === 'SF') continue; if (laDone(p)) continue; if (l.type === 'SS' && laStarted(p)) continue;
+      const pf = l.type === 'SS' ? p.es : laEnd(p), m = Math.round(t.es - pf - (l.type === 'SS' ? 0 : 1) - (+l.lagCal || 0)); if (isProc.get(p)) { if (!matWait || pf > matWait.pf) matWait = { p, pf }; }
+      if (!worst || m < worst.m) worst = { p, m, pf }; }
+    const crit = t.tfWd != null && t.tfWd <= 0; let flag = 'g', why = 'Front open – all predecessors done';
+    if (worst) { if (worst.m < -1) { flag = 'r'; why = worst.p.name + ' finishes ' + E.fmtDate(worst.pf) + ', after this start'; }
+      else if (matWait && matWait.pf > t.es - cfg.redBuf) { const stp = E.laStep(matWait.p.name); flag = 'r'; why = (stp === 'approve' || stp === 'submit' ? 'Waiting for approval: ' : stp === 'deliver' ? 'Material: ' : 'Procurement: ') + E.laMatName(matWait.p.name) + ' expected ' + E.fmtDate(matWait.pf); }
+      else if (worst.m < cfg.frontTight) { flag = crit ? 'r' : 'y'; why = 'Tight: ' + worst.p.name + ' finishes ' + E.fmtDate(worst.pf) + ' (' + worst.m + ' d before)'; }
+      else why = 'Opens ' + E.fmtDate(worst.pf) + ' – ' + worst.p.name; }
+    fronts.push({ code: t.code, name: t.name, grp: grpOf(t), plot: plotOf(t), start: t.es, finish: t.ef, crit, tf: t.tfWd, flag, why, pred: worst ? worst.p.name : '' });
+  }
+  fronts.sort((a, b) => 'rgy'.indexOf(a.flag) - 'rgy'.indexOf(b.flag) || a.start - b.start);
+  const cnt = L => ({ r: L.filter(x => x.flag === 'r').length, y: L.filter(x => x.flag === 'y').length, g: L.filter(x => x.flag === 'g').length });
+  return { dd, cfg, proc, weeks, trades, base, onSite: o.onSite || 0, mob, fronts, cnt: { proc: cnt(proc), mob: cnt(mob), fronts: cnt(fronts), man: cnt(weeks) }, finish: M.maxEF };
+};
+/* planned % complete of an activity at day x, from its % at the data date to 100 % at its forecast finish */
+E.laPlanPct = (a, x) => { if (a.p0 >= 100) return 100; const s = Math.max(a.s, a.dd), f = a.f; if (x <= s) return a.p0; if (x >= f || f <= s) return 100; return a.p0 + (100 - a.p0) * (x - s) / (f - s); };
+/* ---------- freeze: the commitments of the look-ahead (activities with work in the manpower window), weighted as in P6 ---------- */
+E.laFreeze = function (M, L, o) {
+  o = o || {}; const dd = M.dataDate, end = dd + L.cfg.manWeeks * 7, G = E.wsWeigh(M, { rx: o.rx }), keep = o.keep || (() => true), grpOf = o.grpOf || (() => ''), plotOf = o.plotOf || (() => ''), acts = [];
+  for (const t of M.tasks) { if (t.type === 'TT_WBS' || t.type === 'TT_LOE' || laDone(t) || t.es == null || t.ef == null || !keep(t)) continue; if (t.es > end || t.ef < dd) continue;
+    let w = G.w(t); const p0 = G.pct(t); if (!(w > 0)) w = 0; acts.push({ c: t.code, n: t.name, g: grpOf(t), pl: plotOf(t), s: t.es, f: t.ef, p0: Math.round(p0 * 10) / 10, w, ms: !!t.isMile, crit: t.tfWd != null && t.tfWd <= 0, dd }); }
+  const scope = acts.reduce((a, x) => a + x.w * (E.laPlanPct(x, end) - x.p0), 0);
+  return { v: 1, dd, end, weeks: L.cfg.manWeeks, finish: M.maxEF, basis: G.mode, rsrc: G.rsrc, scope, acts, proc: L.proc.map(p => ({ code: p.code, name: p.name, need: p.need, expected: p.expected, flag: p.flag, why: p.why, status: p.status, grp: p.grp })), cnt: L.cnt, notes: {} };
+};
+/* ---------- compare a frozen look-ahead with later updates (models sorted by data date; the last one is the one compared) ---------- */
+E.laCompare = function (F, models, o) {
+  o = o || {}; const Ms = models.filter(M => M.dataDate > F.dd).sort((a, b) => a.dataDate - b.dataDate); if (!Ms.length) return null; const M2 = Ms[Ms.length - 1], dd2 = M2.dataDate;
+  const pctIn = M => { const G = E.wsWeigh(M, { rx: o.rx }), m = new Map(); for (const a of F.acts) { const t = laT(M, a.c); m.set(a.c, t ? G.pct(t) : null); } return m; };
+  const scope = F.scope > 0 ? F.scope : 1, earned = (m) => F.acts.reduce((s, a) => { const p = m.get(a.c); return s + (p == null ? 0 : a.w * (Math.max(p, a.p0) - a.p0)); }, 0);
+  const plan = []; for (let k = 0; k <= F.weeks; k++) { const x = F.dd + 7 * k; plan.push({ x, pct: F.acts.reduce((s, a) => s + a.w * (E.laPlanPct(a, x) - a.p0), 0) / scope * 100 }); }
+  const actual = [{ x: F.dd, pct: 0 }].concat(Ms.map(M => ({ x: M.dataDate, pct: Math.min(100, earned(pctIn(M)) / scope * 100), name: M.proj && M.proj.proj_short_name })));
+  const planAt = x => F.acts.reduce((s, a) => s + a.w * (E.laPlanPct(a, Math.min(x, F.end)) - a.p0), 0) / scope * 100;
+  const p2 = planAt(dd2), a2 = actual[actual.length - 1].pct;
+  const P = pctIn(M2), cutoff = Math.min(dd2, F.end), committed = F.acts.filter(a => a.f <= cutoff && !a.ms), done = committed.filter(a => { const t = laT(M2, a.c); return t && laDone(t); });
+  const delayed = []; let slipOut = 0; const byGrp = {};
+  for (const a of F.acts) { const t = laT(M2, a.c); if (!t) continue; const nf = laDone(t) ? (t.af != null ? t.af : t.ef) : t.ef, slip = Math.round(nf - a.f);
+    if (!laDone(t) && a.f <= F.end && nf > F.end) slipOut++;
+    if (slip >= (o.minSlip || 1) && !(laDone(t) && nf <= a.f)) {
+      const preds = (t.pre || []).map(l => l.from).filter(Boolean), isP = E.laIsProc(t); let reason = '';
+      if (isP) reason = 'Material / procurement'; else if (preds.some(p => E.laIsProc(p) && !laDone(p))) reason = 'Material / procurement'; else if (preds.some(p => !laDone(p) && laEnd(p) > a.s)) reason = 'Predecessor late'; else if (!laStarted(t) && a.s < dd2) reason = 'Late start';
+      const remWd = +t.remWd || 0, slipWd = slip * 6 / 7, avail = remWd - slipWd, rec = laDone(t) ? null : avail > 0.5 && remWd / avail - 1 <= 2 ? Math.round((remWd / avail - 1) * 100) : -1;
+      delayed.push({ proc: isP, c: a.c, n: a.n, g: a.g, pl: a.pl, ps: a.s, pf: a.f, nf, slip, crit: t.tfWd != null && t.tfWd <= 0, done: laDone(t), pct: Math.round(P.get(a.c) || 0), reason, rec, w: a.w });
+      byGrp[a.g || '(no contractor code)'] = Math.max(byGrp[a.g || '(no contractor code)'] || 0, slip); } }
+  delayed.sort((a, b) => (b.crit - a.crit) || b.slip - a.slip);
+  const el = Math.max(0.5, (dd2 - F.dd) / 7), left = Math.max(0.5, (F.end - dd2) / 7), need = Math.max(0, 100 - a2);
+  return { dd2, M2name: M2.proj && M2.proj.proj_short_name, plan, actual, p2, a2, behind: p2 - a2, ppc: committed.length ? Math.round(done.length / committed.length * 100) : null, committed: committed.length, done: done.length,
+    slipOut, delayed, byGrp, req: need / left, best: a2 / el, ratio: a2 > 0 ? (need / left) / (a2 / el) : null, finishMove: M2.maxEF != null && F.finish != null ? Math.round(M2.maxEF - F.finish) : null, past: dd2 >= F.end };
+};
+E.LA_REASONS = ['Material / procurement', 'Manpower', 'Design / RFI', 'Predecessor late', 'Approval / inspection', 'Access / client', 'Equipment', 'Weather / work ban', 'Late start', 'Other'];
