@@ -33,9 +33,9 @@ async function svRestore(rec) {
   applyProfile(rec.profile); S.cfg.projectName = rec.profile && rec.profile.cfg ? rec.profile.cfg.projectName || '' : ''; S.rpAi = null; S.rp = { paths: null, pathIdx: 0 };
   S._svRec = { id: rec.id, history: rec.history || [], lastStep: rec.lastStep };
   if (rec.rp && rec.rp.files) {
-    go('recovery'); toast('Restoring ' + rec.name + '…', 'ok');
+    wsHold(); go('recovery'); toast('Restoring ' + rec.name + '…', 'ok');
     for (const side of ['A', 'B']) { const f = rec.rp.files[side], file = f && f.b64 ? unb64(f) : new File([f], rec.rp[side].name); await rpLoad(side, file); }
-  } else if (rec.rp) { go('recovery'); toast('The XER files were not saved. Add ' + rec.rp.A.name + ' and ' + rec.rp.B.name + ' again.', 'warn'); }
+  } else if (rec.rp) { wsHold(); go('recovery'); toast('The XER files were not saved. Add ' + rec.rp.A.name + ' and ' + rec.rp.B.name + ' again.', 'warn'); }
   else go(rec.lastStep && rec.lastStep !== 'home' ? rec.lastStep : 'setup');
 }
 /* ---------- Google Drive: organised as  <tool folder> / <project number - name> / Project file | <date> / Reports, Source files ---------- */
@@ -239,9 +239,9 @@ document.addEventListener('change', e => { const t = e.target; if (t.id === 'hm-
 document.addEventListener('click', async e => { const t = e.target.closest && e.target.closest('[data-hm],[data-sv-act],[data-sv-open],[data-sv-del],[data-sv-drive]'); if (!t) return;
   try {
     if (t.dataset.hm) { const ok = S._hm || [], k = t.dataset.hm, first = ok[0], last = ok[ok.length - 1], ent = g => ({ M: g.M, name: g.f.name, file: g.f });
-      if (k === 'quick') { go('quick'); await qLoadXer(first.f); }
-      else if (k === 'rp') { S.rp = { A: ent(first), B: ent(last), paths: null, pathIdx: 0 }; go('recovery'); }
-      else if (k === 'cmp') { S.cmp = S.cmp || {}; S.cmp.A = ent(first); S.cmp.B = ent(last); S.cmp.res = null; S.cmp.more = {}; go('compare'); if (typeof runCmp === 'function') runCmp(); }
+      if (k === 'quick') { wsHold(); go('quick'); await qLoadXer(first.f); }
+      else if (k === 'rp') { S.rp = { A: ent(first), B: ent(last), paths: null, pathIdx: 0 }; wsHold(); go('recovery'); }
+      else if (k === 'cmp') { S.cmp = S.cmp || {}; S.cmp.A = ent(first); S.cmp.B = ent(last); S.cmp.res = null; S.cmp.more = {}; wsHold(); go('compare'); if (typeof runCmp === 'function') runCmp(); }
       else if (k === 'pf') { go('portfolio'); await pfRun(ok.map(g => g.f)); } return; }
     if (t.dataset.svOpen) { const r = await idb.get(t.dataset.svOpen); if (r) await svRestore(r); return; }
     if (t.dataset.svDel) { if (confirm('Delete this saved project from this browser?')) { await idb.del(t.dataset.svDel); hmFill(); } return; }

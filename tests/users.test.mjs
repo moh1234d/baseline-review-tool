@@ -17,7 +17,7 @@ try {
   await a.waitForFunction(() => [...document.querySelectorAll('.adm-t td b')].some(x => x.textContent === 'sara.m')); n++;
   /* user */
   const u = await mk(); await signIn(u, 'sara.m', 'sara-pass-123'); await u.waitForSelector('#steps [data-go="recovery"]');
-  eq((await nav(u)).sort(), ['home', 'quick', 'recovery'], 'user menu shows only the sections given');
+  eq((await nav(u)).sort(), ['home', 'quick', 'recovery', 'ws'], 'user menu shows only the sections given (plus Home and Project files)');
   ok(await u.evaluate(() => document.getElementById('tb-ai').style.display === 'none'), 'AI switch hidden for a user');
   await u.evaluate(() => go('compare')); eq(await u.evaluate(() => S.step), 'home', 'a section not given cannot be opened'); await u.evaluate(() => go('setup')); eq(await u.evaluate(() => S.step), 'home', 'Setup cannot be opened without Full review');
   eq(await u.evaluate(async () => (await fetch('/api/admin/users')).status), 403, 'user cannot call admin routes'); eq(await u.evaluate(async () => (await fetch('/api/claude', { method: 'POST', body: '{}' })).status), 403, 'user cannot call AI');

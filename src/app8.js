@@ -44,8 +44,8 @@ function viewQuick() {
 }
 function qRenderTab() {
   const q = S.qk.q; if (!q) return; document.querySelectorAll('[data-qtab]').forEach(b => b.classList.toggle('on', b.dataset.qtab === S.qk.tab));
-  const f = { over: qOver, cash: qCash, rel: qRel, float: qFloat, man: qMan, prod: qProd, oos: qOos, codes: qCodes, cal: qCal, seq: qSeq, month: qMonth }[S.qk.tab]; $('#q-body').innerHTML = f(q);
-  if (['rel', 'float', 'over'].includes(S.qk.tab) && !S.qk.rules) setTimeout(() => { qRules(); if (['rel', 'float', 'over'].includes(S.qk.tab)) qRenderTab(); }, 30);
+  const f = { over: qOver, cash: qCash, rel: qRel, float: qFloat, man: qMan, prod: qProd, oos: qOos, codes: qCodes, cal: qCal, seq: qSeq, month: qMonth }[S.qk.tab], body = $('#q-body'); if (!body) return; body.innerHTML = f(q);
+  if (['rel', 'float', 'over'].includes(S.qk.tab) && !S.qk.rules) setTimeout(() => { qRules(); if (S.step === 'quick' && ['rel', 'float', 'over'].includes(S.qk.tab)) qRenderTab(); }, 30);
 }
 
 /* ---------- charts (plain SVG, fixed colours so they also export as PNG) ---------- */
