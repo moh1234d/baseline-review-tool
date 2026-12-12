@@ -51,3 +51,4 @@
 | v9.81 OFFLINE R01 | 2026-12-10 | Quick review: shared filter (contractor / package, plot / building) for Cash flow and Manpower; SAR / % switch; budget by contractor; export PNG / Excel / CSV / copy |
 | v9.82 OFFLINE R01 | 2026-12-10 | Cash flow: Budgeted / Remaining / Actual + remaining, in SAR / units / %, filtered by contractor / package and plot / building |
 | v9.83 OFFLINE R01 | 2026-12-12 | Project files: shared project workspace – files kept per project, automatic roles, project bar on every page, files read once, Quick review / comparison / delay / recovery use the project’s files, drop anywhere, new-update dialog, Drive copy |
+| v9.83 OFFLINE R02 | 2026-12-12 | Project files: progress weighted as in P6 (weightage resource units × % complete by each activity's % complete type; budgeted cost, then duration, when there is no weightage resource); basis shown per file; figures stored by R01 refreshed when the file is read |

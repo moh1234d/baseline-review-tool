@@ -8,12 +8,27 @@ E.wsSample = function (codes, want) {
   want = want || 1500; let k = 1; while (codes.length / k > want) k *= 2;
   return { k, codes: (k === 1 ? codes.slice() : codes.filter(c => E.wsHash(c) % k === 0)).sort() };
 };
-/* progress by duration: done share of the planned working days of task-dependent activities (milestones and LOE left out) */
-E.wsPct = function (M) {
-  let d = 0, r = 0; for (const t of M.tasks) { if (t.type !== 'TT_Task' && t.type !== 'TT_Rsrc') continue; const du = +t.durWd || 0; if (du <= 0) continue; d += du;
-    r += t.status === 'TK_Complete' ? 0 : t.status === 'TK_NotStart' ? du : Math.min(du, Math.max(0, +t.remWd || 0)); }
-  return d ? Math.round((1 - r / d) * 1000) / 10 : 0;
+/* weighted progress, as P6 earns it:
+   weight of an activity = budgeted units of the progress weightage resource on it (the resource Quick review uses; its name matches the
+   progress regex in Setup); with no weightage resource, the budgeted cost of all its resources; with neither, its original duration.
+   % complete of an activity = by its own percent complete type: Physical = phys % entered; Units = actual / (actual + remaining) units of the
+   weight assignment; Duration = (original − remaining) / original. Completed = 100 %, not started = 0 %.
+   progress = sum(weight × % complete) / sum(weight). Returns { pct, basis: 'weight'|'cost'|'duration', rsrc } */
+E.wsProgress = function (M, o) {
+  o = o || {}; const raw = new Map(); for (const r of ((M.T && M.T.TASK && M.T.TASK.r) || [])) raw.set(String(r.task_id), r);
+  let pid = null; try { pid = E.suggestResources(M, { progressRegex: o.rx }).progress; } catch (e) { }
+  const live = t => t.type !== 'TT_WBS' && t.type !== 'TT_LOE';
+  const wOf = (t, mode) => { let w = 0; for (const a of t.asg || []) { if (mode === 'weight') { if (a.rsrc === pid) w += a.qty > 0 ? a.qty : a.cost > 0 ? a.cost : 0; } else w += a.cost > 0 ? a.cost : 0; } return w; };
+  let mode = 'duration'; if (pid && M.tasks.some(t => live(t) && wOf(t, 'weight') > 0)) mode = 'weight'; else if (M.tasks.some(t => live(t) && wOf(t, 'cost') > 0)) mode = 'cost';
+  const pctOf = t => {
+    if (t.status === 'TK_Complete') return 100; if (t.status === 'TK_NotStart') return 0; const r = raw.get(String(t.id)) || {}, ty = r.complete_pct_type;
+    if (ty === 'CP_Phys') { const v = parseFloat(r.phys_complete_pct); return isNaN(v) ? 0 : Math.max(0, Math.min(100, v)); }
+    if (ty === 'CP_Units') { const as = (t.asg || []).filter(a => mode === 'weight' ? a.rsrc === pid : true); let ac = 0, at = 0; for (const a of as) { const rem = a.remQty == null ? Math.max(0, a.qty - a.actQty) : a.remQty; ac += a.actQty; at += a.actQty + rem; } if (at > 0) return Math.max(0, Math.min(100, ac / at * 100)); }
+    const du = +t.durWd || 0; return du > 0 ? Math.max(0, Math.min(100, (1 - Math.max(0, +t.remWd || 0) / du) * 100)) : 0; };
+  let W = 0, D = 0; for (const t of M.tasks) { if (!live(t)) continue; const w = mode === 'duration' ? (t.type === 'TT_Task' || t.type === 'TT_Rsrc' ? +t.durWd || 0 : 0) : wOf(t, mode); if (!(w > 0)) continue; W += w; D += w * pctOf(t) / 100; }
+  return { pct: W ? Math.round(D / W * 1000) / 10 : 0, basis: mode, rsrc: mode === 'weight' && M.rsrc[pid] ? M.rsrc[pid].name : '' };
 };
+E.wsPct = (M, o) => E.wsProgress(M, o).pct;
 /* a readable project name from the top WBS node: the parts that name the update, revision or date are dropped */
 E.wsName = function (M) {
   const top = Object.values(M.wbs || {}).find(w => !w.parent || !(M.wbs || {})[w.parent]);
@@ -24,8 +39,8 @@ E.wsName = function (M) {
   return pick.replace(/\s+/g, ' ').slice(0, 80) || 'Untitled project';
 };
 E.wsSig = function (M, o) {
-  o = o || {}; const codes = M.tasks.filter(t => t.type !== 'TT_WBS').map(t => t.code);
-  return { n: M.tasks.length, dd: M.dataDate == null ? null : M.dataDate, pct: E.wsPct(M), short: (M.proj && M.proj.proj_short_name) || '', title: E.wsName(M),
+  o = o || {}; const codes = M.tasks.filter(t => t.type !== 'TT_WBS').map(t => t.code), pr = E.wsProgress(M, { rx: o.rx });
+  return { v: 2, n: M.tasks.length, dd: M.dataDate == null ? null : M.dataDate, pct: pr.pct, pctBasis: pr.basis, pctRsrc: pr.rsrc, short: (M.proj && M.proj.proj_short_name) || '', title: E.wsName(M),
     start: M.minES == null ? null : M.minES, finish: M.maxEF == null ? null : M.maxEF, ...(() => { const x = E.wsSample(codes, o.sample); return { k: x.k, codes: x.codes }; })() };
 };
 /* share (%) of b's activity IDs found in a, both cut down to the coarser of the two samples */

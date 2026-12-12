@@ -13,6 +13,8 @@ const wsP = () => WS.list.find(p => p.id === WS.cur) || null;
 const wsR = p => E.wsRoles((p || wsP() || {}).files || [], { baseMax: WSC.get().baseMax });
 const wsFd = v => v == null || !isFinite(v) ? '–' : E.fmtDate(Math.round(v));
 const wsSz = b => b > 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB';
+const wsSigO = () => ({ rx: (S.cfg && S.cfg.progressRegex) || E.PROGRESS_RX });
+const wsBasis = sig => !sig ? '' : sig.pctBasis === 'weight' ? 'weighted by ' + (sig.pctRsrc || 'the weightage resource') : sig.pctBasis === 'cost' ? 'weighted by budgeted cost (no weightage resource)' : 'by duration (no weightage resource or cost)';
 const wsShort = n => String(n || '').replace(/\.(xer|txt)$/i, '');
 const WS_ROLE_CLS = { base: 'b', cur: 'c', prev: 'p', upd: 'u', extra: 'x', doc: 'x' };
 const wsRolePill = r => `<span class="ws-role ws-${WS_ROLE_CLS[r] || 'u'}">${esc(E.WS_ROLE_LABEL[r] || r)}</span>`;
@@ -39,9 +41,12 @@ xerStage = async function (file) {
     try { const M = E.buildModel(c.T); progress(null); return { T: c.T, M }; } catch (e) { progress(null); throw e; } }
   const x = await _wsXerStage(file);
   if (sha) wsKeep(sha, x, true);
+  if (sha) wsResig(sha, x.M);
   if (!WS.quiet) wsNote(file, x.M).catch(e => console.warn('project files:', e));
   return x;
 };
+/* files added by an earlier copy carry the older progress figure: refresh it when the file is read */
+function wsResig(sha, M) { for (const p of WS.list) { const f = p.files.find(y => y.sha === sha && y.kind === 'xer'); if (f && (!f.sig || f.sig.v !== 2)) { f.sig = E.wsSig(M, wsSigO()); wsSave(p).then(() => { wsBar(); if (S.step === 'ws') viewWs(); }); } } }
 function wsKeep(sha, x, used) { WS.mem.set(sha, { T: x.T, M: x.M, used }); const cap = Math.max(1, +WSC.get().cache || 4); while (WS.mem.size > cap) WS.mem.delete(WS.mem.keys().next().value); }
 
 /* ---------- adding files ---------- */
@@ -51,7 +56,7 @@ async function wsStore(p, file, entry) { const sha = entry.sha; if (!(await wsdb
 async function wsNote(file, M) {
   const c = WSC.get(); if (c.auto === 'off' || !window.indexedDB || !WS.ready) return; const sha = await drHash(file);
   if (WS.list.some(p => p.files.some(f => f.sha === sha))) return;
-  const sig = E.wsSig(M), hit = E.wsFindProject(WS.list, sig, c.min);
+  const sig = E.wsSig(M, wsSigO()), hit = E.wsFindProject(WS.list, sig, c.min);
   let p = hit && !hit.weak ? hit.p : null;
   if (!p) { if (c.auto !== 'auto') return; p = wsNewProject(sig.title); toast('New project in Project files: ' + p.name, 'ok'); }
   await wsStore(p, file, { sha, name: file.name, size: file.size, kind: 'xer', role: 'auto', added: Date.now(), sig });
@@ -70,7 +75,7 @@ async function wsDrop(files) {
       if (kind === 'doc') { let p = wsP(); if (!p) { p = wsNewProject('New project'); } await wsStore(p, file, { sha, name: file.name, size: file.size, kind: 'doc', role: 'auto', added: Date.now() }); if (p.id !== WS.cur) wsSetCur(p.id); toast('Added to ' + p.name + ': ' + file.name, 'ok'); wsSyncSoon(p); continue; }
       WS.quiet = true; let x; try { x = await _wsXerStage(file); } finally { WS.quiet = false; }
       wsKeep(sha, x, false);
-      const sig = E.wsSig(x.M), hit = E.wsFindProject(WS.list, sig, c.min), cur = wsP();
+      const sig = E.wsSig(x.M, wsSigO()), hit = E.wsFindProject(WS.list, sig, c.min), cur = wsP();
       let p = hit && !hit.weak ? hit.p : null, newP = false;
       if (!p) { const a = await wsAsk(wsAskOther(file, sig, hit, cur)); if (a === 'cancel') continue; if (a === 'cur' && cur) p = cur; else { p = wsNewProject(sig.title); newP = true; } }
       const entry = { sha, name: file.name, size: file.size, kind: 'xer', role: 'auto', added: Date.now(), sig };
@@ -91,7 +96,7 @@ function wsAsk(o) {
     const p = d.querySelector('.btn.primary'); if (p) p.focus();
   });
 }
-const wsAskRows = (sig, extra) => `<table class="ws-kv"><tr><td>Project</td><td>${extra}</td></tr><tr><td>Data date</td><td><b>${esc(wsFd(sig.dd))}</b> · progress ${sig.pct}% (by duration)</td></tr><tr><td>Activities</td><td>${sig.n.toLocaleString('en-US')} · finish ${esc(wsFd(sig.finish))}</td></tr></table>`;
+const wsAskRows = (sig, extra) => `<table class="ws-kv"><tr><td>Project</td><td>${extra}</td></tr><tr><td>Data date</td><td><b>${esc(wsFd(sig.dd))}</b> · progress <b>${sig.pct}%</b> <small class="hint">${esc(wsBasis(sig))}</small></td></tr><tr><td>Activities</td><td>${sig.n.toLocaleString('en-US')} · finish ${esc(wsFd(sig.finish))}</td></tr></table>`;
 function wsAskNewer(file, sig, p, R) {
   const cur = R.latest; const from = R.cur ? wsShort(R.cur.name) : '';
   return { kicker: 'New file dropped', title: file.name, btns: [['cancel', 'Cancel'], ['extra', 'Keep as an extra file only'], ['cur', 'Add as current update', 1]],
@@ -196,10 +201,10 @@ function viewWs() {
   const R = wsR(p), xs = p.files.filter(f => f.kind === 'xer').sort((a, b) => ((a.sig && a.sig.dd) || 0) - ((b.sig && b.sig.dd) || 0)), ds = p.files.filter(f => f.kind === 'doc');
   const roleSel = f => `<select data-wsrole="${esc(f.sha)}" title="Role">${[['auto', 'Automatic (' + E.WS_ROLE_LABEL[R.role[f.sha]] + ')'], ['base', 'Baseline'], ['upd', 'Update'], ['prev', 'Previous'], ['cur', 'Current'], ['extra', 'Extra (not used)']].map(([k, l]) => `<option value="${k}" ${(f.role || 'auto') === k ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select>`;
   const inMem = f => WS.mem.has(f.sha) ? '<span class="ws-ok" title="Read in this session – pages use it without reading it again">✓ read</span>' : '<span class="hint" title="Read when a page first needs it">kept</span>';
-  const rows = xs.map(f => `<tr><td>${wsRolePill(R.role[f.sha])}</td><td><b title="${esc(f.name)}">${esc(dtr(f.name, 54))}</b><small class="ws-sub">${esc(wsSz(f.size))}${f.drive ? ' · ☁ in Drive' : ''}</small></td><td>${esc(wsFd(f.sig && f.sig.dd))}</td><td class="n">${f.sig ? f.sig.pct + '%' : '–'}</td><td class="n">${f.sig ? f.sig.n.toLocaleString('en-US') : '–'}</td><td>${esc(wsFd(f.sig && f.sig.finish))}</td><td>${inMem(f)}</td><td>${roleSel(f)}</td><td><button type="button" class="btn sm ghost" data-wsdel="${esc(f.sha)}" title="Remove from the project">✕</button></td></tr>`).join('');
+  const rows = xs.map(f => `<tr><td>${wsRolePill(R.role[f.sha])}</td><td><b title="${esc(f.name)}">${esc(dtr(f.name, 54))}</b><small class="ws-sub">${esc(wsSz(f.size))}${f.drive ? ' · ☁ in Drive' : ''}</small></td><td>${esc(wsFd(f.sig && f.sig.dd))}</td><td class="n" title="${esc(wsBasis(f.sig))}">${f.sig ? f.sig.pct + '%' : '–'}<small class="ws-sub">${f.sig ? esc(f.sig.pctBasis === 'weight' ? dtr(f.sig.pctRsrc || 'weightage', 22) : f.sig.pctBasis === 'cost' ? 'by cost' : 'by duration') : ''}</small></td><td class="n">${f.sig ? f.sig.n.toLocaleString('en-US') : '–'}</td><td>${esc(wsFd(f.sig && f.sig.finish))}</td><td>${inMem(f)}</td><td>${roleSel(f)}</td><td><button type="button" class="btn sm ghost" data-wsdel="${esc(f.sha)}" title="Remove from the project">✕</button></td></tr>`).join('');
   const use = Object.entries(WS_PAGES).map(([k, [t, need]]) => { const u = R.use[k] || []; return `<tr><td><button type="button" class="linkbtn" data-go="${k}">${esc(t)}</button></td><td>${u.length ? u.map(f => wsRolePill(R.role[f.sha]) + ' <small>' + esc(dtr(wsShort(f.name), 26)) + '</small>').join(' <i class="ws-arw">→</i> ') : '<span class="hint">needs ' + esc(need) + '</span>'}</td></tr>`; }).join('');
   $('#main').innerHTML = head + projBar + `<section class="card"><h2>Schedules <small>sorted by data date · roles set automatically, change any of them</small></h2>${xs.length ? `<div class="scroll"><table class="tbl ws-tbl"><thead><tr><th>Role</th><th>File</th><th>Data date</th><th class="n">Progress</th><th class="n">Activities</th><th>Finish</th><th>Read</th><th>Set role</th><th></th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="hint">No schedule yet.</p>'}
-    <p class="hint" style="margin:8px 0 0">Baseline = the file you mark, or the earliest one with no progress (≤ ${c.baseMax}% by duration). Updates follow by data date: the newest is <b>Current</b>, the one before is <b>Previous</b>. Progress is the done share of the planned working days.</p></section>
+    <p class="hint" style="margin:8px 0 0">Baseline = the file you mark, or the earliest one with no progress (≤ ${c.baseMax}%). Updates follow by data date: the newest is <b>Current</b>, the one before is <b>Previous</b>. Progress is weighted as in P6: each activity's weight (budgeted units of the progress weightage resource – the one Quick review uses – or, without one, its budgeted cost) × its % complete by its own % complete type (physical, units or duration), over the total weight.</p></section>
     <div class="ws-grid"><section class="card"><h2>Which page uses what</h2><table class="tbl compact ws-use"><tbody>${use}</tbody></table><p class="hint">Each page loads these by itself when you open it. On a page, <b>Use other files…</b> lets you pick other files with the page’s own buttons.</p></section>
     <section class="card"><h2>Documents <small>${ds.length}</small></h2>${ds.length ? `<table class="tbl compact"><tbody>${ds.map(f => `<tr><td>${/\.pdf$/i.test(f.name) ? '📄' : /\.docx?$/i.test(f.name) ? '📝' : '📊'} ${esc(dtr(f.name, 46))}</td><td class="n hint">${esc(wsSz(f.size))}${f.drive ? ' · ☁' : ''}</td><td><button type="button" class="btn sm ghost" data-wsdel="${esc(f.sha)}">✕</button></td></tr>`).join('')}</tbody></table>` : '<p class="hint">Contract, milestone schedule, BOQ … dropped here are kept with the project.</p>'}</section></div>`
     + dropBox + wsDriveCard(p) + wsSetCard(c);
