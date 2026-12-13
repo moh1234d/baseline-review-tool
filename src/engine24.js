@@ -17,10 +17,14 @@ E.LA_DEF = {
 };
 E.laCfg = c => { const d = JSON.parse(JSON.stringify(E.LA_DEF)), o = Object.assign(d, c || {}); if (!Array.isArray(o.cats)) o.cats = d.cats; return o; };
 E.LA_PROC_WBS = /procure|material|long lead|supply chain|purchas/i;
-E.LA_PROC_NAME = /\b(deliver(y|ies|ed)?|supply of|procure\w*|purchas\w*|P\.?O\.?\b|fabricat\w*|manufactur\w*|submittal|submission|material approval|approval of material|shop drawing|sample)/i;
+E.LA_PROC_NAME = /\b(deliver(y|ies|ed)?|supply of|procure\w*|purchas\w*|P\.?O\.?\b|fabricat\w*|manufactur\w*|submittal|submission|material approval|approval of material|sample)/i;
+/* engineering, not material: shop drawings (SD), drawings, layouts, design, calculations, method statements – unless the name also says material / delivery / supply */
+E.LA_ENG = /\bSD\b|shop ?draw\w*|drawing|layout|design|calculation|method statement|\bMS\b|coordination|as[- ]?built|\bRFI\b|\bIFC\b/i;
+E.LA_MAT = /material|deliver|supply of|procure|purchas|fabricat|manufactur|\bP\.?O\.?\b/i; // "water supply" is a system, not a supply
+E.laIsEng = t => E.LA_ENG.test(t.name) && !E.LA_MAT.test(t.name);
 E.LA_INSTALL = /install|\bfix(ing)?\b|erect|laying|\blay\b|apply|application|testing|test\b|commission|\bcast|pour|tiling|painting|plaster(ing)? -|grout/i;
 E.LA_NOT_PROC = /engineering\s*\/\s*procurement|\bEPC\b|design (and|&) build|construction of/i;
-E.laIsProc = t => t && t.type !== 'TT_WBS' && !t.isMile && !E.LA_NOT_PROC.test(t.name) && (E.LA_PROC_WBS.test(t.wbsPath || '') || (E.LA_PROC_NAME.test(t.name) && !E.LA_INSTALL.test(t.name)));
+E.laIsProc = t => t && t.type !== 'TT_WBS' && !t.isMile && !E.LA_NOT_PROC.test(t.name) && !E.laIsEng(t) && (E.LA_PROC_WBS.test(t.wbsPath || '') || (E.LA_PROC_NAME.test(t.name) && !E.LA_INSTALL.test(t.name)));
 E.laStep = n => /deliver/i.test(n) ? 'deliver' : /fabricat|manufactur|production/i.test(n) ? 'fab' : /purchas|\bP\.?O\.?\b|order/i.test(n) ? 'order' : /approv/i.test(n) ? 'approve' : /submi|shop drawing|sample/i.test(n) ? 'submit' : 'other';
 const laDone = t => t.status === 'TK_Complete', laStarted = t => t.status !== 'TK_NotStart';
 const laT = (M, c) => (M.byCode[c] || [])[0];
@@ -44,7 +48,7 @@ E.laBuild = function (M, cfg, o) {
   const pEnd = dd + cfg.procWeeks * 7, proc = [];
   for (const d of M.tasks) {
     if (!isProc.get(d)) continue;
-    const uses = (d.succ || []).filter(l => l.type !== 'FF' && l.type !== 'SF').map(l => l.to).filter(s => s && live(s) && !s.isMile && !isProc.get(s));
+    const uses = (d.succ || []).filter(l => l.type !== 'FF' && l.type !== 'SF').map(l => l.to).filter(s => s && live(s) && !s.isMile && !isProc.get(s) && !E.laIsEng(s) && !E.LA_OFFSITE.test(s.name) && !/^(engineering|design)/i.test(s.wbsPath || ''));
     if (!uses.length) continue; const todo = uses.filter(s => !laStarted(s) && keep(s)); if (!todo.length) continue;
     const running = uses.some(s => laStarted(s)); // installation already under way while deliveries continue (staged delivery)
     const first = todo.slice().sort((a, b) => a.es - b.es)[0], need = first.es; if (need == null || need > pEnd) continue;

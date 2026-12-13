@@ -11,8 +11,9 @@ const upd1 = { dd: '2026-03-01', name: 'HOTEL', tasks: [
   T('B1', 'Concrete slab L2', 'Structure', 'TK_Active', '2026-02-20', '2026-03-02', 11), T('A1', 'Blockwork L2', 'Finishing', 'TK_NotStart', '2026-03-03', '2026-03-14', 12),
   T('B0', 'Concrete slab L1', 'Structure', 'TK_Complete', '2026-02-01', '2026-02-15', 15), T('A2', 'Plaster L1', 'Finishing', 'TK_NotStart', '2026-03-05', '2026-03-12', 8),
   T('D1', 'Shop drawing approval - doors', 'Finishing', 'TK_NotStart', '2026-03-04', '2026-03-10', 7),
-  T('F1', 'Facade brackets L1', 'Facade', 'TK_NotStart', '2026-03-08', '2026-03-20', 13), T('Z', 'Completion', 'Finishing', 'TK_NotStart', '2026-05-31', '2026-05-31', 0)],
-  links: [['P1', 'I1', 'FS', 4], ['P2', 'I2', 'FS', 0], ['PO3', 'P3', 'FS', 0], ['P3', 'I3', 'FS', 0], ['B1', 'A1', 'FS', 0], ['B0', 'A2', 'FS', 0], ['I1', 'Z', 'FS', 0], ['I2', 'Z', 'FS', 0], ['I3', 'Z', 'FS', 0], ['A1', 'Z', 'FS', 0], ['A2', 'Z', 'FS', 0], ['F1', 'Z', 'FS', 0]] };
+  T('F1', 'Facade brackets L1', 'Facade', 'TK_NotStart', '2026-03-08', '2026-03-20', 13),
+  T('S1', 'ROOF FLOOR PLAN - WATER SUPPLY LAYOUT SD Submittal', 'Procurement', 'TK_Active', '2026-02-20', '2026-03-10', 18), T('S2', 'ROOF FLOOR PLAN - WATER SUPPLY LAYOUT SD Approval', 'Procurement', 'TK_NotStart', '2026-03-11', '2026-03-25', 15), T('Z', 'Completion', 'Finishing', 'TK_NotStart', '2026-05-31', '2026-05-31', 0)],
+  links: [['P1', 'I1', 'FS', 4], ['P2', 'I2', 'FS', 0], ['PO3', 'P3', 'FS', 0], ['P3', 'I3', 'FS', 0], ['B1', 'A1', 'FS', 0], ['B0', 'A2', 'FS', 0], ['I1', 'Z', 'FS', 0], ['I2', 'Z', 'FS', 0], ['I3', 'Z', 'FS', 0], ['A1', 'Z', 'FS', 0], ['A2', 'Z', 'FS', 0], ['F1', 'Z', 'FS', 0], ['S1', 'S2', 'FS', 0], ['S2', 'I1', 'FS', 0]] };
 const M = E.buildModel(E.parseXER(mk(upd1)));
 const wbsOf = t => (M.wbs[t.wbs] || {}).name || '';
 const L = E.laBuild(M, { lead: [{ code: 'L1', name: 'Chillers', apr: 21, rem: 120 }] }, { grpOf: wbsOf });
@@ -21,6 +22,7 @@ ok(P('P1') && P('P1').flag === 'r' && /days between delivery and installation/.t
 ok(P('P2') && P('P2').flag === 'g' && P('P2').cat === 'Bulk / local', 'gypsum: bulk material, 46 days ahead → on track');
 ok(P('P3') && P('P3').flag === 'r' && /order-by date passed/.test(P('P3').why) && !P('P3').ordered, 'chillers: not ordered, 120 + 21 days bank lead time → order-by passed → red (' + (P('P3') || {}).why + ')');
 ok(P('P3').cat === 'Long lead' && P('P3').buf === 60, 'chillers: long-lead category, 60 days on site before installation');
+ok(!L.proc.some(p => p.code === 'S1' || p.code === 'S2'), 'shop drawing (SD) submittal and approval are engineering, not material – not listed');
 ok(!L.proc.some(p => p.code === 'PO3'), 'purchase order step is part of the chain, not a separate material');
 const Fr = c => L.fronts.find(f => f.code === c);
 ok(Fr('A1') && Fr('A1').flag === 'y' && /Tight/.test(Fr('A1').why), 'blockwork: slab finishes the day before → tight front → yellow');
