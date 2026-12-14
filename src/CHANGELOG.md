@@ -1,3 +1,7 @@
+## v9.86 (2026-12-14) — Look-ahead: resizable columns, full descriptions
+- Look-ahead planner tables (procurement, open fronts, mobilisation, trades, delayed activities with mitigation): drag the divider at the right edge of any column header to resize it; the widths are saved in this browser per table and kept on every redraw and visit. Double-click a divider to reset that column; Settings › "Reset column widths" resets all.
+- Descriptions are shown in full and wrap inside the cell (no more "…" cut): material, needed for, activity, contractor, plot.
+
 ## v9.85 (2026-12-13) — Look-ahead: engineering submittals are not material
 - Procurement window: shop drawing (SD) submittals and approvals, drawings, layouts, design, calculations, method statements, coordination, RFIs and as-builts are engineering, not material, and are no longer listed – unless the name also says material, delivery, supply of, procurement, purchase, fabrication or manufacture. "Water supply" in a drawing name no longer counts as supply.
 - A material is listed only when it is linked to site work (not to a drawing, approval or design step).
