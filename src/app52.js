@@ -133,7 +133,7 @@ async function wsFill(step, force) {
     else if (step === 'compare') { S.cmp.A = null; S.cmp.B = null; S.cmp.res = null; await loadCmp('A', files[0]); await loadCmp('B', files[1]); }
     else if (step === 'delay') { S.dl.base = null; S.dl.ups = []; S.dl.res = null; S.dl.upSel = ''; await loadDl('base', [files[0]]); if (files.length > 1) await loadDl('up', files.slice(1)); }
     else if (step === 'recovery') { S.rp = { paths: null, pathIdx: 0 }; await rpLoad('A', files[0]); await rpLoad('B', files[1]); }
-    else if (step === 'la' || step === 'lar') { await laLoad(files[0]); WS.src.la = WS.src.lar = files.map(f => f._brtSha).join('|'); if (S.la.step === 1) S.la.step = 2; if (S.step === step) viewLa(); }
+    else if (step === 'la' || step === 'lar') { await laLoad(files[0]); const bR = wsR(p).base; if (bR && bR.sha !== use[0].sha && !S.la.noBase && (!S.la.MB || !S.la.bFile || S.la.bFile._brtSha !== bR.sha)) await laLoadBase(await wsFileOf(bR)); WS.src.la = WS.src.lar = files.map(f => f._brtSha).join('|'); if (S.la.step === 1) S.la.step = 2; if (S.step === step) viewLa(); }
     WS.src[step] = key; toast(WS_PAGES[step][0] + ': using ' + p.name + ' – ' + use.map(f => wsShort(f.name)).join(' → '), 'ok');
   } catch (e) { console.error(e); toast(e.message, 'bad'); }
   finally { WS.busy = ''; wsBar(); }

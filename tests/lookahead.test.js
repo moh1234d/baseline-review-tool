@@ -47,6 +47,17 @@ ok(d1 && d1.slip === 10, 'blockwork finish moved 14 → 24 Mar: +10 days');
 ok(df && df.slip === 10 && df.reason === 'Late start', 'facade brackets did not start on time: reason suggested "Late start"');
 ok(C.committed >= 3 && C.ppc != null, 'PPC ' + C.ppc + ' % (' + C.done + ' of ' + C.committed + ')');
 ok(C.finishMove === 6, 'forecast finish moved +6 days');
+// baseline vs update for the same weeks
+const bl = JSON.parse(JSON.stringify(upd1)); bl.dd = '2026-02-01'; bl.tasks.forEach(t => { t.status = 'TK_NotStart'; });
+const setB = (c, o) => Object.assign(bl.tasks.find(t => t.code === c), o); setB('A1', { es: '2026-02-20', ef: '2026-02-27' }); setB('F1', { es: '2026-03-02', ef: '2026-03-10' }); setB('A2', { es: '2026-04-05', ef: '2026-04-12' });
+bl.tasks = bl.tasks.filter(t => t.code !== 'D1'); bl.links = bl.links.filter(l => !l.includes('D1'));
+const MB = E.buildModel(E.parseXER(mk(bl))), BV = E.laBaseline(MB, M, {}, {}), cat = c => (BV.rows.find(r => r.c === c) || {}).cat;
+ok(cat('A1') === 'over', 'blockwork: baseline finished it 27 Feb, still open on 1 Mar → overdue against the baseline');
+ok(cat('F1') === 'late' && BV.rows.find(r => r.c === 'F1').fv === 10, 'facade brackets: in the window but finishing 10 days after the baseline');
+ok(cat('I1') === 'on', 'floor tiles: same dates → on baseline');
+ok(cat('A2') === 'in', 'plaster: baseline had it later, the update brings it into the window');
+ok(cat('D1') === 'new', 'shop drawing approval: not in the baseline → new');
+ok(BV.weeks === 4 && BV.end === M.dataDate + 28, 'window = the update data date + 4 weeks (manpower window)');
 console.log('look-ahead logic: ' + n + ' checks passed');
 // ---------- page flow ----------
 let chromium; try { ({ chromium } = require('playwright')); } catch (e) { process.exit(0); }

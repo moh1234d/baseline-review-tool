@@ -153,3 +153,41 @@ E.laCompare = function (F, models, o) {
     slipOut, delayed, byGrp, req: need / left, best: a2 / el, ratio: a2 > 0 ? (need / left) / (a2 / el) : null, finishMove: M2.maxEF != null && F.finish != null ? Math.round(M2.maxEF - F.finish) : null, past: dd2 >= F.end };
 };
 E.LA_REASONS = ['Material / procurement', 'Manpower', 'Design / RFI', 'Predecessor late', 'Approval / inspection', 'Access / client', 'Equipment', 'Weather / work ban', 'Late start', 'Other'];
+/* ---------- baseline vs update for the same window (update data date → + weeks) ----------
+   For every activity with work in the window in either schedule: baseline dates, forecast dates, variances and where it moved.
+   Categories: on = on baseline (finish within tol), late = in the window but later than baseline, out = baseline had it in the window, the update moved it out,
+   in = the update brings it into the window (baseline had it later), done = baseline had it in the window and it is finished,
+   over = baseline finished it before the data date and it is still open (overdue against the baseline), new = not in the baseline. */
+E.LA_BL_CAT = { over: 'Overdue against the baseline', late: 'In the window, later than baseline', out: 'Moved out of the window', on: 'On baseline', done: 'Finished', in: 'Brought into the window', new: 'Not in the baseline' };
+E.laBaseline = function (MB, MU, cfg, o) {
+  cfg = E.laCfg(cfg); o = o || {}; const dd = MU.dataDate, weeks = o.weeks || cfg.manWeeks, end = dd + weeks * 7, keep = o.keep || (() => true), grpOf = o.grpOf || (() => ''), tol = o.tol == null ? 0 : o.tol;
+  const live = t => t && t.type !== 'TT_WBS' && t.type !== 'TT_LOE', inWin = (s, f) => s != null && f != null && s <= end && f >= dd;
+  const GB = E.wsWeigh(MB, { rx: o.rx }), GU = E.wsWeigh(MU, { rx: o.rx }), rows = [], seen = new Set();
+  const frac = (s, f, a, b) => { if (s == null || f == null) return 0; if (f <= s) return s >= a && s <= b ? 1 : 0; const x = Math.max(s, a), y = Math.min(f, b); return y <= x ? 0 : (y - x) / (f - s); };
+  let wB = 0, wU = 0, totB = 0, totU = 0;
+  for (const t of MB.tasks) { const w = GB.w(t); if (w > 0) { totB += w; if (keep(laT(MU, t.code) || t)) wB += w * frac(t.es, t.ef, dd, end); } }
+  for (const t of MU.tasks) { const w = GU.w(t); if (!(w > 0)) continue; totU += w; if (!keep(t) || laDone(t)) continue; const p0 = GU.pct(t) / 100, s = Math.max(laStart(t), dd); wU += w * (1 - p0) * frac(s, t.ef, dd, end); }
+  const add = (b, u) => {
+    const c = (u || b).code; if (seen.has(c)) return; seen.add(c); const t = u || b; if (!live(t) || !keep(t)) return;
+    const bs = b ? b.es : null, bf = b ? b.ef : null, us = u ? laStart(u) : null, uf = u ? laEnd(u) : null, uDone = u && laDone(u);
+    const bIn = b && inWin(bs, bf), uIn = u && !uDone && inWin(Math.max(us, dd), uf);
+    let cat = null;
+    if (!b) cat = uIn ? 'new' : null;
+    else if (uDone) cat = bIn ? 'done' : null;
+    else if (bf < dd && u) cat = 'over';
+    else if (bIn && uIn) cat = uf - bf > tol ? 'late' : 'on';
+    else if (bIn && !uIn) cat = 'out';
+    else if (!bIn && uIn) cat = 'in';
+    if (!cat) return;
+    rows.push({ c, n: t.name, g: grpOf(t), ms: !!t.isMile, crit: !!(u && u.tfWd != null && u.tfWd <= 0), bs, bf, us, uf, sv: bs != null && us != null ? Math.round(us - bs) : null, fv: bf != null && uf != null ? Math.round(uf - bf) : null, pct: u ? Math.round(GU.pct(u)) : 0, cat });
+  };
+  for (const u of MU.tasks) { const b = laT(MB, u.code); const bIn = b && inWin(b.es, b.ef), uIn = !laDone(u) && inWin(Math.max(laStart(u), dd), laEnd(u)); if (bIn || uIn || (b && b.ef < dd && !laDone(u))) add(b, u); }
+  for (const b of MB.tasks) if (!seen.has(b.code) && inWin(b.es, b.ef)) add(b, laT(MU, b.code));
+  const ord = ['over', 'late', 'out', 'in', 'new', 'on', 'done'];
+  rows.sort((a, b) => ord.indexOf(a.cat) - ord.indexOf(b.cat) || (b.fv || 0) - (a.fv || 0));
+  const cnt = {}; for (const k of ord) cnt[k] = 0; rows.forEach(r => cnt[r.cat]++);
+  /* labour per week in the same weeks: baseline (its planned spread) against the update (remaining work) */
+  const men = M => { const ds = E.asgDaysPart(M, 'rem'), v = new Array(weeks).fill(0); for (const a of M.asg) { const r = M.rsrc[a.rsrc]; if (!r || r.type !== 'RT_Labor' || !keep(a.task)) continue; const d = ds.get(a); if (!d || !d.length) continue; const rem = a.remQty != null ? a.remQty : Math.max(0, a.qty - a.actQty); if (!(rem > 0)) continue; const per = rem / d.length / cfg.hpd; for (const x of d) { const k = Math.floor((x - dd) / 7); if (k >= 0 && k < weeks) v[k] += per; } } return v.map(x => x / cfg.wdw); };
+  const weeksArr = []; const mb = men(MB), mu = men(MU); for (let k = 0; k < weeks; k++) weeksArr.push({ from: dd + 7 * k, bl: mb[k], up: mu[k] });
+  return { dd, end, weeks, rows, cnt, blPct: totB ? wB / totB * 100 : 0, upPct: totU ? wU / totU * 100 : 0, basis: GB.mode, men: weeksArr, blFinish: MB.maxEF, upFinish: MU.maxEF, finishVar: MB.maxEF != null && MU.maxEF != null ? Math.round(MU.maxEF - MB.maxEF) : null };
+};

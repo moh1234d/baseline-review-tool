@@ -1,3 +1,10 @@
+## v9.87 (2026-12-14) — Look-ahead: original baseline vs update
+- Step 1 now has two slots: **Original baseline** (optional) and **Progress update**. The baseline comes from the Baseline in Project files by itself; it can also be loaded on the page or switched off ("Do not use a baseline").
+- New tab **Baseline vs update**: the same weeks (data date of the update + 3, 4 or 12 weeks – the fronts, manpower or procurement window) in both schedules. Headline: share of the project's work planned in these weeks (baseline → update, weighted as in P6), activities overdue against the baseline, moved out of these weeks, in the weeks but later than baseline, forecast finish against the baseline. Chart of workers a day per week, baseline vs update; "where the baseline's work went". Activity list with baseline and current dates, start / finish variance, % done and where it went (overdue · later than baseline · moved out · brought in · not in the baseline · on baseline · finished), with filters.
+- Procurement and open fronts lists show the installation / start date in the baseline and the variance when a baseline is loaded.
+- Management report: a paragraph and a section "Against the original baseline"; Excel: sheet "Baseline vs update".
+- Cluster D2 (baseline vs 12 Nov update, 4 weeks): baseline planned 3.3 % of the project in these weeks, the update 3.2 %; 346 activities overdue against the baseline, 207 moved out, 195 later than baseline; workers a day 259–345 (baseline) against 74–227 (update); finish +42 days.
+
 ## v9.86 (2026-12-14) — Look-ahead: resizable columns, full descriptions
 - Look-ahead planner tables (procurement, open fronts, mobilisation, trades, delayed activities with mitigation): drag the divider at the right edge of any column header to resize it; the widths are saved in this browser per table and kept on every redraw and visit. Double-click a divider to reset that column; Settings › "Reset column widths" resets all.
 - Descriptions are shown in full and wrap inside the cell (no more "…" cut): material, needed for, activity, contractor, plot.

@@ -55,3 +55,4 @@
 | v9.84 OFFLINE R01 | 2026-12-12 | Look-ahead planner (procurement 12 wk, manpower & mobilisation 4 wk, open fronts 3 wk), freeze, compare & mitigate (PPC, plan vs actual, slipped activities with reason / mitigation / owner / due), management flags report (Word) and Excel; includes v9.83 Project files |
 | v9.85 OFFLINE R01 | 2026-12-13 | Look-ahead procurement: engineering (SD submittals, drawings, layouts, design) no longer listed as material; materials only when linked to site work |
 | v9.86 OFFLINE R01 | 2026-12-14 | Look-ahead tables: resizable columns (saved), full descriptions |
+| v9.87 OFFLINE R01 | 2026-12-14 | Look-ahead: original baseline vs update (same weeks), baseline dates in procurement and fronts, report and Excel; includes v9.86 resizable columns |
