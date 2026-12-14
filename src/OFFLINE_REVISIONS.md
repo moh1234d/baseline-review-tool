@@ -56,3 +56,4 @@
 | v9.85 OFFLINE R01 | 2026-12-13 | Look-ahead procurement: engineering (SD submittals, drawings, layouts, design) no longer listed as material; materials only when linked to site work |
 | v9.86 OFFLINE R01 | 2026-12-14 | Look-ahead tables: resizable columns (saved), full descriptions |
 | v9.87 OFFLINE R01 | 2026-12-14 | Look-ahead: original baseline vs update (same weeks), baseline dates in procurement and fronts, report and Excel; includes v9.86 resizable columns |
+| v9.88 OFFLINE R01 | 2026-12-14 | Back / Next navigation bars on the full review pages and the look-ahead steps |

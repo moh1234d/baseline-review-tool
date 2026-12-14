@@ -1,3 +1,9 @@
+## v9.88 (2026-12-14) — Back / Next navigation on step pages
+- Every page that works in steps has a navigation bar at the top and the bottom: ◀ Back (previous step's name), "step n of N" with the step name and a dot per step (click a dot to jump), Next ▶ (next step's name). The bottom bar also has a back-to-top button.
+- Full review: Project setup → Load files → Confirmations → Run checks → Report (only the steps the user may see).
+- Look-ahead planner: Baseline & update → Build & review → Compare & mitigate → Report; Next is disabled until an update is loaded.
+- The bar comes back by itself whenever a page redraws; on a phone the arrows show without their labels.
+
 ## v9.87 (2026-12-14) — Look-ahead: original baseline vs update
 - Step 1 now has two slots: **Original baseline** (optional) and **Progress update**. The baseline comes from the Baseline in Project files by itself; it can also be loaded on the page or switched off ("Do not use a baseline").
 - New tab **Baseline vs update**: the same weeks (data date of the update + 3, 4 or 12 weeks – the fronts, manpower or procurement window) in both schedules. Headline: share of the project's work planned in these weeks (baseline → update, weighted as in P6), activities overdue against the baseline, moved out of these weeks, in the weeks but later than baseline, forecast finish against the baseline. Chart of workers a day per week, baseline vs update; "where the baseline's work went". Activity list with baseline and current dates, start / finish variance, % done and where it went (overdue · later than baseline · moved out · brought in · not in the baseline · on baseline · finished), with filters.
