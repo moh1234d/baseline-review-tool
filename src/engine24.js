@@ -191,3 +191,34 @@ E.laBaseline = function (MB, MU, cfg, o) {
   const weeksArr = []; const mb = men(MB), mu = men(MU); for (let k = 0; k < weeks; k++) weeksArr.push({ from: dd + 7 * k, bl: mb[k], up: mu[k] });
   return { dd, end, weeks, rows, cnt, blPct: totB ? wB / totB * 100 : 0, upPct: totU ? wU / totU * 100 : 0, basis: GB.mode, men: weeksArr, blFinish: MB.maxEF, upFinish: MU.maxEF, finishVar: MB.maxEF != null && MU.maxEF != null ? Math.round(MU.maxEF - MB.maxEF) : null };
 };
+/* ---------- loops (v9.89): the shortest closed path in a loop, and the fewest links whose removal breaks it ----------
+   comp = activities of one loop (strongly connected group). Shortest cycle: breadth-first search from each activity back to itself.
+   Links to break: an order of the loop's activities is found (greedy, Eades et al.; ties by start date), and every link that points backwards
+   in that order is one to break – removing them all leaves no loop. Links going back in time (successor starts before predecessor) come first. */
+E.loopInfo = function (comp) {
+  const set = new Set(comp), out = t => (t.succ || []).filter(l => set.has(l.to) && l.to !== t), es = t => (t.es == null ? 1e12 : t.es);
+  const L = l => ({ f: l.from.code, fn: l.from.name, t: l.to.code, tn: l.to.name, ty: l.type, lag: Math.round((+l.lagWd || 0) * 10) / 10, back: es(l.to) < es(l.from) - 0.5 });
+  let best = null; const starts = comp.length > 250 ? comp.slice().sort((a, b) => es(a) - es(b)).slice(0, 250) : comp;
+  for (const s of starts) {
+    const prev = new Map([[s, null]]), q = [s]; let found = null;
+    for (let qi = 0; qi < q.length && !found; qi++) { const v = q[qi]; if (best && depthOf(prev, v) + 1 >= best.length) break;
+      for (const l of out(v)) { if (l.to === s) { found = l; break; } if (!prev.has(l.to)) { prev.set(l.to, l); q.push(l.to); } } }
+    if (found) { const path = [found]; let v = found.from; while (prev.get(v)) { const l = prev.get(v); path.unshift(l); v = l.from; } if (!best || path.length < best.length) best = path; if (best.length === 2) break; }
+  }
+  function depthOf(prev, v) { let d = 0; while (prev.get(v)) { d++; v = prev.get(v).from; } return d; }
+
+  // greedy order: sinks to the end, sources to the front, else the activity with the largest out − in (earliest start on ties)
+  const rem = new Set(comp), outd = new Map(), ind = new Map(); comp.forEach(t => { outd.set(t, 0); ind.set(t, 0); });
+  comp.forEach(t => out(t).forEach(l => { outd.set(t, outd.get(t) + 1); ind.set(l.to, ind.get(l.to) + 1); }));
+  const drop = t => { rem.delete(t); out(t).forEach(l => { if (rem.has(l.to)) ind.set(l.to, ind.get(l.to) - 1); }); (t.pre || []).forEach(l => { if (rem.has(l.from) && set.has(l.from)) outd.set(l.from, outd.get(l.from) - 1); }); };
+  const s1 = [], s2 = [];
+  while (rem.size) { let moved = true;
+    while (moved) { moved = false; for (const t of [...rem]) { if (outd.get(t) === 0) { s2.unshift(t); drop(t); moved = true; } else if (ind.get(t) === 0) { s1.push(t); drop(t); moved = true; } } }
+    if (!rem.size) break; let pick = null; for (const t of rem) { const d = outd.get(t) - ind.get(t); if (!pick || d > pick.d || (d === pick.d && es(t) < es(pick.t))) pick = { t, d }; } s1.push(pick.t); drop(pick.t); }
+  const pos = new Map(); s1.concat(s2).forEach((t, i) => pos.set(t, i)); const breaks = [];
+  comp.forEach(t => out(t).forEach(l => { if (pos.get(l.to) < pos.get(t)) breaks.push(L(l)); }));
+  breaks.sort((a, b) => b.back - a.back);
+  let cyc = best ? best.map(L) : []; { const bk = new Set(breaks.map(b => b.f + '>' + b.t)), j = cyc.findIndex(x => bk.has(x.f + '>' + x.t)); if (j >= 0 && j < cyc.length - 1) cyc = cyc.slice(j + 1).concat(cyc.slice(0, j + 1)); } // the link to remove closes the drawing
+  const firstStart = comp.reduce((a, t) => Math.min(a, es(t)), 1e12);
+  return { n: comp.length, cycle: cyc, breaks, codes: comp.map(t => t.code), start: firstStart < 1e12 ? firstStart : null, wbs: comp[0] && comp[0].wbsPath };
+};

@@ -131,6 +131,7 @@ function qRuleCard(c) {
     h += `<section class="card"><h2>${esc(c.id)} · ${esc(c.title)} ${qchip(c.status === 'fail' ? fmtN(c.count) + ' found' : c.status === 'pass' ? 'Pass' : c.status === 'info' ? 'Information' : 'Not run', st)}</h2><p class="hint" style="margin-top:0">${esc(c.summary || '')}</p><p class="hint"><b>Rule:</b> ${esc(c.rule || '')}</p>`;
     if (c.evidence && c.evidence.length && (c.status === 'fail' || c.status === 'info')) h += `<ul class="ev">${c.evidence.slice(0, 6).map(e => `<li>${esc(e)}</li>`).join('')}</ul>`;
     if (items.length) h += `<details><summary>Show ${items.length} of ${fmtN(c.count)} affected</summary>${qtbl(['ID', 'Activity / link', 'Issue', 'Value', 'Suggested correct logic'], items.map(i => `<tr><td class="nw">${esc(i.id)}</td><td>${esc(i.name)}</td><td>${esc(i.field)}</td><td>${esc(i.value)}</td><td style="min-width:320px">${esc(i.fix || i.note)}</td></tr>`), { h: 360 })}<p class="hint">${c.count > 60 ? 'The full list is in the Excel download.' : ''}</p></details>`;
+    if (c.id === 'L6' && c.loops && c.loops.length) h += `<div data-loopkey="q">${loopPanel(c, 'q')}</div>`;
     h += `</section>`;
     return h;
 }

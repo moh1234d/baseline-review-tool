@@ -70,6 +70,7 @@ function checkBody(r) {
   ${r.evidence.length ? '<ul class="ev">' + r.evidence.map(x => '<li>' + esc(x) + '</li>').join('') + '</ul>' : ''}
   ${items.length ? `<div class="scroll"><table class="tbl compact"><thead><tr><th>ID</th><th>Name</th><th>WBS / reference</th><th>Issue</th><th>Value</th><th>Note</th></tr></thead><tbody>${items.map(i => `<tr><td class="nw">${esc(i.id)}</td><td>${esc(i.name)}</td><td class="mut">${esc(i.wbs)}</td><td>${esc(i.field)}</td><td>${esc(i.value)}</td><td class="mut">${esc(i.note)}</td></tr>`).join('')}</tbody></table></div>
   <p class="hint">Showing ${items.length} of ${fmtN(r.items.length)}. ${r.items.length > N ? '<a href="#" data-more="' + r.id + '">Show more</a> · ' : ''}The complete list is in the Excel appendix.</p>` : ''}
+  ${r.id === 'L6' && r.loops && r.loops.length ? `<div data-loopkey="f">${loopPanel(r, 'f')}</div>` : ''}
   ${r.status === 'fail' ? `<div class="grid"><label class="f"><span>Why it matters (editable, goes into the Word report)</span><textarea data-edit="${r.id}.why" rows="3">${esc(e.why)}</textarea></label><label class="f"><span>Action required (editable)</span><textarea data-edit="${r.id}.action" rows="3">${esc(e.action)}</textarea></label></div>` : ''}
   <div class="actions"><button class="btn sm" data-ask="${r.id}">Have Claude double-check this finding</button></div><div id="ask-${r.id}"></div></div>`;
 }

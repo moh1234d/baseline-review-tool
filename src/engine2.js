@@ -172,6 +172,9 @@ E.run = function (M, cfg) {
       }
     }
     sccs.forEach((comp, i) => comp.forEach(t => c.items.push(row(t, 'In loop', 'Loop ' + (i + 1) + ' (' + comp.length + ' activities)'))));
+    try { c.loops = sccs.map(comp => E.loopInfo(comp));
+      const cut = new Map(); c.loops.forEach((x, i) => x.breaks.forEach(b => { (cut.get(b.f) || cut.set(b.f, []).get(b.f)).push({ b, i }); }));
+      c.items.forEach(it => { if (it.field !== 'In loop') return; const m = it.value.match(/^Loop (\d+)/), cs = cut.get(it.id); it.fix = cs ? cs.map(({ b }) => 'Remove the ' + b.ty + ' link to ' + b.t + ' (' + b.tn + ')' + (b.back ? ' – it goes back in time' : ' – it closes the loop')).join('; ') : 'Part of loop ' + (m ? m[1] : '') + ' – fixed when the ✂ links of the loop diagram are removed'; }); c.loops.forEach((x, i) => { if (x.breaks.length) c.evidence = (c.evidence || []).concat(['Loop ' + (i + 1) + ': ' + x.n + ' activities, shortest closed path ' + x.cycle.length + ' links; removing ' + x.breaks.length + ' link' + (x.breaks.length > 1 ? 's' : '') + ' breaks it']); }); } catch (e) { c.loops = []; }
     c.count = c.items.length; c.status = c.count ? 'fail' : 'pass'; c.summary = c.count ? c.count + ' invalid link / loop entries.' : 'No invalid links or loops.'; c.action = 'Correct the references and break the loops.';
   }
   { // L7 durations 0

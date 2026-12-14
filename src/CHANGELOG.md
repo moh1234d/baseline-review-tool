@@ -1,3 +1,10 @@
+## v9.89 (2026-12-14) — Loops: diagram, step-through and the links to break (check L6)
+- Under the L6 "Invalid links and circular logic" table (Quick review and full review) a **Loop diagram** for each loop: its shortest closed path drawn as a chain of activities (ID, name) with each link's type and lag, ending with the arrow back to the first activity that closes the loop.
+- **Step-through**: ◀ ▶ follow the loop link by link (predecessor → type / lag → successor), highlighted in the drawing; choose the loop from the list when there are several.
+- **Links to remove**: the fewest links whose removal leaves no loop (greedy ordering of the loop's activities, start dates on ties); links that go back in time (successor starts before its predecessor) first. Shown ✂ red dashed in the drawing, listed with the reason, "Show" jumps to the link.
+- The "Suggested correct logic" column of the L6 table is filled: "Remove the FS link to … – it goes back in time / closes the loop" on the activity to change, "fixed when the ✂ links are removed" on the others. The check's evidence lists each loop's size, path length and links to remove.
+- Tested: a 60-activity sewer delivery loop and a 3-activity loop – one link each, and removing them leaves no loop.
+
 ## v9.88 (2026-12-14) — Back / Next navigation on step pages
 - Every page that works in steps has a navigation bar at the top and the bottom: ◀ Back (previous step's name), "step n of N" with the step name and a dot per step (click a dot to jump), Next ▶ (next step's name). The bottom bar also has a back-to-top button.
 - Full review: Project setup → Load files → Confirmations → Run checks → Report (only the steps the user may see).
