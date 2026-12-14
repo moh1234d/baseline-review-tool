@@ -222,3 +222,21 @@ E.loopInfo = function (comp) {
   const firstStart = comp.reduce((a, t) => Math.min(a, es(t)), 1e12);
   return { n: comp.length, cycle: cyc, breaks, codes: comp.map(t => t.code), start: firstStart < 1e12 ? firstStart : null, wbs: comp[0] && comp[0].wbsPath };
 };
+/* ---------- double assignments (v9.90): the same resource assigned more than once to one activity ----------
+   P6 adds every assignment, so a second copy adds its budget again. E.dupAsg lists them; E.dedupAsg keeps the first copy of each
+   (the earliest created) when the setting says to count each resource once. */
+E.dupAsg = function (M) {
+  if (M._dupRemoved) return M._dupRemoved; const by = new Map();
+  for (const a of M.asg) { if (!a.task) continue; const k = a.task.id + '|' + a.rsrc; (by.get(k) || by.set(k, []).get(k)).push(a); }
+  const pairs = []; let extraCost = 0, extraQty = 0;
+  for (const [, v] of by) { if (v.length < 2) continue; const keep = v[0], ex = v.slice(1), c = ex.reduce((s, a) => s + (+a.cost || 0), 0), q = ex.reduce((s, a) => s + (+a.qty || 0), 0);
+    pairs.push({ t: keep.task, rsrc: keep.rsrc, n: v.length, costs: v.map(a => +a.cost || 0), qtys: v.map(a => +a.qty || 0), extraCost: c, extraQty: q, same: v.every(a => Math.abs((+a.cost || 0) - (+keep.cost || 0)) < 0.01 && Math.abs((+a.qty || 0) - (+keep.qty || 0)) < 1e-6), extra: ex });
+    extraCost += c; extraQty += q; }
+  pairs.sort((a, b) => b.extraCost - a.extraCost || b.extraQty - a.extraQty);
+  return { pairs, n: pairs.length, extraCost, extraQty, removed: false };
+};
+E.dedupAsg = function (M) {
+  const D = E.dupAsg(M); if (!D.n) return D; const drop = new Set(D.pairs.flatMap(p => p.extra));
+  M.asg = M.asg.filter(a => !drop.has(a)); for (const p of D.pairs) p.t.asg = (p.t.asg || []).filter(a => !drop.has(a));
+  M._dupRemoved = Object.assign({}, D, { removed: true }); M._asgDays = null; return M._dupRemoved;
+};

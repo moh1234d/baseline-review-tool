@@ -1,3 +1,9 @@
+## v9.90 (2026-12-14) — Check R8: resource assigned twice to the same activity
+- New check **R8 · Resource assigned twice to the same activity** (Cost & resources): lists every activity that carries the same resource more than once, with the extra budget the copies add (P6 adds every assignment), whether the copies are identical or differ, and the fix ("Delete the extra assignment of …"). Evidence: the budget in the file and without the extra copies.
+- Quick review › cash flow: a warning above the chart when the file has double assignments – how much they add, the budget with and without them, and the list of activities.
+- Project setup › "Resource assigned twice to the same activity": **count every copy, as P6 does** (default) or **count it once** (the extra copies are removed when a file is read, on every page; R8 still reports them).
+- Found on P0030-CNT939-Rev-BL (14-12-2026, DD 05-12): 176 activities with the cost resource assigned twice, extra 933,500.00 – the file holds 133,803,404.28; counted once it is 132,869,904.28, the figure P6 shows.
+
 ## v9.89 (2026-12-14) — Loops: diagram, step-through and the links to break (check L6)
 - Under the L6 "Invalid links and circular logic" table (Quick review and full review) a **Loop diagram** for each loop: its shortest closed path drawn as a chain of activities (ID, name) with each link's type and lag, ending with the arrow back to the first activity that closes the loop.
 - **Step-through**: ◀ ▶ follow the loop link by link (predecessor → type / lag → successor), highlighted in the drawing; choose the loop from the list when there are several.

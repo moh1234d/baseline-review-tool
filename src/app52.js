@@ -38,8 +38,8 @@ xerStage = async function (file) {
   if (c) { WS.mem.delete(sha); WS.mem.set(sha, c); // most recently used last
     if (!c.used) { c.used = true; return { T: c.T, M: c.M }; }
     progress('Using ' + (file.name.length > 34 ? file.name.slice(0, 32) + '…' : file.name) + ' (already read) – building the schedule model', 60); await sleep(0);
-    try { const M = E.buildModel(c.T); progress(null); return { T: c.T, M }; } catch (e) { progress(null); throw e; } }
-  const x = await _wsXerStage(file);
+    try { const M = wsDedup(E.buildModel(c.T)); progress(null); return { T: c.T, M }; } catch (e) { progress(null); throw e; } }
+  const x = await _wsXerStage(file); wsDedup(x.M);
   if (sha) wsKeep(sha, x, true);
   if (sha) wsResig(sha, x.M);
   if (!WS.quiet) wsNote(file, x.M).catch(e => console.warn('project files:', e));
@@ -47,6 +47,8 @@ xerStage = async function (file) {
 };
 /* files added by an earlier copy carry the older progress figure: refresh it when the file is read */
 function wsResig(sha, M) { for (const p of WS.list) { const f = p.files.find(y => y.sha === sha && y.kind === 'xer'); if (f && (!f.sig || f.sig.v !== 2)) { f.sig = E.wsSig(M, wsSigO()); wsSave(p).then(() => { wsBar(); if (S.step === 'ws') viewWs(); }); } } }
+/* Project setup › Resource assigned twice: 'once' removes the extra copies as the file is read (check R8 still reports them) */
+function wsDedup(M) { try { if (M && S.cfg && S.cfg.dupAsg === 'once' && !M._dupRemoved) E.dedupAsg(M); } catch (e) { console.warn(e); } return M; }
 function wsKeep(sha, x, used) { WS.mem.set(sha, { T: x.T, M: x.M, used }); const cap = Math.max(1, +WSC.get().cache || 4); while (WS.mem.size > cap) WS.mem.delete(WS.mem.keys().next().value); }
 
 /* ---------- adding files ---------- */

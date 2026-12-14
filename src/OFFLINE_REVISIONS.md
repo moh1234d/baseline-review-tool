@@ -58,3 +58,4 @@
 | v9.87 OFFLINE R01 | 2026-12-14 | Look-ahead: original baseline vs update (same weeks), baseline dates in procurement and fronts, report and Excel; includes v9.86 resizable columns |
 | v9.88 OFFLINE R01 | 2026-12-14 | Back / Next navigation bars on the full review pages and the look-ahead steps |
 | v9.89 OFFLINE R01 | 2026-12-14 | Loop diagram, step-through and links to break under L6; includes v9.88 Back / Next navigation |
+| v9.90 OFFLINE R01 | 2026-12-14 | Check R8 double assignments, cash flow warning, setting to count once |

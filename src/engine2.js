@@ -8,7 +8,7 @@ E.defaultCfg = () => ({
   approvalExclude: 'shop ?draw|material|submittal|sample|mock-?up|method statement|as-?built',
   calRules: { general: 6, mobilization: 6, engineering: 6, procurement: 6, delivery: 7, construction: 6, closeout: 6, approval: 5 },
   wbsMap: null, approvalIds: null, rsrc: { progress: null, cost: null }, projFinishId: null,
-  rr: { noCaps: true }, progressRegex: 'progress|prog\\b|prg|weight', qkCashRes: '', qkPlotSrc: 'auto', qkGrpSrc: 'auto', qkCashUnit: 'sar', qkCashBasis: 'bud', qkScoreGood: 80, qkScoreFair: 60, qkMinor: 'L4, L9, L17', qkBudgetCover: 95, qkLabourMin: 80, qkFixFirst: 5, qkProdTile: 'yes', qkProdFastMax: 10, qkProdGapMax: 33, qkOosTile: 'yes', qkOosPass: 2, qkOosReview: 5, qkOosStale: 30,
+  rr: { noCaps: true }, progressRegex: 'progress|prog\\b|prg|weight', qkCashRes: '', qkPlotSrc: 'auto', qkGrpSrc: 'auto', qkCashUnit: 'sar', qkCashBasis: 'bud', dupAsg: 'keep', qkScoreGood: 80, qkScoreFair: 60, qkMinor: 'L4, L9, L17', qkBudgetCover: 95, qkLabourMin: 80, qkFixFirst: 5, qkProdTile: 'yes', qkProdFastMax: 10, qkProdGapMax: 33, qkOosTile: 'yes', qkOosPass: 2, qkOosReview: 5, qkOosStale: 30,
   noEquipRegex: 'survey|leakage', outputFactor: 3, idRegex: '^[^-]+-([A-Za-z]+)-(Z[A-Za-z0-9]+)-([A-Za-z&]+)(\\d+)', examples: 3,
   curveTimePct: 70, curveRemainMax: 40, curveCgMax: 55, curveMonthMult: 2, loadFrontPct: 30, loadFrontMax: 35, loadCgMin: 45,
   eid: [], holidayCalsExclude: [], ai: { on: false, key: '', models: {} },
@@ -389,6 +389,17 @@ E.run = function (M, cfg) {
     out.slice(0, 300).forEach(r => c.items.push(row(r.t, r.ratio > 1 ? 'Far more cost per hour than similar activities' : 'Far less cost per hour than similar activities', num(r.rate) + ' per resource-hour (' + (r.ratio >= 1 ? '×' + num(r.ratio) : '÷' + num(1 / r.ratio)) + ' of median)', 'Median of ' + r.n + ' "' + E.stepKey(r.t.name) + '" activities: ' + num(r.med) + ' | Labour h ' + num(r.hl) + ' | Equipment h ' + num(r.he) + ' | BOQ cost units ' + num(r.q))));
     c.evidence.push('Cost value is the BOQ cost resource loaded on each activity (its own share of the item, in cost units, not metres). ' + rows.length + ' activities with hours and cost; ' + types + ' activity types with at least 5 members compared.');
     c.count = out.length; c.total = rows.length; c.summary = out.length ? out.length + ' activities differ from the median of their activity type by more than ' + fac + '× (most extreme first' + (out.length > 300 ? ', first 300 shown' : '') + '). Judge whether the quantity share or the hours are wrong.' : 'No activity differs from its type median by more than ' + fac + '×.';
+  }
+
+  {
+    const c = add({ id: 'R8', group: 'Cost & resources', title: 'Resource assigned twice to the same activity', rule: 'Each resource is assigned once per activity. P6 adds every assignment, so a second copy of the same resource adds its budget (cost and units) again.' });
+    const D = E.dupAsg(M), money = v => (Math.round(v * 100) / 100).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    D.pairs.slice(0, 2000).forEach(p => c.items.push(row(p.t, (M.rsrc[p.rsrc] ? M.rsrc[p.rsrc].name : 'Resource ' + p.rsrc) + ' assigned ' + p.n + ' times', 'extra ' + money(p.extraCost) + (p.extraQty ? ' · ' + num(p.extraQty) + ' units' : ''), p.same ? 'Copies are identical: ' + p.costs.map(money).join(' + ') : 'Copies differ: ' + p.costs.map(money).join(' + ') + ' – check which is right')));
+    c.items.forEach(it => { it.fix = it.fix || ''; }); D.pairs.slice(0, 2000).forEach((p, i) => { c.items[i].fix = 'Delete the extra assignment of ' + (M.rsrc[p.rsrc] ? M.rsrc[p.rsrc].name : 'the resource') + (p.same ? '' : ' (copies differ – keep the right one)'); });
+    c.count = D.n; c.status = D.n ? 'fail' : 'pass'; c.extraCost = D.extraCost;
+    c.summary = D.n ? D.n + ' activit' + (D.n > 1 ? 'ies carry' : 'y carries') + ' the same resource more than once; the extra copies add ' + money(D.extraCost) + ' to the budget' + (D.removed ? ' (removed for this review – Project setup › Resource assigned twice)' : ' (counted, as P6 does)') + '.' : 'No resource is assigned twice to an activity.';
+    if (D.n) c.evidence.push('Budget in the file ' + money(M.asg.reduce((s, a) => s + (+a.cost || 0), 0) + (D.removed ? D.extraCost : 0)) + ' · without the extra copies ' + money(M.asg.reduce((s, a) => s + (+a.cost || 0), 0) - (D.removed ? 0 : D.extraCost)) + ' · ' + D.pairs.filter(p => !p.same).length + ' with copies that differ.');
+    c.action = 'Delete the extra assignments in P6 (Resources tab of each activity), or ask the contractor for a corrected XER.';
   }
 
   /* ---- L13 data date ---- */

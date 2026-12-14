@@ -66,11 +66,19 @@ function qCashPic(V, units) {
 function qcTable(V) { const u = V.units ? 'units' : 'SAR', b = V.basis, ms = qcMonths(V, b);
   if (b === 'ar') return { cols: ['Month', 'Budget (' + u + ')', 'Actual (' + u + ')', 'Remaining (' + u + ')', 'Actual + remaining (' + u + ')', 'Cumulative %', 'Baseline cumulative %'], pc: [5, 6], rows: ms.map(m => [fmtM(m.ym), m.bud, m.act, m.rem, m.cost, m.cumPct, m.budCumPct]) };
   return { cols: ['Month', QC_BASIS[b] + ' (' + u + ')', '% of total', 'Cumulative (' + u + ')', 'Cumulative %'], pc: [2, 4], rows: ms.map(m => [fmtM(m.ym), m.cost, m.pct, m.cum, m.cumPct]) }; }
+/* v9.90: a resource assigned twice to an activity adds its budget again (as in P6) – say so above the cash flow */
+function qDupNote() {
+  const M = S.M; if (!M) return ''; let D; try { D = E.dupAsg(M); } catch (e) { return ''; } if (!D.n) return '';
+  const money = v => v.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }), tot = M.asg.reduce((s, a) => s + (+a.cost || 0), 0);
+  return `<section class="card qdup" style="border-left:5px solid ${D.removed ? '#2e8b57' : '#c0392b'}"><b>${D.removed ? '✓' : '⚠'} ${D.n} activit${D.n > 1 ? 'ies carry' : 'y carries'} the same resource more than once.</b> ${D.removed ? `The extra copies (${money(D.extraCost)}) were removed when the file was read: the budget below is ${money(tot)}; the file itself holds ${money(tot + D.extraCost)}.` : `The extra copies add <b>${money(D.extraCost)}</b> to this budget (${money(tot)} in the file, ${money(tot - D.extraCost)} without them). If P6 shows the lower figure, the XER was exported from another copy or state of the project.`}
+  <details style="margin-top:6px"><summary>Show the ${Math.min(D.n, 200)} activities${D.n > 200 ? ' with the largest extra' : ''}</summary>${qtbl(['Activity ID', 'Activity', 'Resource', 'Copies', 'Extra budget'], D.pairs.slice(0, 200).map(p => `<tr><td>${esc(p.t.code)}</td><td>${esc(p.t.name)}</td><td>${esc((M.rsrc[p.rsrc] || {}).name || p.rsrc)}</td><td>${p.costs.map(money).join(' + ')}${p.same ? '' : ' <b class="bad">differ</b>'}</td><td class="n">${money(p.extraCost)}</td></tr>`), { num: [4], h: 300 })}</details>
+  <p class="hint" style="margin:6px 0 0">Project setup › "Resource assigned twice to the same activity": count every copy (as P6 does) or once. Applies to files read after the change. Full review: check R8.</p></section>`;
+}
 function qCash(q) {
   const c = q.cash, F = qFlt(), unit = qcUnit(), basis = qcBasis(), on = qFltOn(), prog = qcHasProg();
   const sel = (r) => `<select data-qmeas="${r.id}">${[['cost', 'Cost'], ['units', 'Units as SAR'], ['exclude', 'Exclude']].map(([v, t]) => `<option value="${v}" ${r.measure === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
   const resRows = q.res.map(r => `<tr><td>${esc(r.name)}</td><td>${esc(r.typeName)}</td>${qtd(fmtN(r.tasks), 1)}${qtd(fmtN(r.qty), 1)}${qtd(fmtN(Math.round(r.cost)), 1)}${qtd(sel(r))}</tr>`);
-  let h = qFltBar() + qCashPick(q) + (on ? '<p class="hint" style="margin:0 0 6px">The loading profile below is for the whole project; the chart and tables further down follow the filter.</p>' : '') + qLoadCard(q);
+  let h = qFltBar() + qDupNote() + qCashPick(q) + (on ? '<p class="hint" style="margin:0 0 6px">The loading profile below is for the whole project; the chart and tables further down follow the filter.</p>' : '') + qLoadCard(q);
   if (c.none) return h + `<section class="card" id="qc-chart"><h2>Budgeted cost by month</h2><p class="bad"><b>No budgeted cost was found.</b> Every resource assignment has a cost of zero. If the budget is carried as <i>units</i> on a cost resource (price 0), choose “Units as SAR” for that resource below.</p></section>
     <section class="card"><h2>Which resources make up the budget?</h2>${qtbl(['Resource', 'Type', 'Activities', 'Units', 'Cost (SAR)', 'Use for cash flow'], resRows, { num: [2, 3, 4], h: 300 })}</section>`;
   const X = qCashV(); S.qk.cashX = X; const word = X.units ? 'units' : 'cost', M$ = v => qcMoney(X, v), dd = X.dd != null ? E.fmtDate(X.dd) : '';
