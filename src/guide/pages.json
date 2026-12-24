@@ -1,17 +1,1 @@
-{
- "home": ["map", "nav", "home", "set-where", "save", "set-save", "routine"],
- "ws": ["files", "set-files"],
- "portfolio": ["portfolio"],
- "quick": ["quick", "cash", "oos", "set-quick"],
- "full": ["setup", "set-project", "set-week", "set-limits", "set-confirm", "confirm", "report", "set-ai"],
- "la": ["la", "la-man", "la-front", "la-freeze", "set-la", "set-la2"],
- "lar": ["la-report"],
- "compare": ["compare", "set-compare"],
- "delay": ["delay", "set-delay", "set-causes", "set-train"],
- "recovery": ["recovery", "set-recovery", "set-train"],
- "srrt": ["srrt", "set-srrt"],
- "claims": ["claims", "set-claims"],
- "builder": ["builder", "set-builder"],
- "roundtrip": ["roundtrip"],
- "bank": ["bank"]
-}
+{"home": ["b-what", "b-terms1", "b-terms2", "b-first", "b-controls", "map", "nav", "home", "set-where", "save", "set-save", "routine"], "ws": ["about-ws", "files", "set-files", "cfg-ws-1"], "portfolio": ["about-portfolio", "portfolio", "cfg-portfolio-1"], "quick": ["about-quick", "quick", "cash", "oos", "cfg-quick-1", "cfg-quick-2", "cfg-quick-3"], "full": ["about-full", "setup", "set-project", "set-confirm", "confirm", "report", "cfg-full-1", "cfg-full-2", "cfg-full-3", "cfg-full-4", "cfg-full-5", "cfg-full-6", "cfg-full-7", "cfg-full-8", "cfg-full-9"], "la": ["about-la", "la", "la-man", "la-front", "la-freeze", "set-la", "set-la2", "cfg-la-1", "cfg-la-2"], "lar": ["about-lar", "la-report", "cfg-lar-1"], "compare": ["about-compare", "compare", "set-compare", "cfg-compare-1", "cfg-compare-2"], "delay": ["about-delay", "delay", "set-delay", "set-causes", "set-train", "cfg-delay-1", "cfg-delay-2", "cfg-delay-3", "cfg-delay-4"], "recovery": ["about-recovery", "recovery", "set-train", "cfg-recovery-1", "cfg-recovery-2"], "srrt": ["about-srrt", "srrt", "cfg-srrt-1", "cfg-srrt-2", "cfg-srrt-3", "cfg-srrt-4", "cfg-srrt-5", "cfg-srrt-6", "cfg-srrt-7", "cfg-srrt-8"], "claims": ["about-claims", "claims", "cfg-claims-1"], "builder": ["about-builder", "builder", "set-builder", "cfg-builder-1"], "roundtrip": ["about-roundtrip", "roundtrip", "cfg-roundtrip-1"], "bank": ["about-bank", "bank", "cfg-bank-1"]}

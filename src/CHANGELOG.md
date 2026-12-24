@@ -1,3 +1,8 @@
+## v9.93 (2026-12-24) — User guide for first-time users (guide v5, 101 pages)
+- Start here: what the tool is, the schedule words used, the first 15 minutes, the common buttons.
+- Every tool: what it is, when to use it, what you need, what you get, first steps.
+- Settings explained one by one: what it does, default, when to change it (replaces the short settings tables).
+
 ## v9.92 (2026-12-24) — A user guide inside each tool, and the combined guide
 - **📖 Guide** button at the top of every tool page opens that tool's own pages (guide v4), with a PDF download for that tool and one for the whole guide.
 - **Read the full guide** on Home; the Home and sidebar downloads give the combined guide.
