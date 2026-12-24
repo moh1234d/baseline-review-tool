@@ -9,9 +9,10 @@ NM = os.path.join(root, 'node_modules') + os.sep
 LIBF = {'xlsx':'xlsx/dist/xlsx.full.min.js','exceljs':'exceljs/dist/exceljs.min.js','docx':'docx/build/index.umd.js','jszip':'jszip/dist/jszip.min.js','pdfjs':'pdfjs-dist/build/pdf.min.js','pdfworker':'pdfjs-dist/build/pdf.worker.min.js'}
 LD = {k: base64.b64encode(gzip.compress(open(NM + v, 'rb').read(), 9)).decode() for k, v in LIBF.items()}
 VER = open(src + 'VERSION').read().strip()
-# user guide (PDF) embedded for the in-tool download; the guide version is part of its file name
-GN = sorted(os.listdir(os.path.join(src, 'guide')))[-1]
-GUIDE = 'const GUIDE_NAME=' + json.dumps(GN) + ';\nconst GUIDE_PDF=' + json.dumps(base64.b64encode(open(os.path.join(src, 'guide', GN), 'rb').read()).decode()) + ';\n'
+# user guide (v9.92): one JPEG per page + the page list of each tool; the in-tool viewer and the PDF downloads are made from these
+GD = os.path.join(src, 'guide') + os.sep
+gj = lambda f: json.load(open(GD + f, encoding='utf-8'))
+GUIDE = 'const GUIDE=' + json.dumps({'ver': open(GD + 'VERSION').read().strip(), 'order': gj('order.json'), 'pages': gj('pages.json'), 'img': {s: base64.b64encode(open(GD + s + '.jpg', 'rb').read()).decode() for s in gj('order.json')}}) + ';\n'
 esrc = esrc.replace("E.VERSION = '1.0'", "E.VERSION = '" + VER + "'")
 js = GUIDE + 'const LIBDATA=' + json.dumps(LD) + ';\nconst ENGINE_SRC=' + json.dumps(esrc) + ';\n' + js
 # Schedule recovery and revision (src/srrt): styles (scoped to #srrt) and markup (IDs rr-*) go into the page – a native section from v9.51, the engine runs in a Web Worker,

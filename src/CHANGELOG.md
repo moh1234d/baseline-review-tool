@@ -1,3 +1,8 @@
+## v9.92 (2026-12-24) — A user guide inside each tool, and the combined guide
+- **📖 Guide** button at the top of every tool page opens that tool's own pages (guide v4), with a PDF download for that tool and one for the whole guide.
+- **Read the full guide** on Home; the Home and sidebar downloads give the combined guide.
+- The PDFs are now made from page images (text in them cannot be searched).
+
 ## v9.91 (2026-12-24) — User guide download
 - The user guide (PDF, 52 pages, guide v3) is inside the tool: **Download user guide** on the Home page and **User guide (PDF)** at the bottom of the sidebar.
 - Works in the offline copy too; it does not need the export permission.

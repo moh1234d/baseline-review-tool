@@ -1,0 +1,17 @@
+{
+ "home": ["map", "nav", "home", "set-where", "save", "set-save", "routine"],
+ "ws": ["files", "set-files"],
+ "portfolio": ["portfolio"],
+ "quick": ["quick", "cash", "oos", "set-quick"],
+ "full": ["setup", "set-project", "set-week", "set-limits", "set-confirm", "confirm", "report", "set-ai"],
+ "la": ["la", "la-man", "la-front", "la-freeze", "set-la", "set-la2"],
+ "lar": ["la-report"],
+ "compare": ["compare", "set-compare"],
+ "delay": ["delay", "set-delay", "set-causes", "set-train"],
+ "recovery": ["recovery", "set-recovery", "set-train"],
+ "srrt": ["srrt", "set-srrt"],
+ "claims": ["claims", "set-claims"],
+ "builder": ["builder", "set-builder"],
+ "roundtrip": ["roundtrip"],
+ "bank": ["bank"]
+}
