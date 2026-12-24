@@ -62,3 +62,4 @@
 | v9.91 OFFLINE R01 | 2026-12-24 | User guide (PDF) download on Home and in the sidebar; includes v9.90 |
 | v9.92 OFFLINE R01 | 2026-12-24 | User guide inside each tool (📖 Guide) and the combined guide; per-tool and full PDF |
 | v9.93 OFFLINE R01 | 2026-12-24 | Guide v5 for first-time users: basics, about each tool, every setting explained |
+| v9.94 OFFLINE R01 | 2026-12-24 | Guide v6: screenshot for every setting; four wrong defaults corrected in the guide |

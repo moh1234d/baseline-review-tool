@@ -1,3 +1,8 @@
+## v9.94 (2026-12-24) — Screenshots for every setting (guide v6, 129 pages)
+- Settings pages of the user guide now show a picture of each control beside its explanation (75 pages).
+- Corrected defaults that were wrong in guide v5: red delivery flag 7 days (not 14), tight front 3 days (not 7), slips listed from 1 day (not 4), re-validate after every tick On (not Manual).
+- Guide only: no calculation or tool setting changed.
+
 ## v9.93 (2026-12-24) — User guide for first-time users (guide v5, 101 pages)
 - Start here: what the tool is, the schedule words used, the first 15 minutes, the common buttons.
 - Every tool: what it is, when to use it, what you need, what you get, first steps.
