@@ -59,3 +59,4 @@
 | v9.88 OFFLINE R01 | 2026-12-14 | Back / Next navigation bars on the full review pages and the look-ahead steps |
 | v9.89 OFFLINE R01 | 2026-12-14 | Loop diagram, step-through and links to break under L6; includes v9.88 Back / Next navigation |
 | v9.90 OFFLINE R01 | 2026-12-14 | Check R8 double assignments, cash flow warning, setting to count once |
+| v9.91 OFFLINE R01 | 2026-12-24 | User guide (PDF) download on Home and in the sidebar; includes v9.90 |

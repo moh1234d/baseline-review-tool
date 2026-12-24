@@ -1,3 +1,7 @@
+## v9.91 (2026-12-24) — User guide download
+- The user guide (PDF, 52 pages, guide v3) is inside the tool: **Download user guide** on the Home page and **User guide (PDF)** at the bottom of the sidebar.
+- Works in the offline copy too; it does not need the export permission.
+
 ## v9.90 (2026-12-14) — Check R8: resource assigned twice to the same activity
 - New check **R8 · Resource assigned twice to the same activity** (Cost & resources): lists every activity that carries the same resource more than once, with the extra budget the copies add (P6 adds every assignment), whether the copies are identical or differ, and the fix ("Delete the extra assignment of …"). Evidence: the budget in the file and without the extra copies.
 - Quick review › cash flow: a warning above the chart when the file has double assignments – how much they add, the budget with and without them, and the list of activities.

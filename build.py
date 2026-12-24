@@ -1,7 +1,7 @@
 """Builds dist/index.html (and dist/Baseline_Review_Tool_v<VERSION>.html) from src/ and the npm libraries."""
 import os, gzip, base64, json
 root = os.path.dirname(os.path.abspath(__file__)); src = os.path.join(root, 'src') + os.sep
-FILES = ['engine1','engine2','engine3','engine4','engine5','engine6','engine7','xerfields','engine8','engine9','engine10','engine11','engine12','engine13','engine14','engine15','engine16','engine17','engine18','engine19','engine20','engine21','engine22','engine23','engine24'] + ['app%d' % i for i in range(1, 56)]
+FILES = ['engine1','engine2','engine3','engine4','engine5','engine6','engine7','xerfields','engine8','engine9','engine10','engine11','engine12','engine13','engine14','engine15','engine16','engine17','engine18','engine19','engine20','engine21','engine22','engine23','engine24'] + ['app%d' % i for i in range(1, 57)]
 EFILES = [f for f in FILES if not f.startswith('app')]
 js = ''.join(open(src + f + '.js', encoding='utf-8').read() + '\n' for f in FILES)
 esrc = ''.join(open(src + f + '.js', encoding='utf-8').read() + '\n' for f in EFILES)
@@ -9,8 +9,11 @@ NM = os.path.join(root, 'node_modules') + os.sep
 LIBF = {'xlsx':'xlsx/dist/xlsx.full.min.js','exceljs':'exceljs/dist/exceljs.min.js','docx':'docx/build/index.umd.js','jszip':'jszip/dist/jszip.min.js','pdfjs':'pdfjs-dist/build/pdf.min.js','pdfworker':'pdfjs-dist/build/pdf.worker.min.js'}
 LD = {k: base64.b64encode(gzip.compress(open(NM + v, 'rb').read(), 9)).decode() for k, v in LIBF.items()}
 VER = open(src + 'VERSION').read().strip()
+# user guide (PDF) embedded for the in-tool download; the guide version is part of its file name
+GN = sorted(os.listdir(os.path.join(src, 'guide')))[-1]
+GUIDE = 'const GUIDE_NAME=' + json.dumps(GN) + ';\nconst GUIDE_PDF=' + json.dumps(base64.b64encode(open(os.path.join(src, 'guide', GN), 'rb').read()).decode()) + ';\n'
 esrc = esrc.replace("E.VERSION = '1.0'", "E.VERSION = '" + VER + "'")
-js = 'const LIBDATA=' + json.dumps(LD) + ';\nconst ENGINE_SRC=' + json.dumps(esrc) + ';\n' + js
+js = GUIDE + 'const LIBDATA=' + json.dumps(LD) + ';\nconst ENGINE_SRC=' + json.dumps(esrc) + ';\n' + js
 # Schedule recovery and revision (src/srrt): styles (scoped to #srrt) and markup (IDs rr-*) go into the page – a native section from v9.51, the engine runs in a Web Worker,
 # the UI runs inside srrtBoot(root, BRT) so none of its names are global.
 SR = os.path.join(src, 'srrt') + os.sep; rd = lambda f: open(SR + f, encoding='utf-8').read()
